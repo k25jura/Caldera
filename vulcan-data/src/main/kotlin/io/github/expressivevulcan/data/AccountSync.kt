@@ -41,29 +41,45 @@ internal class AccountSync(
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
 
+    /** Set once a run has exhausted its retries on the network, so the rest fail fast. */
+    private var networkDown = false
+
     suspend fun run(cached: AccountEntity) {
+        networkDown = false
         val account = refreshedAccount(cached) ?: return
         val today = LocalDate.now(clock)
         val terms = accountDao.periods().map { it.toRemote() }
+        val current = terms.firstOrNull { it.current } ?: terms.lastOrNull()
+        val older = terms.filter { it != current }
         val (startOfYear, endOfYear) = schoolYear(account, terms, today)
 
-        suspend fun everyTerm(block: suspend (Period) -> Unit) {
-            terms.firstOrNull { it.current }?.let { block(it) }
-            terms.filterNot { it.current }.forEach { term -> keepingCacheOnFailure { block(term) } }
-        }
-
-        syncDomain(SyncDomain.Grades) {
-            everyTerm { gradeDao.replaceForPeriod(it.id, remote.grades(account, it).toGradeEntities()) }
-        }
-        syncDomain(SyncDomain.TermGrades) {
-            everyTerm { term ->
-                val rows = toTermSummaryEntities(term.id, remote.termSummaries(account, term), remote.subjectAverages(account, term))
-                termSummaryDao.replaceForPeriod(term.id, rows)
+        // An older term keeps its rows on any failure, and on an empty answer too: VULCAN may have
+        // stopped serving it, and nothing could fetch those rows again.
+        suspend fun <T> syncTerms(
+            domain: SyncDomain,
+            fetch: suspend (Period) -> List<T>,
+            store: suspend (Int, List<T>) -> Unit,
+        ) {
+            if (current == null) return
+            syncDomain(domain) {
+                store(current.id, fetch(current))
+                older.forEach { term ->
+                    keepingCacheOnFailure { fetch(term).takeIf { it.isNotEmpty() }?.let { store(term.id, it) } }
+                }
             }
         }
-        syncDomain(SyncDomain.Behaviour) {
-            everyTerm { behaviourGradeDao.replaceForPeriod(it.id, remote.behaviour(account, it).toBehaviourEntities(it.id)) }
-        }
+
+        syncTerms(SyncDomain.Grades, { remote.grades(account, it).toGradeEntities() }, gradeDao::replaceForPeriod)
+        syncTerms(
+            SyncDomain.TermGrades,
+            { toTermSummaryEntities(it.id, remote.termSummaries(account, it), remote.subjectAverages(account, it)) },
+            termSummaryDao::replaceForPeriod,
+        )
+        syncTerms(
+            SyncDomain.Behaviour,
+            { remote.behaviour(account, it).toBehaviourEntities(it.id) },
+            behaviourGradeDao::replaceForPeriod,
+        )
         syncDomain(SyncDomain.Timetable) {
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val sunday = monday.plusDays(TIMETABLE_DAYS - 1)
@@ -71,14 +87,16 @@ internal class AccountSync(
             lessonDao.replaceBetween(monday, sunday, rows)
         }
         syncDomain(SyncDomain.Attendance) {
-            val start = account.currentPeriod?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS)
+            val start = current?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS)
             val from = minOf(start, today)
             val rows = remote.attendance(account, from, today).toAttendanceEntities()
             attendanceDao.replaceBetween(from, today, rows)
         }
-        syncDomain(SyncDomain.AttendanceStats) {
-            everyTerm { presenceMonthDao.replaceForPeriod(it.id, remote.presenceMonths(account, it).toPresenceMonthEntities()) }
-        }
+        syncTerms(
+            SyncDomain.AttendanceStats,
+            { remote.presenceMonths(account, it).toPresenceMonthEntities() },
+            presenceMonthDao::replaceForPeriod,
+        )
         syncDomain(SyncDomain.Exams) {
             examDao.replaceAll(remote.exams(account, startOfYear, endOfYear).toExamEntities())
         }
@@ -95,6 +113,7 @@ internal class AccountSync(
 
     /** Fills a month a calendar asked for. Each half fails alone and leaves its cached rows. */
     suspend fun loadMonth(cached: AccountEntity, month: YearMonth) {
+        networkDown = false
         val account = cached.toRemote(accountDao.periods())
         val first = month.atDay(1)
         val last = month.atEndOfMonth()
@@ -156,17 +175,24 @@ internal class AccountSync(
     }
 
     private suspend fun <T> retrying(block: suspend () -> T): T {
-        backoff.forEach { delayMillis ->
-            try {
-                return block()
-            } catch (e: IOException) {
-                wait(delayMillis)
-            } catch (e: HebeException) {
-                if (!e.isTransient()) throw e
-                wait(delayMillis)
+        if (!networkDown) {
+            backoff.forEach { delayMillis ->
+                try {
+                    return block()
+                } catch (e: IOException) {
+                    wait(delayMillis)
+                } catch (e: HebeException) {
+                    if (!e.isTransient()) throw e
+                    wait(delayMillis)
+                }
             }
         }
-        return block()
+        return try {
+            block()
+        } catch (e: IOException) {
+            networkDown = true
+            throw e
+        }
     }
 
     private fun HebeException.isTransient(): Boolean = toSyncFailure() == SyncFailure.ServerBusy

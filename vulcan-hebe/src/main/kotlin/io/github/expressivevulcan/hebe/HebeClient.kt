@@ -112,7 +112,7 @@ class HebeClient(
         path = HebeProtocol.TIMETABLE_PATH,
         serializer = RemoteLesson.serializer(),
         cursor = RemoteLesson::id,
-        rowKey = { it.id to it.date },
+        rowKey = { listOf(it.id, it.date, it.timeSlot?.position, it.substitution?.id) },
         query = dateRangeQuery(account, from, to),
     )
 
@@ -323,6 +323,7 @@ class HebeClient(
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true
+            coerceInputValues = true
         }
         val TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     }

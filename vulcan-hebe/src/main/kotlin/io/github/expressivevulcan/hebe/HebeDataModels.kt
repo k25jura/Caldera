@@ -60,7 +60,7 @@ data class RemoteGrade(
     @SerialName("Column") val column: RemoteGradeColumn,
     @SerialName("ModifiedAt")
     @JsonNames("DateModify")
-    @Serializable(with = HebeDateSerializer::class)
+    @Serializable(with = HebeOptionalDateSerializer::class)
     val modifiedAt: LocalDate? = null,
     @SerialName("CorrectedGrade") val correctedGrade: RemoteGrade? = null,
 )
@@ -100,9 +100,10 @@ data class RemoteSubstitution(
     @SerialName("Distribution") val distribution: RemoteDistribution? = null,
     @SerialName("TimeSlot") val timeSlot: RemoteTimeSlot? = null,
     @SerialName("ChangeDateAt")
-    @Serializable(with = HebeDateSerializer::class)
+    @Serializable(with = HebeOptionalDateSerializer::class)
     val changeDate: LocalDate? = null,
     @SerialName("TeacherAbsenceEffectName") val effect: String? = null,
+    @SerialName("Id") val id: Int? = null,
 )
 
 @Serializable
@@ -198,11 +199,11 @@ data class RemoteExam(
     val deadline: LocalDate,
     @SerialName("CreatedAt")
     @JsonNames("DateCreated")
-    @Serializable(with = HebeDateSerializer::class)
+    @Serializable(with = HebeOptionalDateSerializer::class)
     val createdAt: LocalDate? = null,
     @SerialName("ModifiedAt")
     @JsonNames("DateModify")
-    @Serializable(with = HebeDateSerializer::class)
+    @Serializable(with = HebeOptionalDateSerializer::class)
     val modifiedAt: LocalDate? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
     @SerialName("Subject") val subject: RemoteSubject,

@@ -23,6 +23,7 @@ import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemotePresenceType
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteSubstitution
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
@@ -455,21 +456,26 @@ class VulcanRepositoryTest {
 
     @Test
     fun eachNewDomainFailsAlone() = runBlocking {
+        answerEverything()
         paired()
-        val failures: Map<SyncDomain, FakeRemote.() -> Unit> = mapOf(
-            SyncDomain.TermGrades to { termSummariesAnswer = { offline() } },
-            SyncDomain.Behaviour to { behaviourAnswer = { offline() } },
-            SyncDomain.AttendanceStats to { presenceMonthsAnswer = { offline() } },
-            SyncDomain.Exams to { examsAnswer = { offline() } },
-            SyncDomain.LuckyNumber to { luckyNumberAnswer = { offline() } },
-            SyncDomain.DaysOff to { vacationsAnswer = { offline() } },
+        val failures: Map<SyncDomain, Pair<String, FakeRemote.() -> Unit>> = mapOf(
+            SyncDomain.TermGrades to ("term_summary" to { termSummariesAnswer = { offline() } }),
+            SyncDomain.Behaviour to ("behaviour_grade" to { behaviourAnswer = { offline() } }),
+            SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
+            SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
+            SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
+            SyncDomain.DaysOff to ("day_off" to { vacationsAnswer = { offline() } }),
         )
 
-        failures.forEach { (domain, fail) ->
+        failures.forEach { (domain, failure) ->
+            val (table, fail) = failure
+            repository.sync()
+
             newRepository(FakeRemote().apply(fail)).sync()
 
             val failed = repository.syncStatus.first().filter { it.failure != null }.map { it.domain }
             assertEquals(listOf(domain), failed)
+            assertTrue(table, tableCount(table) > 0)
         }
     }
 
@@ -653,5 +659,136 @@ class VulcanRepositoryTest {
             "account", "period", "grade", "lesson", "attendance", "sync_status",
             "term_summary", "behaviour_grade", "exam", "lucky_number", "day_off", "presence_month",
         )
+    }
+
+    @Test
+    fun aSplitLessonSharingAnIdKeepsBothRows() = runBlocking {
+        val day = today
+        paired()
+        remote.timetableAnswer = { _, _ ->
+            listOf(
+                lesson(1, day).copy(substitution = RemoteSubstitution(id = 10, classAbsence = true)),
+                lesson(1, day).copy(substitution = RemoteSubstitution(id = 11)),
+            )
+        }
+
+        repository.sync()
+
+        assertEquals(2, repository.lessons(day, day).first().size)
+    }
+
+    @Test
+    fun anEmptyAnswerForAnOlderTermKeepsItsRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.gradesAnswer = { if (it.id == 41) listOf(grade(41, 41)) else emptyList() }
+        remote.termSummariesAnswer = { emptyList() }
+        remote.subjectAveragesAnswer = { emptyList() }
+        remote.behaviourAnswer = { emptyList() }
+        remote.presenceMonthsAnswer = { emptyList() }
+        repository.sync()
+
+        assertEquals(1, repository.gradesFor(40).first().size)
+        assertEquals(1, repository.termSummaries(40).first().size)
+        assertEquals(1, repository.behaviour(40).first().size)
+        assertEquals(1, repository.presenceMonths(40).first().size)
+    }
+
+    @Test
+    fun anEmptyAnswerForTheCurrentTermStillDeletes() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.gradesAnswer = { emptyList() }
+        repository.sync()
+
+        assertTrue(repository.gradesFor(41).first().isEmpty())
+    }
+
+    @Test
+    fun aResponseWithNoTermsKeepsTheCurrentOne() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.account = remote.account.copy(periods = emptyList())
+        repository.sync()
+
+        assertEquals(listOf(41), db.accountDao().periods().filter { it.isCurrent }.map { it.id })
+        assertFalse(repository.grades.first().isEmpty())
+    }
+
+    @Test
+    fun aFailureWithNoTermMarkedCurrentIsStillAFailure() = runBlocking {
+        paired()
+        db.openHelper.writableDatabase.execSQL("UPDATE period SET isCurrent = 0")
+        remote.accountsAnswer = { offline() }
+        remote.gradesAnswer = { offline() }
+
+        repository.sync()
+
+        assertEquals(SyncFailure.Network, status(SyncDomain.Grades).failure)
+    }
+
+    @Test
+    fun aDatabaseWithNoTermsRecordsNoSuccessForTermDomains() = runBlocking {
+        remote.account = remote.account.copy(periods = emptyList())
+        paired()
+
+        repository.sync()
+
+        assertFalse(SyncDomain.Grades in repository.syncStatus.first().map { it.domain })
+    }
+
+    private fun FakeRemote.goOffline() {
+        accountsAnswer = { offline() }
+        gradesAnswer = { offline() }
+        timetableAnswer = { _, _ -> offline() }
+        attendanceAnswer = { _, _ -> offline() }
+        termSummariesAnswer = { offline() }
+        subjectAveragesAnswer = { offline() }
+        behaviourAnswer = { offline() }
+        presenceMonthsAnswer = { offline() }
+        examsAnswer = { offline() }
+        vacationsAnswer = { offline() }
+        luckyNumberAnswer = { offline() }
+    }
+
+    @Test
+    fun anUpgradedAccountOfflineRecoversOnceOnline() = runBlocking {
+        paired()
+        val upgraded = db.accountDao().account()!!.copy(constituentId = null, journalStart = null, journalEnd = null)
+        db.accountDao().update(upgraded, db.accountDao().periods())
+        remote.goOffline()
+
+        repository.sync()
+
+        assertNotNull(repository.account.first())
+        val offlineDomains = listOf(
+            SyncDomain.Grades, SyncDomain.TermGrades, SyncDomain.Behaviour, SyncDomain.Timetable,
+            SyncDomain.Attendance, SyncDomain.AttendanceStats, SyncDomain.Exams,
+        )
+        offlineDomains.forEach { assertEquals(it.name, SyncFailure.Network, status(it).failure) }
+        assertEquals(0, remote.luckyNumberCalls + remote.vacationsCalls)
+
+        remote.accountsAnswer = { listOf(remote.account) }
+        answerEverything()
+        repository.sync()
+
+        SyncDomain.entries.forEach { assertNull(it.name, status(it).failure) }
+        assertEquals(99, repository.account.first()?.constituentId)
+    }
+
+    @Test
+    fun anOfflineSyncBacksOffOnlyOnce() = runBlocking {
+        paired()
+        remote.goOffline()
+
+        repository.sync()
+
+        assertEquals(listOf(10L, 20L), waited)
     }
 }

@@ -524,4 +524,52 @@ class HebeDataEndpointsTest {
         assertEquals(12, found.journal?.pupilNumber)
         assertEquals(3, found.periods.single().level)
     }
+
+    @Test
+    fun `two rows of one lesson in a slot both survive`() = runTest {
+        fun row(substitution: Int) =
+            """{"Id":100,"DateAt":"2026-11-02","TimeSlot":{"Start":"09:10","End":"09:55","Position":3},
+                "Substitution":{"Id":$substitution,"ClassAbsence":false}}"""
+        enqueueEnvelope("[${row(1)}, ${row(2)}]")
+
+        assertEquals(2, client.timetable(account, from, to).size)
+    }
+
+    @Test
+    fun `a null in an optional field falls back to its default`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"Content":"5","CreatedAt":"2026-10-20",
+                "Column":{"Id":3,"PeriodId":41,"Name":"K","Weight":1,"Color":null,
+                  "Subject":{"Id":5,"Name":"Matematyka","Position":null}}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":100,"DateAt":"2026-11-02","Change":{"Type":1,"Separation":null},
+                "Substitution":{"Id":1,"ClassAbsence":null}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":200,"DayAt":"2026-10-30","PresenceType":{"Name":"x","LegalAbsence":null,"Absence":null}}]""",
+        )
+
+        assertEquals(0, client.grades(account, term).single().column.color)
+        assertEquals(false, client.timetable(account, from, to).single().change?.separation)
+        assertEquals(false, client.attendance(account, from, to).single().presenceType?.legalAbsence)
+    }
+
+    @Test
+    fun `an unreadable optional date is null rather than a failure`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"Content":"5","CreatedAt":"2026-10-20","ModifiedAt":"",
+                "Column":{"Id":3,"PeriodId":41,"Name":"K","Weight":1,"Subject":{"Id":5,"Name":"M"}}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":100,"DateAt":"2026-11-02","Substitution":{"Id":1,"ChangeDateAt":"nie wiadomo"}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":7,"DeadlineAt":"2026-11-05","CreatedAt":null,"ModifiedAt":"","Subject":{"Id":5,"Name":"M"}}]""",
+        )
+
+        assertNull(client.grades(account, term).single().modifiedAt)
+        assertNull(client.timetable(account, from, to).single().substitution?.changeDate)
+        assertNull(client.exams(account, from, to).single().modifiedAt)
+    }
 }

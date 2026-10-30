@@ -119,6 +119,7 @@ internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.flatM
         status = status,
         note = listOf(change?.pupilNote, change?.effect, change?.reason).firstOrNull { !it.isNullOrBlank() },
         changeGroup = change?.distribution?.name,
+        substitutionId = change?.id ?: 0,
     )
     val hasDestination = change?.changeDate != null || change?.timeSlot != null
     if (status == LessonStatus.Moved && hasDestination) {

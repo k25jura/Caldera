@@ -41,12 +41,15 @@ interface AccountDao {
     @Query("UPDATE period SET isCurrent = 0")
     suspend fun clearCurrentPeriod()
 
-    /** Keeps terms VULCAN no longer lists: it may list only the current one, and their grades must stay. */
+    /**
+     * Keeps terms VULCAN no longer lists: it may list only the current one, and their grades must
+     * stay. An answer listing none leaves the current term alone, or every kept grade would hide.
+     */
     @Transaction
     suspend fun update(account: AccountEntity, periods: List<PeriodEntity>) {
         deleteAccount()
         upsertAccount(account)
-        clearCurrentPeriod()
+        if (periods.isNotEmpty()) clearCurrentPeriod()
         upsertPeriods(periods)
     }
 }
