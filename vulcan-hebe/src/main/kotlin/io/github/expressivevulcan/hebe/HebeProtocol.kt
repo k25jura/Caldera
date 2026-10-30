@@ -45,6 +45,15 @@ internal object HebeProtocol {
     // bbrjpl1310b/iris api/_base.py get_completed_lessons, which carry each lesson's PresenceType
     const val ATTENDANCE_PATH = "mobile/lesson/byPupil"
 
+    // Each answered status 0 on a real account on 2026-10-30. See docs/hebe-protocol.md.
+    const val TERM_SUMMARY_PATH = "mobile/grade/summary/byPupil"
+    const val SUBJECT_AVERAGE_PATH = "mobile/grade/average/byPupil"
+    const val BEHAVIOUR_PATH = "mobile/grade/behaviour/byPupil"
+    const val EXAMS_PATH = "mobile/exam/byPupil"
+    const val VACATION_PATH = "mobile/school/vacation"
+    const val LUCKY_NUMBER_PATH = "mobile/school/lucky"
+    const val PRESENCE_MONTHS_PATH = "mobile/presence/stats/perMonth"
+
     // bbrjpl1310b/iris api/_base.py: first-page sentinels for every paged endpoint
     const val FIRST_SYNC_DATE = "1970-01-01 01:00:00"
     const val FIRST_ID = Int.MIN_VALUE

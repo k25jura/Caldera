@@ -17,6 +17,9 @@ data class Account(
     @SerialName("Pupil") val pupil: Pupil,
     @SerialName("ClassDisplay") val classDisplay: String? = null,
     @SerialName("Periods") val periods: List<Period> = emptyList(),
+    @SerialName("ConstituentUnit") val constituentUnit: ConstituentUnit? = null,
+    @SerialName("Journal") val journal: Journal? = null,
+    @SerialName("EducatorsList") val educators: List<Educator> = emptyList(),
 ) {
     /** The period marked current, or the last one between terms when the server marks none. */
     val currentPeriod: Period?
@@ -29,6 +32,34 @@ data class SchoolUnit(
     @SerialName("Symbol") val symbol: String,
     @SerialName("RestURL") val restUrl: String,
     @SerialName("DisplayName") val displayName: String? = null,
+    @SerialName("Short") val short: String? = null,
+    @SerialName("Address") val address: String? = null,
+    @SerialName("Patron") val patron: String? = null,
+)
+
+/** The school within a [SchoolUnit]. Holidays and the lucky number are keyed on its id. */
+@Serializable
+data class ConstituentUnit(
+    @SerialName("Id") val id: Int,
+)
+
+/** The pupil's school year, which [Account.periods] may not cover: VULCAN can list only the current term. */
+@Serializable
+data class Journal(
+    @SerialName("StartAt")
+    @JsonNames("Start")
+    @Serializable(with = HebeDateSerializer::class)
+    val start: LocalDate? = null,
+    @SerialName("EndAt")
+    @JsonNames("End")
+    @Serializable(with = HebeDateSerializer::class)
+    val end: LocalDate? = null,
+    @SerialName("PupilNumber") val pupilNumber: Int? = null,
+)
+
+@Serializable
+data class Educator(
+    @SerialName("Name") val name: String? = null,
 )
 
 @Serializable
@@ -51,6 +82,7 @@ data class Period(
     @JsonNames("End")
     @Serializable(with = HebeDateSerializer::class)
     val end: LocalDate? = null,
+    @SerialName("Level") val level: Int? = null,
 )
 
 @Serializable
