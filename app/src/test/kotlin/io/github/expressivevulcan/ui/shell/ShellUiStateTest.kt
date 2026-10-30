@@ -75,4 +75,30 @@ class ShellUiStateTest {
 
         assertEquals(SyncFailure.DeviceNotPaired, state.failure)
     }
+
+    @Test
+    fun `a failure in a domain with no screen shows no banner`() {
+        val state = state(
+            listOf(
+                status(SyncDomain.Grades, "2026-10-29T06:30:00Z"),
+                status(SyncDomain.Behaviour, null, SyncFailure.BadResponse),
+            ),
+        )
+
+        assertNull(state.failure)
+    }
+
+    @Test
+    fun `a domain that never synced does not hide the update time`() {
+        val state = state(
+            listOf(
+                status(SyncDomain.Grades, "2026-10-29T06:30:00Z"),
+                status(SyncDomain.Timetable, "2026-10-29T06:30:00Z"),
+                status(SyncDomain.Attendance, "2026-10-29T06:30:00Z"),
+                status(SyncDomain.Behaviour, null),
+            ),
+        )
+
+        assertEquals(Instant.parse("2026-10-29T06:30:00Z"), state.lastSyncedAt)
+    }
 }

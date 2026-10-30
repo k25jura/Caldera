@@ -19,6 +19,7 @@ import java.time.LocalTime
 data class RemoteSubject(
     @SerialName("Id") val id: Int,
     @SerialName("Name") val name: String,
+    @SerialName("Position") val position: Int = 0,
 )
 
 @Serializable

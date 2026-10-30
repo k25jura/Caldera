@@ -30,6 +30,16 @@ internal class Converters {
 
     @TypeConverter
     fun toInstant(value: Long?): Instant? = value?.let(Instant::ofEpochMilli)
+
+    @TypeConverter
+    fun fromList(value: List<String>): String = value.joinToString(LIST_SEPARATOR)
+
+    @TypeConverter
+    fun toList(value: String): List<String> = if (value.isEmpty()) emptyList() else value.split(LIST_SEPARATOR)
+
+    private companion object {
+        const val LIST_SEPARATOR = "\n"
+    }
 }
 
 @Database(
@@ -40,8 +50,14 @@ internal class Converters {
         LessonEntity::class,
         AttendanceEntity::class,
         SyncStatusEntity::class,
+        TermSummaryEntity::class,
+        BehaviourGradeEntity::class,
+        ExamEntity::class,
+        LuckyNumberEntity::class,
+        DayOffEntity::class,
+        PresenceMonthEntity::class,
     ],
-    version = 1,
+    version = 2,
 )
 @TypeConverters(Converters::class)
 abstract class VulcanDatabase : RoomDatabase() {
@@ -51,6 +67,12 @@ abstract class VulcanDatabase : RoomDatabase() {
     abstract fun lessonDao(): LessonDao
     abstract fun attendanceDao(): AttendanceDao
     abstract fun syncStatusDao(): SyncStatusDao
+    abstract fun termSummaryDao(): TermSummaryDao
+    abstract fun behaviourGradeDao(): BehaviourGradeDao
+    abstract fun examDao(): ExamDao
+    abstract fun luckyNumberDao(): LuckyNumberDao
+    abstract fun dayOffDao(): DayOffDao
+    abstract fun presenceMonthDao(): PresenceMonthDao
 
     companion object {
         fun create(context: Context): VulcanDatabase =

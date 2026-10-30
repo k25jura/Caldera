@@ -94,6 +94,9 @@
     <string name="timetable_empty">No lessons in the next two weeks.</string>
     <string name="lesson_cancelled">Cancelled</string>
     <string name="lesson_changed">Changed</string>
+    <string name="lesson_substituted">Substituted</string>
+    <string name="lesson_moved">Moved</string>
+    <string name="lesson_moved_here">Moved here</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">No attendance recorded yet.</string>
@@ -104,5 +107,8 @@
     <string name="attendance_status_absent">Absent</string>
     <string name="attendance_status_excused">Excused</string>
     <string name="attendance_status_late">Late</string>
+    <string name="attendance_status_excused_late">Excused late</string>
+    <string name="attendance_status_exempt">Exempt</string>
+    <string name="attendance_status_school_reason">School reasons</string>
     <string name="attendance_status_other">Other</string>
 </resources>

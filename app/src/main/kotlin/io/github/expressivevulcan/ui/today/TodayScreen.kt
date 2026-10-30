@@ -18,7 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
-import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.components.GradeChip
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.IconTile
@@ -26,6 +26,7 @@ import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.TileTone
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTime
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
@@ -111,9 +112,9 @@ private fun NextLessonCard(next: NextLesson, modifier: Modifier = Modifier) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(lessonDetails(lesson), style = MaterialTheme.typography.bodyMedium)
-            if (lesson.status == LessonStatus.Changed) {
+            lessonStatusLine(lesson)?.let { line ->
                 Text(
-                    text = listOfNotNull(stringResource(R.string.lesson_changed), lesson.note).joinToString(": "),
+                    text = line,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -124,16 +125,12 @@ private fun NextLessonCard(next: NextLesson, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RestOfTodayRow(lesson: LessonEntity, index: Int, count: Int) {
-    val cancelled = lesson.status == LessonStatus.Cancelled
+    val cancelled = !lesson.takesPlace
     GroupRow(
         position = rowPosition(index, count),
         onClick = null,
         title = lesson.subjectName.orEmpty(),
-        subtitle = if (cancelled) {
-            listOfNotNull(stringResource(R.string.lesson_cancelled), lesson.note).joinToString(": ")
-        } else {
-            lessonDetails(lesson)
-        },
+        subtitle = if (cancelled) lessonStatusLine(lesson) else lessonDetails(lesson),
         leading = {
             IconTile(
                 icon = if (cancelled) R.drawable.ic_event_busy else R.drawable.ic_schedule,

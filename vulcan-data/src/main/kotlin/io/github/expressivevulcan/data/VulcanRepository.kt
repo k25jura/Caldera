@@ -73,7 +73,7 @@ class VulcanRepository(
         syncLock.withLock {
             database.withTransaction {
                 clearTables()
-                accountDao.replace(account.toEntity(registration.tenantUrl), account.toPeriodEntities())
+                accountDao.update(account.toEntity(registration.tenantUrl), account.toPeriodEntities())
             }
         }
     }
@@ -82,7 +82,7 @@ class VulcanRepository(
         val sample = SampleData(LocalDate.now(clock))
         database.withTransaction {
             clearTables()
-            accountDao.replace(sample.account, sample.periods)
+            accountDao.update(sample.account, sample.periods)
             gradeDao.upsert(sample.grades)
             lessonDao.upsert(sample.lessons)
             attendanceDao.upsert(sample.attendance)
@@ -152,7 +152,7 @@ class VulcanRepository(
         }
         if (fresh == null) return cached.toRemote(accountDao.periods())
 
-        accountDao.replace(fresh.toEntity(cached.tenantUrl), fresh.toPeriodEntities())
+        accountDao.update(fresh.toEntity(cached.tenantUrl), fresh.toPeriodEntities())
         return fresh
     }
 

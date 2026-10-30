@@ -3,63 +3,110 @@ package io.github.expressivevulcan.data
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.LuckyNumberEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.ConstituentUnit
+import io.github.expressivevulcan.hebe.Journal
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteTermSummary
+import io.github.expressivevulcan.hebe.RemoteTimeSlot
+import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
+import java.time.LocalDate
+import java.util.Locale
+
+// Change.Type as recorded on a real account, 2026-10-30. See docs/hebe-protocol.md.
+private const val CHANGE_EXEMPTED = 1
+private const val CHANGE_SUBSTITUTED = 2
+private const val CHANGE_MOVED = 3
+private const val CHANGE_CLASS_ABSENT = 4
+
+private val DOUBLED_PATRON_PREFIX = Regex("""(?i)\b(im\.)\s*im\.""")
+
+/** VULCAN's `DisplayName` can repeat the prefix its `Name` and `Patron` each carry once. */
+internal fun cleanSchoolName(name: String?): String? = name?.replace(DOUBLED_PATRON_PREFIX, "$1")
 
 internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     pupilId = pupil.id,
     pupilName = listOfNotNull(pupil.firstName, pupil.surname).joinToString(" "),
-    schoolName = unit.displayName,
+    schoolName = cleanSchoolName(unit.displayName),
     classDisplay = classDisplay,
     unitId = unit.id,
     unitSymbol = unit.symbol,
     restUrl = unit.restUrl,
     tenantUrl = tenantUrl,
     isSample = false,
+    constituentId = constituentUnit?.id,
+    schoolShort = unit.short,
+    schoolAddress = unit.address,
+    schoolPatron = unit.patron,
+    pupilNumber = journal?.pupilNumber,
+    journalStart = journal?.start,
+    journalEnd = journal?.end,
+    educators = educators.mapNotNull { it.name },
 )
 
 internal fun Account.toPeriodEntities(): List<PeriodEntity> {
     val currentId = currentPeriod?.id
-    return periods.map { PeriodEntity(it.id, it.number, isCurrent = it.id == currentId, it.start, it.end) }
+    return periods.map { PeriodEntity(it.id, it.number, isCurrent = it.id == currentId, it.start, it.end, it.level) }
 }
 
 internal fun AccountEntity.toRemote(periods: List<PeriodEntity>) = Account(
     unit = SchoolUnit(id = unitId, symbol = unitSymbol, restUrl = restUrl),
     pupil = Pupil(id = pupilId),
-    periods = periods.map { Period(it.id, it.number, it.isCurrent, it.start, it.end) },
+    periods = periods.map { it.toRemote() },
+    constituentUnit = constituentId?.let(::ConstituentUnit),
+    journal = Journal(journalStart, journalEnd, pupilNumber),
 )
 
-internal fun List<RemoteGrade>.toGradeEntities() = map {
+internal fun PeriodEntity.toRemote() = Period(id, number, isCurrent, start, end, level)
+
+internal fun List<RemoteGrade>.toGradeEntities() = map { original ->
+    val latest = generateSequence(original) { it.correctedGrade }.last()
     GradeEntity(
-        id = it.id,
-        periodId = it.column.periodId,
-        subjectId = it.column.subject.id,
-        subjectName = it.column.subject.name,
-        content = it.content,
-        value = it.value,
-        weight = it.column.weight,
-        columnName = it.column.name,
-        categoryName = it.column.category?.name,
-        comment = it.comment,
-        teacherName = it.creator?.displayName,
-        createdAt = it.createdAt,
+        id = original.id,
+        periodId = latest.column.periodId,
+        subjectId = latest.column.subject.id,
+        subjectName = latest.column.subject.name,
+        content = latest.content,
+        value = latest.value,
+        weight = latest.column.weight,
+        columnName = latest.column.name,
+        categoryName = latest.column.category?.name,
+        comment = latest.comment,
+        teacherName = latest.creator?.displayName,
+        createdAt = latest.createdAt,
+        color = latest.column.color.takeIf { it != 0 },
+        categoryCode = latest.column.category?.code,
+        modifiedAt = latest.modifiedAt,
+        replacedContent = original.content.takeIf { latest !== original },
     )
 }
 
 // A substitution's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable.
-internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.map { lesson ->
+internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.flatMap { lesson ->
     val change = lesson.substitution
-    LessonEntity(
+    val status = lesson.status()
+    val row = LessonEntity(
         id = lesson.id,
         date = lesson.date,
         startTime = lesson.timeSlot?.start,
@@ -69,36 +116,135 @@ internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.map {
         teacherName = (change?.teacherPrimary ?: lesson.teacherPrimary)?.displayName,
         room = (change?.room ?: lesson.room)?.code,
         groupName = lesson.distribution?.name,
-        status = when {
-            change == null -> LessonStatus.Planned
-            change.classAbsence -> LessonStatus.Cancelled
-            else -> LessonStatus.Changed
-        },
-        note = change?.pupilNote?.ifBlank { null } ?: change?.reason?.ifBlank { null },
+        status = status,
+        note = listOf(change?.pupilNote, change?.effect, change?.reason).firstOrNull { !it.isNullOrBlank() },
+        changeGroup = change?.distribution?.name,
     )
+    val hasDestination = change?.changeDate != null || change?.timeSlot != null
+    if (status == LessonStatus.Moved && hasDestination) {
+        val newDate = change.changeDate ?: lesson.date
+        listOf(
+            row.copy(movedTo = newDate),
+            row.movedTo(newDate, change.timeSlot ?: lesson.timeSlot).copy(movedFrom = lesson.date),
+        )
+    } else {
+        listOf(row)
+    }
+}
+
+private fun LessonEntity.movedTo(newDate: LocalDate, slot: RemoteTimeSlot?) = copy(
+    date = newDate,
+    startTime = slot?.start,
+    endTime = slot?.end,
+    position = slot?.position ?: 0,
+    status = LessonStatus.MovedHere,
+)
+
+// The top level is read first: a replacement row carries type 2 there and 1 in its substitution.
+private fun RemoteLesson.status(): LessonStatus {
+    val type = change?.type ?: substitution?.change?.type
+    return when {
+        change == null && substitution == null -> LessonStatus.Planned
+        substitution?.classAbsence == true -> LessonStatus.Cancelled
+        type == CHANGE_EXEMPTED || type == CHANGE_CLASS_ABSENT -> LessonStatus.Cancelled
+        type == CHANGE_SUBSTITUTED -> LessonStatus.Substituted
+        type == CHANGE_MOVED -> LessonStatus.Moved
+        else -> LessonStatus.Changed
+    }
 }
 
 internal fun List<RemoteAttendance>.toAttendanceEntities() = map {
     AttendanceEntity(
         id = it.id,
         date = it.date,
-        lessonNumber = it.lessonNumber,
+        position = it.timeSlot?.position,
         subjectName = it.subject?.name,
         topic = it.topic,
         teacherName = it.teacherPrimary?.displayName,
         presenceName = it.presenceType?.name,
         presenceSymbol = it.presenceType?.symbol,
         status = it.presenceType.toStatus(),
+        startTime = it.timeSlot?.start,
+        endTime = it.timeSlot?.end,
+        groupName = it.distribution?.name,
     )
 }
 
 // Absence is checked before presence: the flags are independent, and a null type means the teacher
-// has not marked the lesson yet, which must not read as attended.
+// has not marked the lesson yet, which must not read as attended. Only plain presence has been seen
+// live, so "zwolni" and the school-reason flag follow the official legend and need real entries.
 private fun RemotePresenceType?.toStatus(): AttendanceStatus = when {
     this == null -> AttendanceStatus.Unmarked
+    legalAbsence -> AttendanceStatus.SchoolReason
+    name.orEmpty().lowercase(Locale.ROOT).startsWith("zwolni") -> AttendanceStatus.Exempt
     absence && absenceJustified -> AttendanceStatus.Excused
     absence -> AttendanceStatus.Absent
+    late && absenceJustified -> AttendanceStatus.ExcusedLate
     late -> AttendanceStatus.Late
     presence -> AttendanceStatus.Present
     else -> AttendanceStatus.Other
+}
+
+internal fun toTermSummaryEntities(
+    periodId: Int,
+    summaries: List<RemoteTermSummary>,
+    averages: List<RemoteSubjectAverage>,
+): List<TermSummaryEntity> {
+    val summaryBySubject = summaries.associateBy { it.subject.id }
+    val averageBySubject = averages.associateBy { it.subject.id }
+    return (summaries.map { it.subject } + averages.map { it.subject }).distinctBy { it.id }.map { subject ->
+        val summary = summaryBySubject[subject.id]
+        TermSummaryEntity(
+            periodId = periodId,
+            subjectId = subject.id,
+            subjectName = subject.name,
+            position = subject.position,
+            proposed = summary?.entry1?.ifBlank { null },
+            final = summary?.entry2?.ifBlank { null },
+            average = averageBySubject[subject.id]?.average?.replace(',', '.')?.toDoubleOrNull(),
+        )
+    }
+}
+
+internal fun List<RemoteBehaviourGrade>.toBehaviourEntities(periodId: Int) = map {
+    BehaviourGradeEntity(
+        id = it.id,
+        periodId = periodId,
+        content = it.content.orEmpty(),
+        columnName = it.column?.name,
+        comment = it.comment,
+        teacherName = it.creator?.displayName,
+        createdAt = it.createdAt,
+    )
+}
+
+internal fun List<RemoteExam>.toExamEntities() = map {
+    ExamEntity(
+        id = it.id,
+        subjectName = it.subject.name,
+        type = it.type,
+        description = it.content,
+        deadline = it.deadline,
+        createdAt = it.createdAt,
+        modifiedAt = it.modifiedAt,
+        teacherName = it.creator?.displayName,
+    )
+}
+
+internal fun RemoteLuckyNumber?.toLuckyEntities() = listOfNotNull(this?.let { LuckyNumberEntity(it.day, it.number) })
+
+internal fun List<RemoteVacation>.toDayOffEntities() = map { DayOffEntity(it.id, it.name, it.from, it.to) }
+
+internal fun List<RemotePresenceMonth>.toPresenceMonthEntities() = map {
+    PresenceMonthEntity(
+        periodId = it.periodId,
+        month = it.month,
+        percentage = it.percentage,
+        absences = it.absences,
+        absencesJustified = it.absencesJustified,
+        lateArrivals = it.lateArrivals,
+        lateArrivalsJustified = it.lateArrivalsJustified,
+        exemptions = it.exemptions,
+        absencesDueToSchool = it.absencesDueToSchool,
+    )
 }

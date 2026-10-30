@@ -67,7 +67,7 @@ fun lesson(
 fun presence(id: Int, status: AttendanceStatus, date: LocalDate = TODAY) = AttendanceEntity(
     id = id,
     date = date,
-    lessonNumber = id,
+    position = id,
     subjectName = "Matematyka",
     topic = null,
     teacherName = null,

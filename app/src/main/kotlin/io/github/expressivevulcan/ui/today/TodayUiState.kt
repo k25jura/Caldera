@@ -2,7 +2,7 @@ package io.github.expressivevulcan.ui.today
 
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
-import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.takesPlace
 import java.time.LocalDateTime
 
 data class NextLesson(
@@ -26,7 +26,7 @@ fun todayUiState(lessons: List<LessonEntity>, grades: List<GradeEntity>, now: Lo
     val upcoming = lessons
         .filterNot { it.isOver(now) }
         .sortedWith(compareBy({ it.date }, { it.position }))
-    val next = upcoming.firstOrNull { it.status != LessonStatus.Cancelled }
+    val next = upcoming.firstOrNull { it.takesPlace }
     val oldestNew = today.minusDays(NEW_GRADE_DAYS)
 
     return TodayUiState(

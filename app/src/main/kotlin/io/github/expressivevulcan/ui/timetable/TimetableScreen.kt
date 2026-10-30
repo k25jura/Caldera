@@ -40,7 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
-import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.IconTile
 import io.github.expressivevulcan.ui.components.RowGroup
@@ -48,6 +48,7 @@ import io.github.expressivevulcan.ui.components.TileTone
 import io.github.expressivevulcan.ui.components.pressScale
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.dayChip
+import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTime
 import kotlinx.coroutines.launch
 
@@ -151,12 +152,8 @@ private fun DayPill(label: String, selected: Boolean, onClick: () -> Unit, modif
 
 @Composable
 private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, modifier: Modifier = Modifier) {
-    val cancelled = lesson.status == LessonStatus.Cancelled
-    val statusLine = when (lesson.status) {
-        LessonStatus.Cancelled -> listOfNotNull(stringResource(R.string.lesson_cancelled), lesson.note).joinToString(": ")
-        LessonStatus.Changed -> listOfNotNull(stringResource(R.string.lesson_changed), lesson.note).joinToString(": ")
-        LessonStatus.Planned -> null
-    }
+    val cancelled = !lesson.takesPlace
+    val statusLine = lessonStatusLine(lesson)
     GroupRow(
         position = rowPosition(index, count),
         onClick = null,
