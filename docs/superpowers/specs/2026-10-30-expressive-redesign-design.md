@@ -123,7 +123,7 @@ app shows Pairing instead.
 
 ### Today
 
-- A hero card with the next lesson, its time, room and teacher. It marks a change or cancellation.
+- A hero card with the next lesson that will actually happen, its time, room and teacher. It marks a changed lesson. Cancelled lessons are skipped here and shown under the rest of today.
 - New grades, from the last 7 days, newest first, at most 3, each opening the Grades tab.
 - The rest of today's lessons.
 - When today has no lessons left, the hero shows the next school day.
