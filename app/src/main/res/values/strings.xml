@@ -22,10 +22,13 @@
     <string name="pairing_error_network">Couldn\'t reach VULCAN. Check your connection and try again.</string>
     <string name="pairing_error_generic">VULCAN refused the request: %1$s</string>
 
+    <string name="tab_today">Today</string>
     <string name="tab_grades">Grades</string>
     <string name="tab_timetable">Timetable</string>
     <string name="tab_attendance">Attendance</string>
 
+    <string name="action_back">Back</string>
+    <string name="action_open_account">Account</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_leave_sample">Leave sample data</string>
@@ -34,7 +37,7 @@
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_body">This deletes your cached data and this device\'s key. You\'ll need a new token to connect again.</string>
 
-    <string name="sample_banner">Sample data, not a real pupil</string>
+    <string name="sample_banner">Sample data</string>
     <string name="last_synced">Updated %1$s</string>
     <string name="never_synced">Not updated yet</string>
 
@@ -45,8 +48,48 @@
     <string name="failure_unsupported">Your school no longer allows this app.</string>
     <string name="failure_rejected">VULCAN refused the update: %1$s</string>
 
+    <string name="today_now">Now</string>
+    <string name="today_next">Next</string>
+    <string name="today_next_on">Next, %1$s</string>
+    <string name="today_new_grades">New grades</string>
+    <string name="today_rest">Rest of today</string>
+    <string name="today_empty">Nothing here yet. Your lessons and grades will appear after a sync.</string>
+
+    <string name="account_title">Account</string>
+    <string name="account_term">Current term</string>
+    <string name="account_term_value">Term %1$d</string>
+    <string name="account_term_ends">Term %1$d, ends %2$s</string>
+    <string name="account_sync_now">Sync now</string>
+    <string name="account_device">This device</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_data">Data</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_wallpaper">Wallpaper colours</string>
+    <string name="settings_wallpaper_desc">Match the app to your wallpaper</string>
+    <string name="settings_glass">Frosted glass</string>
+    <string name="settings_glass_desc">Blur behind floating controls</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_pl" translatable="false">Polski</string>
+    <string name="language_uk" translatable="false">Українська</string>
+    <string name="settings_sync_open">Sync when opened</string>
+    <string name="settings_sync_open_desc">Refresh when you open the app</string>
+
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_unofficial">An unofficial client, not affiliated with VULCAN.</string>
+    <string name="about_licences">Open-source licences</string>
+
     <string name="grades_empty">No grades this term yet.</string>
-    <string name="grade_details">%1$s · weight %2$s</string>
+    <string name="grades_calculated">Calculated average, your school may count differently</string>
+    <string name="grades_subject_average">Average %1$s</string>
+    <string name="grades_weight">Weight %1$s</string>
+    <string name="grades_more">+%1$d</string>
 
     <string name="timetable_empty">No lessons in the next two weeks.</string>
     <string name="lesson_cancelled">Cancelled</string>
@@ -54,9 +97,9 @@
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">No attendance recorded yet.</string>
-    <string name="attendance_percent">%1$s%% attendance</string>
+    <string name="attendance_caption">Attendance this term</string>
+    <string name="percent_value">%1$s%%</string>
     <string name="attendance_not_marked">Not marked yet</string>
-    <string name="attendance_counts">Present %1$d · Late %2$d · Absent %3$d · Excused %4$d</string>
     <string name="attendance_status_present">Present</string>
     <string name="attendance_status_absent">Absent</string>
     <string name="attendance_status_excused">Excused</string>

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -74,6 +75,8 @@ fun GroupRow(
     modifier: Modifier = Modifier,
     leading: @Composable (() -> Unit)? = null,
     subtitle: String? = null,
+    statusLine: String? = null,
+    titleDecoration: TextDecoration? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -92,9 +95,18 @@ fun GroupRow(
     ) {
         leading?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                textDecoration = titleDecoration,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            statusLine?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
             }
         }
         trailing?.invoke()

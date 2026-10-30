@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,9 +28,21 @@ import io.github.expressivevulcan.ui.theme.LocalAppTokens
 private const val FADE_STOPS = 8
 private const val GLOW_CENTRE_X = 0.3f
 private const val GLOW_RADIUS = 1.1f
+val ScreenMargin = 14.dp
+private val ClearOfTopControls = 64.dp
+private val ClearOfBottomControls = 92.dp
 private val GlowHeight = 280.dp
 private val TopFadeBelowStatusBar = 72.dp
 private val BottomFadeAboveNavigationBar = 96.dp
+
+/** Keeps a page's first and last rows clear of the floating controls. */
+@Composable
+fun pageContentPadding(extraTop: Dp = 0.dp) = PaddingValues(
+    start = ScreenMargin,
+    end = ScreenMargin,
+    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + ClearOfTopControls + extraTop,
+    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ClearOfBottomControls,
+)
 
 /**
  * The ground of every page: page colour, ambient glow, [content], and edge fades, with [chrome]
