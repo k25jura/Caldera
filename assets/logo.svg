@@ -1,0 +1,7 @@
+<!-- Placeholder mark. Same geometry as the app icon in app/src/main/res/drawable. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="ExpressiveVulcan">
+  <rect width="108" height="108" rx="26" fill="#2A1B4D"/>
+  <path fill="#F4EFFF" d="M24 80 46 42c1-2 3-3 5-3h6c2 0 4 1 5 3l22 38c1 2 0 4-2 4H26c-2 0-3-2-2-4Z"/>
+  <path fill="#FF7A45" d="M42 56c4 3 7 3 12 0s8-3 12 0l-7-13c-1-2-3-3-5-3s-4 1-5 3Z"/>
+  <circle cx="54" cy="27" r="7" fill="#FF7A45"/>
+</svg>

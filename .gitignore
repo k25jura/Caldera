@@ -1,0 +1,15 @@
+# Real pairing credentials for the live test. Never commit this file.
+live-test.properties
+
+# Machine-specific
+local.properties
+.gradle/
+.kotlin/
+build/
+captures/
+*.iml
+.DS_Store
+
+# Android Studio: keep shared run configs, drop per-user state
+.idea/*
+!.idea/runConfigurations/

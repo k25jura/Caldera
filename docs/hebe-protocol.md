@@ -1,0 +1,94 @@
+# Hebe protocol notes
+
+What `:vulcan-hebe` implements, and why, where the reference clients disagree. VULCAN publishes no
+schema, so this file plus `HebeProtocol.kt` is the record of each choice.
+
+## Reference repositories
+
+The brief's `wulkanowy/wulkanowy-sdk` does not exist on GitHub. These were used instead:
+
+| Repository | State | Used for |
+|---|---|---|
+| `wulkanowy/sdk` | archived, 2024 | Baseline structure |
+| `Pengwius/wulkanowy-sdk` | last commit 2024-07; what freewulkanowy builds against | Routing, tenant errors |
+| `wulkanowy/uonet-request-signer` | archived | Signing, known-answer vectors |
+| `bbrjpl1310b/iris` | active, 2025-12 | Newest evidence: endpoints, envelope, status codes |
+| `hypedevss/hebece` | 2025-05 | Cross-check on headers and grades |
+
+`Pengwius/freewulkanowy` has had no protocol commits since 2024.
+
+## Flow
+
+1. `GET komponenty.vulcan.net.pl/UonetPlusMobile/RoutingRules.txt` and match the token's first
+   three characters. Unsigned.
+2. `POST {base}/{symbol}/api/mobile/register/token` with the public key, token and PIN. Signed.
+3. `GET {tenant}/api/mobile/register/hebe?mode=2` lists accounts, including `Unit.RestURL`.
+4. `GET {Unit.RestURL}/mobile/grade/byPupil?...` with `vHint: {pupilId}`.
+
+## Signing
+
+```
+Digest:         SHA-256={base64 sha256 of the body}     (omitted when there is no body)
+vCanonicalUrl:  lowercase percent-encoded "api/mobile/..."
+vDate:          Fri, 30 Oct 2026 07:45:01 GMT
+Signature:      keyId="{fingerprint}",headers="vCanonicalUrl Digest vDate",
+                algorithm="sha256withrsa",signature=Base64(SHA256withRSA({base64}))
+```
+
+The signed text is the header *values* concatenated, in that order, with no separators. The base64
+digest is signed without its `SHA-256=` prefix.
+
+## Where the references disagree
+
+| Question | Sources | Choice | Reason |
+|---|---|---|---|
+| Register path | SDK `register/new`, iris `register/token` | `register/token` | Newest; the live server routes it |
+| Canonical URL includes query? | SDK and iris no, hebece yes | Path only | Proven against queries with spaces, such as `lastSyncDate` |
+| Certificate | SDK and iris `RSA_PEM`, hebece `X509` | `RSA_PEM` | The form both token-flow clients use |
+| Key id | SDK MD5 of base64 key, iris MD5 of PEM, hebece SHA-1 of cert | MD5 of base64 key | The live server treats it as opaque and echoes it back |
+| `Base64(...)` casing | Android signer and iris `SHA256withRSA`, hebece lowercase | `SHA256withRSA` | Matches the two signers |
+| `Digest` on GET | SDK sends a digest of `""`, iris and hebece omit | Omit | Newest behaviour |
+| `Timestamp` | SDK milliseconds, iris and hebece seconds | Seconds | Newest behaviour |
+| `/api/...` under `RestURL` | SDK appends, iris expects it included | Append only when missing | Handles either shape |
+
+## Bugs deliberately not ported
+
+- Upstream's Android signer formats `vDate` with `hh`, which is 12-hour: 16:03 is signed as 04:03.
+- The SDK's `TimestampFormatted` has the same `hh` bug.
+- iris sends local time labelled `GMT` in `vDate`, which is only right on a machine set to UTC.
+- iris looks tokens up by the whole token rather than its prefix, so `get_base_url_by_token` can
+  never match. Its hardcoded table is also why this client reads `RoutingRules.txt` instead.
+- Default-locale date and case handling. The device is Polish; everything here pins its locale.
+
+## Observed on the live server, 2026-10-30
+
+Sent by hand with a throwaway key and the fake token `3S1PROBEFAKE`, so no account was involved.
+
+| Request | Answer | Meaning |
+|---|---|---|
+| Register, tenant `warszawa` | Status 110, `AppUnsupported` | This tenant refuses `DzienniczekPlus 2.0` before reading the token |
+| Accounts, tenant `warszawa` | Status 108, certificate `{our fingerprint}` not found | The `Signature` header parses; the key id is read correctly |
+| Register, unknown tenant | HTTP 500 with JSON Status -1, `TransactionException` | A mistyped symbol |
+| Accounts, unknown tenant | HTTP 200 HTML page titled Eduone | HTML can arrive with a 200 |
+
+`LiveGradesTest` then passed on a Pixel 8 Pro (Android 17) on 2026-10-30, using a real token and an
+AndroidKeyStore key: registration, accounts and raw grades all returned status 0. That confirms the
+choices in the table above for this tenant, including `register/token`, `RSA_PEM`, the path-only
+canonical URL and the 2025 app version string.
+
+`AppUnsupported` is therefore a per-tenant refusal rather than a refusal of this client as a whole.
+If a tenant returns it, the school has probably moved to eduVULCAN, or the app version string has
+aged out. The first needs the `register/jwt` flow, not a change to the app identity.
+
+## Live test
+
+The token is single-use, and each run registers a new device.
+
+1. Copy `live-test.properties.example` to `live-test.properties` and fill it in.
+2. Run `./gradlew :vulcan-keystore:connectedDebugAndroidTest` with the phone connected.
+3. Read the output with `adb logcat -d -s VulcanLive`.
+
+A spent token makes this test fail with `UsedToken`, so empty or delete `live-test.properties` after
+a run. With no values the test skips itself and the rest of the device suite still runs. The test
+app's uninstall destroys the key, so the device entry a run leaves behind can be removed in the web
+register.
