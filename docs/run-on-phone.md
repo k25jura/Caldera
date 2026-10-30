@@ -1,7 +1,5 @@
 # Run the app on your phone
 
-The app currently has a plain preview UI. The Material 3 Expressive look arrives in Milestones 3 and 4.
-
 ## Before you start
 
 - USB debugging is on and the phone is plugged in. Check with `adb devices`, which should list it as
@@ -31,9 +29,12 @@ The app also appears in your launcher as **ExpressiveVulcan**, with the placehol
 1. Open the app.
 2. Tap **Preview with sample data**.
 
-This fills the database with a made-up pupil, so the three tabs show real screens with no VULCAN
-account and no network. The timetable includes one changed and one cancelled lesson, and the banner
-reads "Sample data, not a real pupil". To return to the first screen, tap the exit icon at the top right.
+This fills the database with a made-up pupil, so Today, Grades, Timetable and Attendance show real
+screens with no VULCAN account and no network. The timetable includes one changed and one cancelled
+lesson, and a small pill reads "Sample data". To return to the first screen, tap the avatar at the top
+left, then Leave sample data.
+
+Theme, wallpaper colours, frosted glass and language are under avatar, then Settings.
 
 ## Preview with your real account
 
@@ -41,11 +42,11 @@ reads "Sample data, not a real pupil". To return to the first screen, tap the ex
    single-use, so the one in `live-test.properties` won't work.
 2. In the app, enter the **Token**, **Symbol** and **PIN**, then tap **Connect**.
 3. The app registers, opens your data, and syncs in the background. Your first sync can take a few
-   seconds, and the banner shows when it last updated.
+   seconds. Avatar shows when it last updated.
 
 Pull down on any tab, or tap the refresh icon, to sync again. Everything stays readable offline.
 
-The exit icon signs out. That deletes the cached data and this device's key, so reconnecting needs
+Signing out, from the avatar page, deletes the cached data and this device's key, so reconnecting needs
 another new token. It doesn't remove the entry under **Dostęp mobilny**, which you can delete in the
 web register.
 
@@ -66,3 +67,5 @@ the likeliest thing to see on a first real sync. It affects only the tab involve
 
 `live-test.properties` still holds a spent token, so delete it or empty its values. Otherwise the
 **Device tests** run configuration fails with `UsedToken`.
+
+Device tests need the phone unlocked, and they uninstall the app afterwards, which clears any pairing.
