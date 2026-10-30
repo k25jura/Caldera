@@ -1,37 +1,32 @@
 package io.github.expressivevulcan.data
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
+
+/** DataStore's file storage cannot overwrite on a Windows JVM, and the file format is not ours to test. */
+private class InMemoryDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+
+    override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+        transform(state.value).also { state.value = it }
+}
 
 class SettingsRepositoryTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
-
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
-    private val dataStore: DataStore<Preferences> by lazy {
-        PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb").also { it.delete() } }
-    }
-    private val repository by lazy { SettingsRepository(dataStore) }
-
-    @After
-    fun tearDown() = scope.cancel()
+    private val dataStore = InMemoryDataStore()
+    private val repository = SettingsRepository(dataStore)
 
     @Test
     fun `defaults match the spec`() = runBlocking {
