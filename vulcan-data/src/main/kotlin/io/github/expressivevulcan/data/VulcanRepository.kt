@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.time.Clock
 import java.time.DayOfWeek
@@ -69,9 +70,11 @@ class VulcanRepository(
     suspend fun pair(token: String, pin: String, symbol: String) {
         val registration = remote.register(token, pin, symbol)
         val account = remote.accounts(registration.tenantUrl).firstOrNull() ?: throw NoAccountsException()
-        database.withTransaction {
-            clearTables()
-            accountDao.replace(account.toEntity(registration.tenantUrl), account.toPeriodEntities())
+        syncLock.withLock {
+            database.withTransaction {
+                clearTables()
+                accountDao.replace(account.toEntity(registration.tenantUrl), account.toPeriodEntities())
+            }
         }
     }
 
@@ -87,7 +90,8 @@ class VulcanRepository(
         }
     }
 
-    suspend fun signOut() {
+    /** Waits for a running sync, which would otherwise write its rows back after the wipe. */
+    suspend fun signOut() = syncLock.withLock {
         val wasSample = accountDao.account()?.isSample ?: true
         database.withTransaction { clearTables() }
         if (!wasSample) remote.forgetDevice()

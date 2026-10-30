@@ -317,6 +317,29 @@ class VulcanRepositoryTest {
     }
 
     @Test
+    fun signingOutDuringASyncLeavesNoRows() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            entered.complete(Unit)
+            gate.await()
+            listOf(grade(1))
+        }
+        paired()
+
+        val syncing = async { repository.sync() }
+        entered.await()
+        val signingOut = async { repository.signOut() }
+        gate.complete(Unit)
+        syncing.await()
+        signingOut.await()
+
+        assertTrue(gradeIds().isEmpty())
+        assertTrue(repository.syncStatus.first().isEmpty())
+        assertNull(repository.account.first())
+    }
+
+    @Test
     fun pairingAgainReplacesThePreviousAccountsData() = runBlocking {
         remote.gradesAnswer = { listOf(grade(1)) }
         paired()
