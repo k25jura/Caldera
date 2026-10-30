@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +30,7 @@ import io.github.expressivevulcan.ui.theme.LocalAppTokens
 
 private const val FADE_STOPS = 8
 private const val GLOW_CENTRE_X = 0.3f
-private const val GLOW_RADIUS = 1.1f
+private const val GLOW_MID_ALPHA = 0.35f
 val ScreenMargin = 14.dp
 private val ClearOfTopControls = 64.dp
 private val ClearOfBottomControls = 92.dp
@@ -59,34 +62,38 @@ fun PageScaffold(
     val page = LocalAppTokens.current.pageBackground
     val glow = LocalAppTokens.current.ambientGlow
 
-    Box(modifier.fillMaxSize().background(page)) {
-        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-            AmbientGlow(page, glow, Modifier.fillMaxWidth().height(GlowHeight))
-            content()
+    // Text on this page has no Surface above it to pick up a readable default from.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(modifier.fillMaxSize().background(page)) {
+            Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+                AmbientGlow(glow, Modifier.fillMaxWidth().height(GlowHeight))
+                content()
+            }
+            EdgeFade(
+                colors = easedFade(page, fadesOutDownwards = true),
+                height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopFadeBelowStatusBar,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            EdgeFade(
+                colors = easedFade(page, fadesOutDownwards = false),
+                height = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomFadeAboveNavigationBar,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+            chrome()
         }
-        EdgeFade(
-            colors = easedFade(page, fadesOutDownwards = true),
-            height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopFadeBelowStatusBar,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        EdgeFade(
-            colors = easedFade(page, fadesOutDownwards = false),
-            height = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomFadeAboveNavigationBar,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
-        chrome()
     }
 }
 
 @Composable
-private fun AmbientGlow(page: Color, glow: Color, modifier: Modifier = Modifier) {
+private fun AmbientGlow(glow: Color, modifier: Modifier = Modifier) {
     Box(
         modifier.drawBehind {
             drawRect(
+                // Reaches zero at the box's own bottom edge, so the glow can never show a cut line.
                 Brush.radialGradient(
-                    colors = listOf(glow, page.copy(alpha = 0f)),
+                    colors = listOf(glow, glow.copy(alpha = glow.alpha * GLOW_MID_ALPHA), glow.copy(alpha = 0f)),
                     center = Offset(size.width * GLOW_CENTRE_X, 0f),
-                    radius = size.width * GLOW_RADIUS,
+                    radius = size.height,
                 ),
             )
         },
