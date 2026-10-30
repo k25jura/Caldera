@@ -1,12 +1,13 @@
 package io.github.expressivevulcan
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -19,7 +20,7 @@ import io.github.expressivevulcan.ui.pairing.PairingScreen
 import io.github.expressivevulcan.ui.pairing.PairingViewModel
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val container: AppContainer
         get() = (application as ExpressiveVulcanApp).container
@@ -28,8 +29,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            ExpressiveVulcanTheme {
-                AppRoot(container)
+            // Nothing draws until settings load, so a stored theme never flashes the default one.
+            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+            settings?.let { loaded ->
+                ExpressiveVulcanTheme(
+                    themeMode = loaded.themeMode,
+                    wallpaperColors = loaded.wallpaperColors,
+                    languageTag = LocalConfiguration.current.locales[0].toLanguageTag(),
+                ) {
+                    AppRoot(container)
+                }
             }
         }
     }
