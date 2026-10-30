@@ -1,12 +1,21 @@
 package io.github.expressivevulcan.data
 
 import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.ConstituentUnit
+import io.github.expressivevulcan.hebe.Journal
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.Registration
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemotePresenceMonth
+import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteTermSummary
+import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
 import java.time.LocalDate
 
@@ -21,12 +30,21 @@ internal class FakeRemote : VulcanRemote {
             Period(id = 40, number = 1, start = LocalDate.of(2026, 2, 1), end = LocalDate.of(2026, 6, 26)),
             Period(id = 41, number = 2, current = true, start = LocalDate.of(2026, 9, 1), end = LocalDate.of(2027, 1, 31)),
         ),
+        constituentUnit = ConstituentUnit(99),
+        journal = Journal(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 8, 31), pupilNumber = 12),
     )
 
     var accountsAnswer: suspend () -> List<Account> = { listOf(account) }
     var gradesAnswer: suspend (Period) -> List<RemoteGrade> = { emptyList() }
     var timetableAnswer: suspend (LocalDate, LocalDate) -> List<RemoteLesson> = { _, _ -> emptyList() }
     var attendanceAnswer: suspend (LocalDate, LocalDate) -> List<RemoteAttendance> = { _, _ -> emptyList() }
+    var termSummariesAnswer: suspend (Period) -> List<RemoteTermSummary> = { emptyList() }
+    var subjectAveragesAnswer: suspend (Period) -> List<RemoteSubjectAverage> = { emptyList() }
+    var behaviourAnswer: suspend (Period) -> List<RemoteBehaviourGrade> = { emptyList() }
+    var examsAnswer: suspend () -> List<RemoteExam> = { emptyList() }
+    var vacationsAnswer: suspend () -> List<RemoteVacation> = { emptyList() }
+    var luckyNumberAnswer: suspend (LocalDate) -> RemoteLuckyNumber? = { null }
+    var presenceMonthsAnswer: suspend (Period) -> List<RemotePresenceMonth> = { emptyList() }
 
     var registerCalls = 0
     var accountsCalls = 0
@@ -34,9 +52,14 @@ internal class FakeRemote : VulcanRemote {
     var timetableCalls = 0
     var attendanceCalls = 0
     var forgetCalls = 0
+    var luckyNumberCalls = 0
+    var vacationsCalls = 0
     var lastAccountForGrades: Account? = null
     var lastTimetableRange: Pair<LocalDate, LocalDate>? = null
     var lastAttendanceRange: Pair<LocalDate, LocalDate>? = null
+    var lastExamRange: Pair<LocalDate, LocalDate>? = null
+    var lastVacationRange: Pair<LocalDate, LocalDate>? = null
+    val gradeTerms = mutableListOf<Int>()
 
     override suspend fun register(token: String, pin: String, symbol: String): Registration {
         registerCalls++
@@ -51,6 +74,7 @@ internal class FakeRemote : VulcanRemote {
     override suspend fun grades(account: Account, period: Period): List<RemoteGrade> {
         gradesCalls++
         lastAccountForGrades = account
+        gradeTerms += period.id
         return gradesAnswer(period)
     }
 
@@ -65,6 +89,30 @@ internal class FakeRemote : VulcanRemote {
         lastAttendanceRange = from to to
         return attendanceAnswer(from, to)
     }
+
+    override suspend fun termSummaries(account: Account, period: Period) = termSummariesAnswer(period)
+
+    override suspend fun subjectAverages(account: Account, period: Period) = subjectAveragesAnswer(period)
+
+    override suspend fun behaviour(account: Account, period: Period) = behaviourAnswer(period)
+
+    override suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> {
+        lastExamRange = from to to
+        return examsAnswer()
+    }
+
+    override suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation> {
+        vacationsCalls++
+        lastVacationRange = from to to
+        return vacationsAnswer()
+    }
+
+    override suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber? {
+        luckyNumberCalls++
+        return luckyNumberAnswer(day)
+    }
+
+    override suspend fun presenceMonths(account: Account, period: Period) = presenceMonthsAnswer(period)
 
     override suspend fun forgetDevice() {
         forgetCalls++
