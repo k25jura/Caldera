@@ -39,8 +39,17 @@ internal object HebeProtocol {
     // bbrjpl1310b/iris api/_base.py get_grades, relative to the unit's .../api root
     const val GRADES_PATH = "mobile/grade/byPupil"
 
+    // bbrjpl1310b/iris api/_base.py get_schedule. Older clients merged schedule/changes by hand.
+    const val TIMETABLE_PATH = "mobile/schedule/withchanges/byPupil"
+
+    // bbrjpl1310b/iris api/_base.py get_completed_lessons, which carry each lesson's PresenceType
+    const val ATTENDANCE_PATH = "mobile/lesson/byPupil"
+
     // bbrjpl1310b/iris api/_base.py: first-page sentinels for every paged endpoint
     const val FIRST_SYNC_DATE = "1970-01-01 01:00:00"
     const val FIRST_ID = Int.MIN_VALUE
     const val PAGE_SIZE = 500
+
+    // Not from the protocol: 10,000 rows is far past a school year, so more means a broken cursor.
+    const val MAX_PAGES = 20
 }

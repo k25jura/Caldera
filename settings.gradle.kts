@@ -16,5 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "ExpressiveVulcan"
 
+include(":app")
 include(":vulcan-hebe")
 include(":vulcan-keystore")
+include(":vulcan-data")

@@ -10,8 +10,12 @@ class UnknownSymbolException(val symbol: String) : HebeException("VULCAN has no 
 
 class HebeHttpException(val code: Int) : HebeException("VULCAN answered HTTP $code")
 
-/** The server answered, but not with the JSON this client understands. Often a maintenance page. */
-class HebeMalformedResponseException(message: String, cause: Throwable? = null) : HebeException(message, cause)
+/**
+ * The server answered, but not with the JSON this client understands. Often a maintenance page.
+ * [detail] names what was wrong. The parser's own exception is not kept as a cause, because its
+ * message quotes the response, and that is the pupil's grades.
+ */
+class HebeMalformedResponseException(val detail: String) : HebeException("Response is not the expected JSON: $detail")
 
 /** The server rejected the request through the `Status` block of an HTTP 200 response. */
 class HebeApiException(val code: Int, val serverMessage: String) : HebeException("VULCAN status $code: $serverMessage") {

@@ -51,6 +51,26 @@ digest is signed without its `SHA-256=` prefix.
 | `Timestamp` | SDK milliseconds, iris and hebece seconds | Seconds | Newest behaviour |
 | `/api/...` under `RestURL` | SDK appends, iris expects it included | Append only when missing | Handles either shape |
 
+## Data endpoints
+
+All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and take `lastSyncDate`,
+`lastId` and `pageSize`.
+
+| Domain | Path | Extra query |
+|---|---|---|
+| Grades | `mobile/grade/byPupil` | `unitId`, `pupilId`, `periodId` |
+| Timetable | `mobile/schedule/withchanges/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| Attendance | `mobile/lesson/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+
+A substitution on a lesson overrides its subject, room and teacher field by field. `ClassAbsence`
+means the lesson is cancelled. Attendance with no `PresenceType` is unmarked, not attended.
+
+**The parsers have not met real data for these three shapes.** Only the raw grades request has run
+against the live server, and its fields were never inspected. iris (2025) and wulkanowy/sdk (2024)
+spell several fields differently, so the models accept both: `CreatedAt` or `DateCreated`, `DateAt`
+or `Date`, `DayAt` or `Day`, `StartAt` or `Start`, with dates as a string or an object. A shape
+matching neither fails that domain visibly and leaves its cached rows alone.
+
 ## Bugs deliberately not ported
 
 - Upstream's Android signer formats `vDate` with `hh`, which is 12-hour: 16:03 is signed as 04:03.

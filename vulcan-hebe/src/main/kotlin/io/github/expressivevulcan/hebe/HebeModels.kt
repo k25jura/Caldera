@@ -1,7 +1,12 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package io.github.expressivevulcan.hebe
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
+import java.time.LocalDate
 
 /** A completed pairing. [tenantUrl] is the root that account lookups hang off. */
 data class Registration(val tenantUrl: String)
@@ -10,25 +15,42 @@ data class Registration(val tenantUrl: String)
 data class Account(
     @SerialName("Unit") val unit: SchoolUnit,
     @SerialName("Pupil") val pupil: Pupil,
+    @SerialName("ClassDisplay") val classDisplay: String? = null,
     @SerialName("Periods") val periods: List<Period> = emptyList(),
-)
+) {
+    /** The period marked current, or the last one between terms when the server marks none. */
+    val currentPeriod: Period?
+        get() = periods.firstOrNull { it.current } ?: periods.lastOrNull()
+}
 
 @Serializable
 data class SchoolUnit(
     @SerialName("Id") val id: Int,
     @SerialName("Symbol") val symbol: String,
     @SerialName("RestURL") val restUrl: String,
+    @SerialName("DisplayName") val displayName: String? = null,
 )
 
 @Serializable
 data class Pupil(
     @SerialName("Id") val id: Int,
+    @SerialName("FirstName") val firstName: String? = null,
+    @SerialName("Surname") val surname: String? = null,
 )
 
 @Serializable
 data class Period(
     @SerialName("Id") val id: Int,
+    @SerialName("Number") val number: Int? = null,
     @SerialName("Current") val current: Boolean = false,
+    @SerialName("StartAt")
+    @JsonNames("Start")
+    @Serializable(with = HebeDateSerializer::class)
+    val start: LocalDate? = null,
+    @SerialName("EndAt")
+    @JsonNames("End")
+    @Serializable(with = HebeDateSerializer::class)
+    val end: LocalDate? = null,
 )
 
 @Serializable
