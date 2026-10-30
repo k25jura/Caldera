@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.attendance
 
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
@@ -33,6 +34,29 @@ class AttendanceUiStateTest {
     @Test
     fun `percent is unknown rather than zero when nothing is marked`() {
         assertNull(attendanceUiState(listOf(presence(1, AttendanceStatus.Unmarked))).percent)
+    }
+
+    @Test
+    fun `only the current term counts`() {
+        val term = PeriodEntity(1, 2, isCurrent = true, start = TODAY.minusDays(10), end = TODAY.plusDays(10))
+        val rows = listOf(
+            presence(1, AttendanceStatus.Present, TODAY),
+            presence(2, AttendanceStatus.Absent, TODAY.minusDays(10)),
+            presence(3, AttendanceStatus.Absent, TODAY.minusDays(11)),
+        )
+
+        val state = attendanceUiState(rows, term)
+
+        assertEquals(50.0, state.percent!!, 0.001)
+        assertEquals(1, state.absent)
+        assertEquals(listOf(TODAY, TODAY.minusDays(10)), state.days.map { it.date })
+    }
+
+    @Test
+    fun `a term with no dates shows everything rather than nothing`() {
+        val term = PeriodEntity(1, 1, isCurrent = true, start = null, end = null)
+
+        assertEquals(1, attendanceUiState(listOf(presence(1, AttendanceStatus.Present)), term).present)
     }
 
     @Test

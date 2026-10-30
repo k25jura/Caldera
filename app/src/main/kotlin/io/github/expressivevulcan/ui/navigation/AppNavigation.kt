@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -79,10 +80,15 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
     val backStack = rememberNavBackStack(Route.Home)
     val motion = MaterialTheme.motionScheme
 
+    LifecycleStartEffect(home) {
+        home.onAppOpened()
+        onStopOrDispose { }
+    }
+
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = { backStack.popIfNotRoot() },
         transitionSpec = {
             (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(motion.fastEffectsSpec()))
@@ -97,7 +103,7 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
         },
         entryProvider = entryProvider {
             entry<Route.Home> {
-                state?.let { HomeShell(it, home::onEvent, onOpenAccount = { backStack.add(Route.Account) }) }
+                state?.let { HomeShell(it, home::onEvent, onOpenAccount = { backStack.pushIfNew(Route.Account) }) }
             }
             entry<Route.Account> {
                 state?.let {
@@ -105,9 +111,9 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
                         state = it,
                         deviceModel = Build.MODEL,
                         onEvent = home::onEvent,
-                        onOpenSettings = { backStack.add(Route.Settings) },
-                        onOpenAbout = { backStack.add(Route.About) },
-                        onBack = { backStack.removeLastOrNull() },
+                        onOpenSettings = { backStack.pushIfNew(Route.Settings) },
+                        onOpenAbout = { backStack.pushIfNew(Route.About) },
+                        onBack = { backStack.popIfNotRoot() },
                     )
                 }
             }
@@ -116,10 +122,10 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
                     factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } },
                 )
                 val settingsState by settings.state.collectAsStateWithLifecycle()
-                SettingsScreen(settingsState, settings::onEvent, onBack = { backStack.removeLastOrNull() })
+                SettingsScreen(settingsState, settings::onEvent, onBack = { backStack.popIfNotRoot() })
             }
             entry<Route.About> {
-                AboutScreen(onBack = { backStack.removeLastOrNull() })
+                AboutScreen(onBack = { backStack.popIfNotRoot() })
             }
         },
     )

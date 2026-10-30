@@ -83,21 +83,27 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     today = todayUiState(rows.lessons, rows.grades, now),
                     grades = gradesUiState(rows.grades),
                     timetable = timetableUiState(rows.lessons, now.toLocalDate()),
-                    attendance = attendanceUiState(rows.attendance),
+                    attendance = attendanceUiState(rows.attendance, rows.term),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
-    init {
+    /** Runs every time the app comes to the front, not just when this ViewModel is created. */
+    fun onAppOpened() {
         viewModelScope.launch {
-            if (container.settings.settings.first().syncOnOpen) container.requestSync()
+            val syncOnOpen = container.settings.settings.first().syncOnOpen
+            when (openSync(syncOnOpen, repository.syncStatus.first())) {
+                OpenSync.Now -> container.sync.requestSync()
+                OpenSync.IfDue -> container.sync.requestSyncIfDue()
+                OpenSync.None -> Unit
+            }
         }
     }
 
     fun onEvent(event: HomeEvent) {
         when (event) {
-            HomeEvent.Refresh -> container.requestSync()
-            HomeEvent.SignOut -> viewModelScope.launch { repository.signOut() }
+            HomeEvent.Refresh -> container.sync.requestSync()
+            HomeEvent.SignOut -> container.sync.signOut()
         }
     }
 

@@ -39,10 +39,10 @@
     <string name="last_synced">Zaktualizowano %1$s</string>
     <string name="never_synced">Jeszcze nie zaktualizowano</string>
 
-    <string name="failure_network">Brak połączenia z serwisem VULCAN. Pokazuję zapisane dane.</string>
-    <string name="failure_server_busy">VULCAN jest teraz przeciążony. Pokazuję zapisane dane.</string>
+    <string name="failure_network">Brak połączenia. Pokazuję zapisane dane.</string>
+    <string name="failure_server_busy">VULCAN przeciążony. Pokazuję zapisane dane.</string>
     <string name="failure_bad_response">VULCAN przesłał nieoczekiwane dane: %1$s</string>
-    <string name="failure_not_paired">To urządzenie nie jest już połączone. Wyloguj się i połącz ponownie.</string>
+    <string name="failure_not_paired">Urządzenie rozłączone. Wyloguj się i połącz.</string>
     <string name="failure_unsupported">Twoja szkoła nie zezwala już na tę aplikację.</string>
     <string name="failure_rejected">VULCAN odrzucił aktualizację: %1$s</string>
 

@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.attendance
 
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.PeriodEntity
 import java.time.LocalDate
 
 data class AttendanceDay(val date: LocalDate, val rows: List<AttendanceEntity>)
@@ -18,8 +19,12 @@ data class AttendanceUiState(
 
 private const val PERCENT = 100.0
 
-fun attendanceUiState(rows: List<AttendanceEntity>): AttendanceUiState {
-    val counts = rows.groupingBy { it.status }.eachCount()
+/** Earlier terms stay in Room, so everything here is limited to [term] to match its caption. */
+fun attendanceUiState(rows: List<AttendanceEntity>, term: PeriodEntity? = null): AttendanceUiState {
+    val inTerm = rows.filter { row ->
+        term?.start?.let { row.date >= it } != false && term?.end?.let { row.date <= it } != false
+    }
+    val counts = inTerm.groupingBy { it.status }.eachCount()
     val present = counts[AttendanceStatus.Present] ?: 0
     val late = counts[AttendanceStatus.Late] ?: 0
     val absent = counts[AttendanceStatus.Absent] ?: 0
@@ -32,6 +37,6 @@ fun attendanceUiState(rows: List<AttendanceEntity>): AttendanceUiState {
         late = late,
         absent = absent,
         excused = excused,
-        days = rows.groupBy { it.date }.map { (date, dayRows) -> AttendanceDay(date, dayRows) },
+        days = inTerm.groupBy { it.date }.map { (date, dayRows) -> AttendanceDay(date, dayRows) },
     )
 }

@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.navigation
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -62,6 +63,25 @@ class AppNavigationTest {
         assertTitle(R.string.account_title)
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
         assertTitle(R.string.tab_grades)
+    }
+
+    @Test
+    fun switchingTabsKeepsAnExpandedSubject() {
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+        assertTitle(R.string.tab_grades)
+        compose.onNodeWithText("Matematyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithContentDescription(text(R.string.tab_today)).performClick()
+        assertTitle(R.string.tab_today)
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+        assertTitle(R.string.tab_grades)
+
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

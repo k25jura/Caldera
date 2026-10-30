@@ -40,5 +40,16 @@ fun gradeTone(value: Double?): GradeTone = when {
     else -> GradeTone.Neutral
 }
 
+/**
+ * How many of the measured chips fit in [maxWidth]. Unless all [total] grades fit, room is kept for
+ * the chip that counts the rest. One always shows, so a very wide grade is still seen.
+ */
+fun visibleChipCount(widths: List<Int>, gap: Int, moreWidth: Int, maxWidth: Int, total: Int): Int {
+    fun rowWidth(count: Int) = widths.take(count).sum() + gap * (count - 1)
+
+    if (widths.size == total && rowWidth(total) <= maxWidth) return total
+    return (widths.size downTo 1).firstOrNull { rowWidth(it) + gap + moreWidth <= maxWidth } ?: 1
+}
+
 fun chipPreview(grades: List<GradeEntity>, max: Int = 4): ChipPreview =
     ChipPreview(shown = grades.take(max), hiddenCount = (grades.size - max).coerceAtLeast(0))

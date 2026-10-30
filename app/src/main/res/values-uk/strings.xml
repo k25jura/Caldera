@@ -39,11 +39,11 @@
     <string name="last_synced">Оновлено %1$s</string>
     <string name="never_synced">Ще не оновлено</string>
 
-    <string name="failure_network">Немає зв\'язку з VULCAN. Показано збережені дані.</string>
-    <string name="failure_server_busy">VULCAN зараз перевантажений. Показано збережені дані.</string>
+    <string name="failure_network">Немає зв\'язку. Показано збережені дані.</string>
+    <string name="failure_server_busy">VULCAN зайнятий. Показано збережені дані.</string>
     <string name="failure_bad_response">VULCAN надіслав неочікувані дані: %1$s</string>
-    <string name="failure_not_paired">Цей пристрій більше не підключено. Вийдіть і підключіться знову.</string>
-    <string name="failure_unsupported">Ваша школа більше не дозволяє цей застосунок.</string>
+    <string name="failure_not_paired">Пристрій відключено. Увійдіть знову.</string>
+    <string name="failure_unsupported">Школа більше не дозволяє цей застосунок.</string>
     <string name="failure_rejected">VULCAN відхилив оновлення: %1$s</string>
 
     <string name="today_now">Зараз</string>

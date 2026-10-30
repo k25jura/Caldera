@@ -9,11 +9,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.GradeEntity
@@ -33,7 +35,7 @@ class GradesScreenTest {
         id = id,
         periodId = 1,
         subjectId = 1,
-        subjectName = "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie",
+        subjectName = LONG_NAME,
         content = "5+",
         value = 5.5,
         weight = 2.0,
@@ -58,9 +60,16 @@ class GradesScreenTest {
             }
         }
 
-        val hiddenChip = compose.onNodeWithText("+2").assertIsDisplayed().getBoundsInRoot()
         val page = compose.onNodeWithTag("page").getBoundsInRoot()
+        val name = compose.onNodeWithText(LONG_NAME).assertIsDisplayed().getBoundsInRoot()
+        val moreChip = compose.onNode(hasText("+", substring = true)).assertIsDisplayed().getBoundsInRoot()
 
-        assertTrue("Chips ran past the page", hiddenChip.right <= page.right)
+        assertTrue("Chips ran past the page", moreChip.right <= page.right)
+        assertTrue("The subject name was crushed to ${name.width}", name.width >= MIN_NAME_WIDTH)
+    }
+
+    private companion object {
+        const val LONG_NAME = "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie"
+        val MIN_NAME_WIDTH = 110.dp
     }
 }

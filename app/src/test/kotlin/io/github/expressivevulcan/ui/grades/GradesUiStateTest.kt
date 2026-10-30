@@ -94,6 +94,27 @@ class GradesUiStateTest {
     }
 
     @Test
+    fun `chips stop before they would overflow, leaving room for the count`() {
+        // Four 40 wide chips with 5 gaps need 175, so 120 fits two plus a 30 wide count chip.
+        assertEquals(2, visibleChipCount(List(4) { 40 }, gap = 5, moreWidth = 30, maxWidth = 120, total = 6))
+    }
+
+    @Test
+    fun `all chips show when they fit and nothing is hidden`() {
+        assertEquals(3, visibleChipCount(List(3) { 40 }, gap = 5, moreWidth = 30, maxWidth = 130, total = 3))
+    }
+
+    @Test
+    fun `no count chip is reserved when the last chip fits exactly`() {
+        assertEquals(2, visibleChipCount(List(2) { 40 }, gap = 5, moreWidth = 30, maxWidth = 85, total = 2))
+    }
+
+    @Test
+    fun `at least one chip always shows`() {
+        assertEquals(1, visibleChipCount(listOf(200, 200), gap = 5, moreWidth = 30, maxWidth = 50, total = 2))
+    }
+
+    @Test
     fun `chip preview hides nothing when everything fits`() {
         val preview = chipPreview(List(4) { grade(it) })
 

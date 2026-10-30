@@ -41,10 +41,10 @@
     <string name="last_synced">Updated %1$s</string>
     <string name="never_synced">Not updated yet</string>
 
-    <string name="failure_network">Offline or VULCAN is unreachable. Showing saved data.</string>
-    <string name="failure_server_busy">VULCAN is busy right now. Showing saved data.</string>
+    <string name="failure_network">Offline. Showing saved data.</string>
+    <string name="failure_server_busy">VULCAN is busy. Showing saved data.</string>
     <string name="failure_bad_response">VULCAN sent something unexpected: %1$s</string>
-    <string name="failure_not_paired">This device is no longer connected. Sign out and connect again.</string>
+    <string name="failure_not_paired">Device disconnected. Sign out to reconnect.</string>
     <string name="failure_unsupported">Your school no longer allows this app.</string>
     <string name="failure_rejected">VULCAN refused the update: %1$s</string>
 
