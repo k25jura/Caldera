@@ -25,8 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,16 @@ fun TimetableScreen(state: TimetableUiState, contentPadding: PaddingValues, modi
     )
 
     LaunchedEffect(pager.currentPage) { pills.animateScrollToItem((pager.currentPage - 1).coerceAtLeast(0)) }
+
+    // Saved, so recreating the Activity keeps the page the pupil chose. Only a new date moves it.
+    val openingDate = state.days.getOrNull(state.initialDayIndex)?.date?.toString()
+    var seenOpeningDate by rememberSaveable { mutableStateOf(openingDate) }
+    LaunchedEffect(openingDate) {
+        if (openingDate != seenOpeningDate) {
+            seenOpeningDate = openingDate
+            pager.scrollToPage(state.initialDayIndex)
+        }
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),

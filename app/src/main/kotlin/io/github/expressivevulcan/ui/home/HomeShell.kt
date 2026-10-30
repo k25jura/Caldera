@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ fun HomeShell(
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     val hazeState = rememberHazeState()
+    val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
     val motion = MaterialTheme.motionScheme
 
@@ -120,11 +122,14 @@ fun HomeShell(
                 },
                 label = "tab",
             ) { shown ->
-                when (shown) {
-                    HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
-                    HomeTab.Grades -> GradesScreen(state.grades, padding)
-                    HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
-                    HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
+                // Keeps each tab's scroll position, open subjects and selected day while it is away.
+                tabStates.SaveableStateProvider(shown.name) {
+                    when (shown) {
+                        HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
+                        HomeTab.Grades -> GradesScreen(state.grades, padding)
+                        HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
+                        HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
+                    }
                 }
             }
         }

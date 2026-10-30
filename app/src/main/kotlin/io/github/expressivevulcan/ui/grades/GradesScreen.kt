@@ -10,12 +10,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,9 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
@@ -53,6 +57,8 @@ import java.math.BigDecimal
 private val GroupOuterCorner = 24.dp
 private val GroupInnerCorner = 7.dp
 private val CircleTileCorner = 21.dp
+private val ChipGap = 5.dp
+private const val CHIP_WIDTH_SHARE = 0.42f
 
 @Composable
 fun GradesScreen(state: GradesUiState, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
@@ -159,43 +165,75 @@ private fun SubjectRow(
 private fun SubjectHeader(subject: SubjectGrades, isExpanded: Boolean, tileCorner: Dp, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     val locale = rememberLocale()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        IconTile(R.drawable.ic_book, corner = tileCorner)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = subject.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            subject.average?.let {
-                Text(
-                    text = stringResource(R.string.grades_subject_average, decimal(it, locale, digits = 2)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = !isExpanded,
-            enter = fadeIn(motion.defaultEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()),
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        // Chips get a fixed share, so the name keeps its room however many or however wide they are.
+        val chipBudget = maxWidth * CHIP_WIDTH_SHARE
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            ChipRow(chipPreview(subject.grades))
+            IconTile(R.drawable.ic_book, corner = tileCorner)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = subject.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                subject.average?.let {
+                    Text(
+                        text = stringResource(R.string.grades_subject_average, decimal(it, locale, digits = 2)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = !isExpanded,
+                enter = fadeIn(motion.defaultEffectsSpec()),
+                exit = fadeOut(motion.fastEffectsSpec()),
+            ) {
+                ChipRow(subject.grades, Modifier.widthIn(max = chipBudget))
+            }
         }
     }
 }
 
+/** Shows as many chips as fit its width and counts the rest, in a chip that can no longer be squeezed out. */
 @Composable
-private fun ChipRow(preview: ChipPreview, modifier: Modifier = Modifier) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = modifier) {
-        preview.shown.forEach { GradeChip(it.content, gradeTone(it.value)) }
-        if (preview.hiddenCount > 0) {
-            GradeChip(stringResource(R.string.grades_more, preview.hiddenCount), GradeTone.Neutral)
+private fun ChipRow(grades: List<GradeEntity>, modifier: Modifier = Modifier) {
+    val preview = chipPreview(grades)
+    SubcomposeLayout(modifier) { constraints ->
+        val gap = ChipGap.roundToPx()
+        val free = Constraints()
+        val chips = subcompose("chips") {
+            preview.shown.forEach { GradeChip(it.content, gradeTone(it.value)) }
+        }.map { it.measure(free) }
+        val widestCount = subcompose("widest count") {
+            GradeChip(stringResource(R.string.grades_more, grades.size), GradeTone.Neutral)
+        }.first().measure(free)
+
+        val count = visibleChipCount(chips.map { it.width }, gap, widestCount.width, constraints.maxWidth, grades.size)
+        val hidden = grades.size - count
+        val more = if (hidden > 0) {
+            subcompose("count") {
+                GradeChip(stringResource(R.string.grades_more, hidden), GradeTone.Neutral)
+            }.first().measure(free)
+        } else {
+            null
+        }
+
+        val shown = chips.take(count) + listOfNotNull(more)
+        val width = shown.sumOf { it.width } + gap * (shown.size - 1)
+        layout(width.coerceAtMost(constraints.maxWidth), shown.maxOf { it.height }) {
+            var x = 0
+            shown.forEach { chip ->
+                chip.placeRelative(x, 0)
+                x += chip.width + gap
+            }
         }
     }
 }

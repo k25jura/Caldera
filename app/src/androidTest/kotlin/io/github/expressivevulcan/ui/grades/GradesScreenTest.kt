@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -61,8 +61,11 @@ class GradesScreenTest {
         }
 
         val page = compose.onNodeWithTag("page").getBoundsInRoot()
-        val name = compose.onNodeWithText(LONG_NAME).assertIsDisplayed().getBoundsInRoot()
-        val moreChip = compose.onNode(hasText("+", substring = true)).assertIsDisplayed().getBoundsInRoot()
+        // Unmerged, because the tappable row merges its children and would report its own width.
+        val name = compose.onNodeWithText(LONG_NAME, useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val moreChip = compose.onNode(hasTextExactly("+2").or(hasTextExactly("+3")).or(hasTextExactly("+4")), useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getBoundsInRoot()
 
         assertTrue("Chips ran past the page", moreChip.right <= page.right)
         assertTrue("The subject name was crushed to ${name.width}", name.width >= MIN_NAME_WIDTH)
