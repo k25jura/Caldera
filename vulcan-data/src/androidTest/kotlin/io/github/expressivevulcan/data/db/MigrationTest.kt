@@ -1,0 +1,92 @@
+package io.github.expressivevulcan.data.db
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), VulcanDatabase::class.java)
+
+    private fun SupportSQLiteDatabase.seedVersion1(isSample: Int = 0) {
+        execSQL(
+            """INSERT INTO account (pupilId, pupilName, schoolName, classDisplay, unitId, unitSymbol, restUrl, tenantUrl, isSample)
+               VALUES (777, 'Jan Kowalski', 'SP 1', '3A', 12, '000123', 'https://rest.example', 'https://tenant.example', $isSample)""",
+        )
+        execSQL("INSERT INTO period (id, number, isCurrent, start, end) VALUES (40, 1, 0, '2026-02-01', '2026-06-26')")
+        execSQL("INSERT INTO period (id, number, isCurrent, start, end) VALUES (41, 2, 1, '2026-09-01', '2027-01-31')")
+        execSQL(
+            """INSERT INTO grade (id, periodId, subjectId, subjectName, content, value, weight, columnName)
+               VALUES (1, 41, 5, 'Matematyka', '5', 5.0, 2.0, 'K')""",
+        )
+        execSQL("INSERT INTO lesson (id, date, position, status) VALUES (1, '2026-10-30', 1, 'Changed')")
+        execSQL("INSERT INTO attendance (id, date, lessonNumber, status) VALUES (1, '2026-10-30', 412, 'Present')")
+        execSQL("INSERT INTO sync_status (domain, lastSuccessAt) VALUES ('Grades', 1)")
+    }
+
+    private fun migrate(isSample: Int = 0): SupportSQLiteDatabase {
+        helper.createDatabase(NAME, 1).apply {
+            seedVersion1(isSample)
+            close()
+        }
+        return helper.runMigrationsAndValidate(NAME, 2, true, MIGRATION_1_2)
+    }
+
+    private fun SupportSQLiteDatabase.count(table: String): Int =
+        query("SELECT COUNT(*) FROM $table").use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+
+    @Test
+    fun aPairedAccountSurvivesWithBothTerms() {
+        migrate().close()
+
+        val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
+            .addMigrations(MIGRATION_1_2)
+            .build()
+        helper.closeWhenFinished(database)
+
+        val (account, periods) = runBlocking { database.accountDao().account()!! to database.accountDao().periods() }
+        assertEquals(777, account.pupilId)
+        assertEquals("https://rest.example", account.restUrl)
+        assertEquals("https://tenant.example", account.tenantUrl)
+        assertFalse(account.isSample)
+        assertNull(account.constituentId)
+        assertEquals(emptyList<String>(), account.educators)
+        assertEquals(listOf(40, 41), periods.map { it.id })
+        assertNull(periods.first().level)
+    }
+
+    @Test
+    fun cachesAreEmptiedSoTheNextOpenSyncs() {
+        val database = migrate()
+
+        listOf("grade", "lesson", "attendance", "sync_status").forEach { assertEquals(it, 0, database.count(it)) }
+    }
+
+    @Test
+    fun aSampleAccountIsRemoved() {
+        val database = migrate(isSample = 1)
+
+        assertEquals(0, database.count("account"))
+        assertEquals(0, database.count("period"))
+    }
+
+    private companion object {
+        const val NAME = "migration-test.db"
+    }
+}

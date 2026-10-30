@@ -76,6 +76,8 @@ abstract class VulcanDatabase : RoomDatabase() {
 
     companion object {
         fun create(context: Context): VulcanDatabase =
-            Room.databaseBuilder(context, VulcanDatabase::class.java, "vulcan.db").build()
+            Room.databaseBuilder(context, VulcanDatabase::class.java, "vulcan.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }
