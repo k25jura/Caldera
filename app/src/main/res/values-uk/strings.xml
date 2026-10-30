@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pairing_title">Підключіть щоденник</string>
+    <string name="pairing_hint">В онлайн-щоденнику відкрийте Uczeń, потім Dostęp mobilny, і створіть новий токен.</string>
+    <string name="pairing_token">Токен</string>
+    <string name="pairing_symbol">Символ</string>
+    <string name="pairing_pin">PIN-код</string>
+    <string name="pairing_connect">Підключити</string>
+    <string name="pairing_sample">Переглянути з прикладом даних</string>
+    <string name="pairing_sample_hint">Приклад даних показує вигаданого учня. Токен не потрібен.</string>
+
+    <string name="pairing_error_wrong_pin">Неправильний PIN-код. Перевірте його та спробуйте ще раз.</string>
+    <string name="pairing_error_wrong_token">Цей токен недійсний. Перевірте його та спробуйте ще раз.</string>
+    <string name="pairing_error_used_token">Цей токен уже використано. Створіть новий в онлайн-щоденнику.</string>
+    <string name="pairing_error_expired_token">Термін дії токена минув. Створіть новий в онлайн-щоденнику.</string>
+    <string name="pairing_error_unknown_symbol">VULCAN не розпізнає цей символ. Перевірте його та спробуйте ще раз.</string>
+    <string name="pairing_error_unknown_prefix">Цей токен не відповідає жодному серверу VULCAN. Перевірте його та спробуйте ще раз.</string>
+    <string name="pairing_error_unsupported">Ваша школа не дозволяє цей застосунок. Можливо, вона перейшла на eduVULCAN.</string>
+    <string name="pairing_error_no_accounts">Підключено, але VULCAN не повернув жодного учня для цього входу.</string>
+    <string name="pairing_error_network">Не вдалося зв\'язатися з VULCAN. Перевірте з\'єднання та спробуйте ще раз.</string>
+    <string name="pairing_error_generic">VULCAN відхилив запит: %1$s</string>
+
+    <string name="tab_today">Сьогодні</string>
+    <string name="tab_grades">Оцінки</string>
+    <string name="tab_timetable">Розклад</string>
+    <string name="tab_attendance">Відвідування</string>
+
+    <string name="action_back">Назад</string>
+    <string name="action_open_account">Обліковий запис</string>
+    <string name="action_refresh">Оновити</string>
+    <string name="action_sign_out">Вийти</string>
+    <string name="action_leave_sample">Закрити приклад даних</string>
+    <string name="action_cancel">Скасувати</string>
+
+    <string name="sign_out_title">Вийти?</string>
+    <string name="sign_out_body">Це видалить збережені дані та ключ цього пристрою. Щоб підключитися знову, потрібен новий токен.</string>
+
+    <string name="sample_banner">Приклад даних</string>
+    <string name="last_synced">Оновлено %1$s</string>
+    <string name="never_synced">Ще не оновлено</string>
+
+    <string name="failure_network">Немає зв\'язку з VULCAN. Показано збережені дані.</string>
+    <string name="failure_server_busy">VULCAN зараз перевантажений. Показано збережені дані.</string>
+    <string name="failure_bad_response">VULCAN надіслав неочікувані дані: %1$s</string>
+    <string name="failure_not_paired">Цей пристрій більше не підключено. Вийдіть і підключіться знову.</string>
+    <string name="failure_unsupported">Ваша школа більше не дозволяє цей застосунок.</string>
+    <string name="failure_rejected">VULCAN відхилив оновлення: %1$s</string>
+
+    <string name="today_now">Зараз</string>
+    <string name="today_next">Далі</string>
+    <string name="today_next_on">Далі, %1$s</string>
+    <string name="today_new_grades">Нові оцінки</string>
+    <string name="today_rest">Решта дня</string>
+    <string name="today_empty">Тут поки нічого немає. Уроки й оцінки з\'являться після синхронізації.</string>
+
+    <string name="account_title">Обліковий запис</string>
+    <string name="account_term">Поточний семестр</string>
+    <string name="account_term_value">Семестр %1$d</string>
+    <string name="account_term_ends">Семестр %1$d, до %2$s</string>
+    <string name="account_sync_now">Синхронізувати</string>
+    <string name="account_device">Цей пристрій</string>
+
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_appearance">Вигляд</string>
+    <string name="settings_data">Дані</string>
+    <string name="theme_system">Система</string>
+    <string name="theme_light">Світла</string>
+    <string name="theme_dark">Темна</string>
+    <string name="settings_wallpaper">Кольори шпалер</string>
+    <string name="settings_wallpaper_desc">Підлаштувати застосунок під шпалери</string>
+    <string name="settings_glass">Матове скло</string>
+    <string name="settings_glass_desc">Розмиття за плаваючими елементами</string>
+    <string name="settings_language">Мова</string>
+    <string name="language_system">Системна</string>
+    <string name="settings_sync_open">Синхронізувати при запуску</string>
+    <string name="settings_sync_open_desc">Оновлювати, коли ви відкриваєте застосунок</string>
+
+    <string name="about_title">Про застосунок</string>
+    <string name="about_version">Версія %1$s</string>
+    <string name="about_unofficial">Неофіційний клієнт, не пов\'язаний з компанією VULCAN.</string>
+    <string name="about_licences">Ліцензії відкритого коду</string>
+
+    <string name="grades_empty">У цьому семестрі ще немає оцінок.</string>
+    <string name="grades_calculated">Обчислене середнє, школа може рахувати інакше</string>
+    <string name="grades_subject_average">Середнє %1$s</string>
+    <string name="grades_weight">Вага %1$s</string>
+    <string name="grades_more">+%1$d</string>
+
+    <string name="timetable_empty">Найближчі два тижні уроків немає.</string>
+    <string name="lesson_cancelled">Скасовано</string>
+    <string name="lesson_changed">Зміна</string>
+    <string name="lesson_time">%1$s–%2$s</string>
+
+    <string name="attendance_empty">Записів про відвідування ще немає.</string>
+    <string name="attendance_caption">Відвідування цього семестру</string>
+    <string name="percent_value">%1$s%%</string>
+    <string name="attendance_not_marked">Ще не відмічено</string>
+    <string name="attendance_status_present">Присутність</string>
+    <string name="attendance_status_absent">Відсутність</string>
+    <string name="attendance_status_excused">Поважна причина</string>
+    <string name="attendance_status_late">Запізнення</string>
+    <string name="attendance_status_other">Інше</string>
+</resources>

@@ -3,8 +3,8 @@ package io.github.expressivevulcan.ui.pairing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -13,11 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,12 +25,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.PageScaffold
 
 @Composable
 fun PairingScreen(state: PairingUiState, onEvent: (PairingEvent) -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxSize()) {
+    PageScaffold(rememberHazeState(), modifier) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -41,8 +43,12 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingEvent) -> Unit, modifi
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
         ) {
-            Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(88.dp))
-            Text(stringResource(R.string.pairing_title), style = MaterialTheme.typography.headlineSmall)
+            Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(104.dp))
+            Text(
+                text = stringResource(R.string.pairing_title),
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+            )
             Text(
                 stringResource(R.string.pairing_hint),
                 style = MaterialTheme.typography.bodyMedium,
@@ -79,10 +85,10 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingEvent) -> Unit, modifi
             Button(
                 onClick = { onEvent(PairingEvent.Connect) },
                 enabled = state.canConnect,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
                 if (state.isBusy) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    ContainedLoadingIndicator(Modifier.size(32.dp))
                 } else {
                     Text(stringResource(R.string.pairing_connect))
                 }
@@ -90,7 +96,7 @@ fun PairingScreen(state: PairingUiState, onEvent: (PairingEvent) -> Unit, modifi
             OutlinedButton(
                 onClick = { onEvent(PairingEvent.UseSampleData) },
                 enabled = !state.isBusy,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
                 Text(stringResource(R.string.pairing_sample))
             }
@@ -118,6 +124,7 @@ private fun PairingField(
         label = { Text(stringResource(label)) },
         enabled = enabled,
         singleLine = true,
+        shape = MaterialTheme.shapes.large,
         keyboardOptions = keyboard,
         modifier = modifier.fillMaxWidth(),
     )
