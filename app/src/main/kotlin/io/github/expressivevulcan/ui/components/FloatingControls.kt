@@ -1,0 +1,187 @@
+package io.github.expressivevulcan.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class NavPillItem(
+    @DrawableRes val icon: Int,
+    @DrawableRes val selectedIcon: Int,
+    val label: String,
+)
+
+private const val SELECTED_WIDTH_FACTOR = 2.6f
+private val PillHeight = 62.dp
+
+/**
+ * The floating tab bar. One spring value drives both the stretching tab and the sliding indicator,
+ * so the two cannot drift apart mid-animation.
+ */
+@Composable
+fun FloatingNavPill(
+    items: List<NavPillItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+) {
+    val position by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+    )
+    val indicator = MaterialTheme.colorScheme.primary
+
+    GlassSurface(hazeState, CircleShape, modifier.fillMaxWidth().height(PillHeight)) {
+        Layout(
+            content = {
+                Box(Modifier.clip(CircleShape).background(indicator))
+                items.forEachIndexed { index, item ->
+                    NavPillTab(item, selected = index == selectedIndex, onClick = { onSelect(index) })
+                }
+            },
+            modifier = Modifier.padding(6.dp),
+        ) { measurables, constraints ->
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val count = items.size
+            val settled = position.coerceIn(0f, count - 1f)
+            val unit = width / (count - 1 + SELECTED_WIDTH_FACTOR)
+
+            val widths = List(count) { index ->
+                val closeness = max(0f, 1f - abs(settled - index))
+                unit * (1 + (SELECTED_WIDTH_FACTOR - 1) * closeness)
+            }
+            val lefts = widths.runningFold(0f) { left, itemWidth -> left + itemWidth }
+
+            val from = floor(settled).toInt().coerceAtMost(count - 1)
+            val to = (from + 1).coerceAtMost(count - 1)
+            val fraction = settled - from
+            val indicatorLeft = lefts[from] + widths[from] * fraction
+            val indicatorWidth = widths[from] * (1 - fraction) + widths[to] * fraction
+
+            val indicatorPlaceable = measurables[0].measure(Constraints.fixed(indicatorWidth.roundToInt(), height))
+            val tabPlaceables = widths.mapIndexed { index, itemWidth ->
+                measurables[index + 1].measure(Constraints.fixed(itemWidth.roundToInt(), height))
+            }
+            layout(width, height) {
+                indicatorPlaceable.place(indicatorLeft.roundToInt(), 0)
+                tabPlaceables.forEachIndexed { index, placeable -> placeable.place(lefts[index].roundToInt(), 0) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavPillTab(item: NavPillItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val color by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        animationSpec = motion.defaultEffectsSpec(),
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .clipToBounds()
+            .clickable(role = Role.Tab, onClick = onClick),
+    ) {
+        Icon(
+            painterResource(if (selected) item.selectedIcon else item.icon),
+            contentDescription = if (selected) null else item.label,
+            tint = color,
+            modifier = Modifier.size(24.dp),
+        )
+        AnimatedVisibility(
+            visible = selected,
+            enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec()),
+        ) {
+            Text(
+                text = item.label,
+                color = color,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun GlassCircleButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+) {
+    val source = remember { MutableInteractionSource() }
+    GlassSurface(hazeState, CircleShape, modifier.pressScale(source).size(48.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(source, null, role = Role.Button, onClick = onClick),
+        ) {
+            Icon(painterResource(icon), contentDescription, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+/** The pupil's initials, used as the way into Account. */
+@Composable
+fun AvatarButton(initials: String, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .pressScale(source)
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .clickable(source, null, onClickLabel = contentDescription, role = Role.Button, onClick = onClick),
+    ) {
+        Text(initials, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
+    }
+}

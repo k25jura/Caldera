@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pairing_title">Połącz dziennik</string>
+    <string name="pairing_hint">W dzienniku internetowym otwórz Uczeń, potem Dostęp mobilny, i wygeneruj nowy token.</string>
+    <string name="pairing_token">Token</string>
+    <string name="pairing_symbol">Symbol</string>
+    <string name="pairing_pin">PIN</string>
+    <string name="pairing_connect">Połącz</string>
+    <string name="pairing_sample">Podgląd z przykładowymi danymi</string>
+    <string name="pairing_sample_hint">Przykładowe dane to fikcyjny uczeń. Token nie jest potrzebny.</string>
+
+    <string name="pairing_error_wrong_pin">Ten PIN jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
+    <string name="pairing_error_wrong_token">Ten token jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
+    <string name="pairing_error_used_token">Ten token został już użyty. Wygeneruj nowy w dzienniku internetowym.</string>
+    <string name="pairing_error_expired_token">Ten token wygasł. Wygeneruj nowy w dzienniku internetowym.</string>
+    <string name="pairing_error_unknown_symbol">VULCAN nie rozpoznaje tego symbolu. Sprawdź go i spróbuj ponownie.</string>
+    <string name="pairing_error_unknown_prefix">Ten token nie pasuje do żadnego serwera VULCAN. Sprawdź go i spróbuj ponownie.</string>
+    <string name="pairing_error_unsupported">Twoja szkoła nie zezwala na tę aplikację. Być może przeszła na eduVULCAN.</string>
+    <string name="pairing_error_no_accounts">Połączono, ale VULCAN nie zwrócił żadnych uczniów dla tego konta.</string>
+    <string name="pairing_error_network">Nie udało się połączyć z serwisem VULCAN. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="pairing_error_generic">VULCAN odrzucił żądanie: %1$s</string>
+
+    <string name="tab_today">Dziś</string>
+    <string name="tab_grades">Oceny</string>
+    <string name="tab_timetable">Plan lekcji</string>
+    <string name="tab_attendance">Frekwencja</string>
+
+    <string name="action_back">Wstecz</string>
+    <string name="action_open_account">Konto</string>
+    <string name="action_refresh">Odśwież</string>
+    <string name="action_sign_out">Wyloguj się</string>
+    <string name="action_leave_sample">Zamknij przykładowe dane</string>
+    <string name="action_cancel">Anuluj</string>
+
+    <string name="sign_out_title">Wylogować się?</string>
+    <string name="sign_out_body">Spowoduje to usunięcie zapisanych danych i klucza tego urządzenia. Aby połączyć się ponownie, potrzebny będzie nowy token.</string>
+
+    <string name="sample_banner">Przykładowe dane</string>
+    <string name="last_synced">Zaktualizowano %1$s</string>
+    <string name="never_synced">Jeszcze nie zaktualizowano</string>
+
+    <string name="failure_network">Brak połączenia. Pokazuję zapisane dane.</string>
+    <string name="failure_server_busy">VULCAN przeciążony. Pokazuję zapisane dane.</string>
+    <string name="failure_bad_response">VULCAN przesłał nieoczekiwane dane: %1$s</string>
+    <string name="failure_not_paired">Urządzenie rozłączone. Wyloguj się i połącz.</string>
+    <string name="failure_unsupported">Twoja szkoła nie zezwala już na tę aplikację.</string>
+    <string name="failure_rejected">VULCAN odrzucił aktualizację: %1$s</string>
+
+    <string name="today_now">Teraz</string>
+    <string name="today_next">Następna</string>
+    <string name="today_next_on">Następna, %1$s</string>
+    <string name="today_new_grades">Nowe oceny</string>
+    <string name="today_rest">Reszta dnia</string>
+    <string name="today_empty">Na razie nic tu nie ma. Lekcje i oceny pojawią się po synchronizacji.</string>
+
+    <string name="account_title">Konto</string>
+    <string name="account_term">Bieżący okres</string>
+    <string name="account_term_value">Okres %1$d</string>
+    <string name="account_term_ends">Okres %1$d, do %2$s</string>
+    <string name="account_sync_now">Synchronizuj teraz</string>
+    <string name="account_device">To urządzenie</string>
+
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_appearance">Wygląd</string>
+    <string name="settings_data">Dane</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_dark">Ciemny</string>
+    <string name="settings_wallpaper">Kolory tapety</string>
+    <string name="settings_wallpaper_desc">Dopasuj aplikację do tapety</string>
+    <string name="settings_glass">Matowe szkło</string>
+    <string name="settings_glass_desc">Rozmycie za pływającymi elementami</string>
+    <string name="settings_language">Język</string>
+    <string name="language_system">Systemowy</string>
+    <string name="settings_sync_open">Synchronizuj po otwarciu</string>
+    <string name="settings_sync_open_desc">Odświeżaj po uruchomieniu aplikacji</string>
+
+    <string name="about_title">O aplikacji</string>
+    <string name="about_version">Wersja %1$s</string>
+    <string name="about_unofficial">Nieoficjalny klient, niezwiązany z firmą VULCAN.</string>
+    <string name="about_licences">Licencje open source</string>
+
+    <string name="grades_empty">W tym okresie nie ma jeszcze ocen.</string>
+    <string name="grades_calculated">Średnia obliczona, szkoła może liczyć ją inaczej</string>
+    <string name="grades_subject_average">Średnia %1$s</string>
+    <string name="grades_weight">Waga %1$s</string>
+    <string name="grades_more">+%1$d</string>
+
+    <string name="timetable_empty">Brak lekcji w ciągu najbliższych dwóch tygodni.</string>
+    <string name="lesson_cancelled">Odwołana</string>
+    <string name="lesson_changed">Zmiana</string>
+    <string name="lesson_time">%1$s–%2$s</string>
+
+    <string name="attendance_empty">Nie ma jeszcze wpisów frekwencji.</string>
+    <string name="attendance_caption">Frekwencja w tym okresie</string>
+    <string name="percent_value">%1$s%%</string>
+    <string name="attendance_not_marked">Jeszcze nie wpisano</string>
+    <string name="attendance_status_present">Obecność</string>
+    <string name="attendance_status_absent">Nieobecność</string>
+    <string name="attendance_status_excused">Usprawiedliwiona</string>
+    <string name="attendance_status_late">Spóźnienie</string>
+    <string name="attendance_status_other">Inne</string>
+</resources>

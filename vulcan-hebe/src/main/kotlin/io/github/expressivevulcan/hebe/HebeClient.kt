@@ -8,6 +8,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -16,6 +17,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.coroutines.executeAsync
 import java.text.Normalizer
 import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -90,20 +92,89 @@ class HebeClient(
         return decodeEnvelope(execute(Request.Builder().url(url).build()), ListSerializer(Account.serializer()))
     }
 
-    /** Returns the untouched response for [account]'s current period, or its last one between terms. */
+    /** Returns the untouched response for [account]'s current period. */
     suspend fun gradesRawJson(account: Account): String {
-        val period = account.periods.firstOrNull { it.current } ?: account.periods.lastOrNull()
-        requireNotNull(period) { "Account has no periods" }
+        val period = requireNotNull(account.currentPeriod) { "Account has no periods" }
+        return execute(pupilRequest(account, HebeProtocol.GRADES_PATH, HebeProtocol.FIRST_ID, gradesQuery(account, period)))
+    }
 
-        val url = "${apiRoot(account.unit)}/${HebeProtocol.GRADES_PATH}".toHttpUrl().newBuilder()
-            .addQueryParameter("unitId", account.unit.id.toString())
-            .addQueryParameter("pupilId", account.pupil.id.toString())
-            .addQueryParameter("periodId", period.id.toString())
+    suspend fun grades(account: Account, period: Period): List<RemoteGrade> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.GRADES_PATH,
+        serializer = RemoteGrade.serializer(),
+        cursor = RemoteGrade::id,
+        rowKey = RemoteGrade::id,
+        query = gradesQuery(account, period),
+    )
+
+    suspend fun timetable(account: Account, from: LocalDate, to: LocalDate): List<RemoteLesson> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TIMETABLE_PATH,
+        serializer = RemoteLesson.serializer(),
+        cursor = RemoteLesson::id,
+        rowKey = { it.id to it.date },
+        query = dateRangeQuery(account, from, to),
+    )
+
+    suspend fun attendance(account: Account, from: LocalDate, to: LocalDate): List<RemoteAttendance> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.ATTENDANCE_PATH,
+        serializer = RemoteAttendance.serializer(),
+        cursor = RemoteAttendance::id,
+        rowKey = { it.id to it.date },
+        query = dateRangeQuery(account, from, to),
+    )
+
+    private fun gradesQuery(account: Account, period: Period): HttpUrl.Builder.() -> Unit = {
+        addQueryParameter("unitId", account.unit.id.toString())
+        addQueryParameter("pupilId", account.pupil.id.toString())
+        addQueryParameter("periodId", period.id.toString())
+    }
+
+    private fun dateRangeQuery(account: Account, from: LocalDate, to: LocalDate): HttpUrl.Builder.() -> Unit = {
+        addQueryParameter("pupilId", account.pupil.id.toString())
+        addQueryParameter("dateFrom", from.toString())
+        addQueryParameter("dateTo", to.toString())
+    }
+
+    /**
+     * Follows `lastId` to the end of the data. Throwing beats returning early here: callers replace
+     * their cached rows with this result, so a partial list would delete real ones.
+     */
+    private suspend fun <T> fetchAllPages(
+        account: Account,
+        path: String,
+        serializer: KSerializer<T>,
+        cursor: (T) -> Int,
+        rowKey: (T) -> Any,
+        query: HttpUrl.Builder.() -> Unit,
+    ): List<T> {
+        val rows = LinkedHashMap<Any, T>()
+        var lastId = HebeProtocol.FIRST_ID
+        repeat(HebeProtocol.MAX_PAGES) {
+            val body = execute(pupilRequest(account, path, lastId, query))
+            val page = decodeEnvelope(body, ListSerializer(serializer))
+            val sizeBefore = rows.size
+            page.forEach { rows[rowKey(it)] = it }
+            if (page.size < HebeProtocol.PAGE_SIZE || rows.size == sizeBefore) return rows.values.toList()
+            lastId = cursor(page.last())
+        }
+        throw HebeMalformedResponseException("More than ${HebeProtocol.MAX_PAGES} pages from $path")
+    }
+
+    private fun pupilRequest(
+        account: Account,
+        path: String,
+        lastId: Int,
+        query: HttpUrl.Builder.() -> Unit,
+    ): Request {
+        val url = "${apiRoot(account.unit)}/$path".toHttpUrl().newBuilder()
+            .apply(query)
             .addQueryParameter("lastSyncDate", HebeProtocol.FIRST_SYNC_DATE)
-            .addQueryParameter("lastId", HebeProtocol.FIRST_ID.toString())
+            .addQueryParameter("lastId", lastId.toString())
             .addQueryParameter("pageSize", HebeProtocol.PAGE_SIZE.toString())
             .build()
-        return execute(Request.Builder().url(url).header("vHint", account.pupil.id.toString()).build())
+        return Request.Builder().url(url).header("vHint", account.pupil.id.toString()).build()
     }
 
     private suspend fun routeFor(prefix: String): String {
@@ -140,12 +211,12 @@ class HebeClient(
 
     private fun <T> decodeEnvelope(body: String, serializer: KSerializer<T>): T =
         decode(body, ApiEnvelope.serializer(serializer)).envelope
-            ?: throw HebeMalformedResponseException("Successful response without an envelope")
+            ?: throw HebeMalformedResponseException("Successful response has no envelope")
 
     private fun <T> decode(body: String, serializer: KSerializer<T>): T = try {
         json.decodeFromString(serializer, body)
     } catch (e: SerializationException) {
-        throw HebeMalformedResponseException("Response is not the expected JSON", e)
+        throw HebeMalformedResponseException(e.message.orEmpty().substringBefore("JSON input").trim())
     }
 
     private fun <T> apiRequest(envelope: T) = ApiRequest(
@@ -172,7 +243,10 @@ class HebeClient(
             .replace(Regex("[^a-z0-9]"), "")
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+        val json = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
         val TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     }
 }

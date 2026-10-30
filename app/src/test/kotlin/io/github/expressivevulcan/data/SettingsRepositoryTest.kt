@@ -1,0 +1,69 @@
+package io.github.expressivevulcan.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+/** DataStore's file storage cannot overwrite on a Windows JVM, and the file format is not ours to test. */
+private class InMemoryDataStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+
+    override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+        transform(state.value).also { state.value = it }
+}
+
+class SettingsRepositoryTest {
+
+    private val dataStore = InMemoryDataStore()
+    private val repository = SettingsRepository(dataStore)
+
+    @Test
+    fun `defaults match the spec`() = runBlocking {
+        assertEquals(
+            AppSettings(ThemeMode.System, wallpaperColors = true, frostedGlass = true, syncOnOpen = true),
+            repository.settings.first(),
+        )
+    }
+
+    @Test
+    fun `each setting persists`() = runBlocking {
+        repository.update { it.copy(themeMode = ThemeMode.Dark) }
+        repository.update { it.copy(wallpaperColors = false) }
+        repository.update { it.copy(frostedGlass = false) }
+        repository.update { it.copy(syncOnOpen = false) }
+
+        val settings = repository.settings.first()
+
+        assertEquals(ThemeMode.Dark, settings.themeMode)
+        assertFalse(settings.wallpaperColors)
+        assertFalse(settings.frostedGlass)
+        assertFalse(settings.syncOnOpen)
+    }
+
+    @Test
+    fun `an update keeps the settings it does not touch`() = runBlocking {
+        repository.update { it.copy(frostedGlass = false) }
+
+        repository.update { it.copy(themeMode = ThemeMode.Light) }
+
+        assertFalse(repository.settings.first().frostedGlass)
+    }
+
+    @Test
+    fun `an unknown stored theme falls back to system`() = runBlocking {
+        dataStore.edit { it[stringPreferencesKey("theme_mode")] = "Sepia" }
+
+        assertEquals(ThemeMode.System, repository.settings.first().themeMode)
+    }
+}

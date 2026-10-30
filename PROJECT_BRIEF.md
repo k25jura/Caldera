@@ -62,5 +62,7 @@ Reference these public codebases for networking, payload schemas, and authentica
 
 1. Milestone 1: Port `wulkanowy-sdk` crypto and registration logic into a clean Kotlin network module. Verify with a CLI/unit test fetching raw grades.
 2. Milestone 2: Define Room entities, DAOs, and repository sync logic for Grades, Timetable, and Attendance.
+Milestones 3 and 4 are covered by `docs/superpowers/specs/2026-10-30-expressive-redesign-design.md`, which goes further than the list below.
+
 3. Milestone 3: Configure `Theme.kt` with M3 Expressive typography, motion schemes, and color tokens.
 4. Milestone 4: Build expressive composables: Grade cards with spring tap expansions, timetable daily pager, and animated semester grade-point average counters.

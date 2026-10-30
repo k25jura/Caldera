@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Downloads Material Symbols Rounded (Apache 2.0) as vector drawables, outline and filled.
+set -euo pipefail
+base=https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android
+out=app/src/main/res/drawable
+for name in home star calendar_month task_alt arrow_back refresh tune info logout school sync \
+    smartphone palette blur_on language check_circle schedule event_busy expand_more book; do
+    curl -fsSL -o "$out/ic_$name.xml" "$base/$name/materialsymbolsrounded/${name}_24px.xml"
+    curl -fsSL -o "$out/ic_${name}_fill.xml" "$base/$name/materialsymbolsrounded/${name}_fill1_24px.xml"
+done
