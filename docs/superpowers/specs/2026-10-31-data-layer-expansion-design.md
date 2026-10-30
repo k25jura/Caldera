@@ -37,7 +37,8 @@ the recording wins.
 | `Change.Type` is 1 exempted, 2 substituted, 3 moved, 4 class absent | Status comes from the type, not from `ClassAbsence` alone |
 | `Substitution.Subject` and `Room` were null on all 14 rows | The top-level row already holds the replacement, so field-by-field merging still works |
 | The nested `Change.Type` can differ from the top-level one (top 2, nested 1) | Read the top-level type first |
-| A split lesson is two rows in one slot, with the group in `Substitution.Distribution` | Keep both rows, labelled by group. The group cannot decide which applies, because both match the pupil's groups |
+| A split lesson is two rows of one lesson, identical except `Change.Id` and `Change.Type`, sharing one `Substitution` | The key includes `Change.Id`, and neither row can describe itself |
+| Each change's subject, teacher, group and effect are only in `schedule/changes`, whose `Id` is the lesson's `Change.Id` | Merge that row into its lesson. Keep both rows, labelled by group, because the group cannot decide which applies |
 | `TeacherAbsenceEffectName` holds text like "Czytelnia" | It explains cancellations, so it joins the note |
 | `CorrectedGrade` is the newer grade, nested inside the original | Applying it matched VULCAN's average on 14 of 14 subjects, against 13 of 14 without it |
 | `Column.Color` is an RGB int, and 0 on 21 of 33 grades | 0 means no colour |
@@ -62,15 +63,16 @@ are followed to the end of the chain.
 
 `LessonEntity`:
 
-- `position` becomes part of the key, now `id, date, position`, so a lesson moved within one day
-  keeps both rows.
+- The key becomes `id, date, position, changeId`, so a lesson moved within one day and a split
+  lesson both keep all their rows. `changeId` is `Change.Id`, or 0 for an unchanged lesson.
 - `status` becomes `Planned`, `Cancelled`, `Substituted`, `Moved`, `MovedHere` or `Changed`. Type 1
   and 4 and `ClassAbsence` are cancelled, 2 is substituted, and 3 is moved. `Changed` remains only
   for a type this client does not know.
 - A moved lesson produces two rows. The original date gets `Moved` with `movedTo`, and the new date
   and slot get `MovedHere` with `movedFrom`.
-- `changeGroup` holds the name from `Substitution.Distribution`.
-- `note` is the first non-blank of `PupilNote`, `TeacherAbsenceEffectName` and `Reason`.
+- `changeGroup` holds the group of the lesson's own change.
+- `note` is the first non-blank of `PupilNote`, `TeacherAbsenceEffectName` and `Reason`, preferring
+  the lesson's own change row over the substitution.
 
 `AttendanceEntity`:
 
@@ -118,7 +120,7 @@ optional but `Id`, because its real shape is unknown.
 | Domain | Range or scope |
 |---|---|
 | Grades, TermGrades, Behaviour | Every cached term |
-| Timetable | This week and next, as now |
+| Timetable | This week and next, as now, merged with `schedule/changes` for the same range |
 | Attendance | Term start to today, as now |
 | AttendanceStats | Every cached term |
 | Exams, DaysOff | `Journal` start to end, falling back to the terms' dates |
@@ -137,9 +139,10 @@ anyway, and that date's own sync corrects it.
 `LuckyNumber` and `DaysOff` are skipped when `constituentId` is unknown, which happens only if the
 first account refresh after the upgrade fails.
 
-The separate `schedule/changes` endpoint is not used. Substitutions come from `Timetable` rows whose
-status is not `Planned`, because `schedule/changes` also returned a row outside the pupil's
-timetable, with no subject to show.
+Substitutions come from `Timetable` rows whose status is not `Planned`. `schedule/changes` only adds
+detail to those rows, because it also returned a row outside the pupil's timetable, with no subject
+to show. A failure in either request fails `Timetable`. An earlier version of this spec left the
+endpoint out; the live check on 2026-10-31 showed split lessons need it.
 
 ## Code structure
 

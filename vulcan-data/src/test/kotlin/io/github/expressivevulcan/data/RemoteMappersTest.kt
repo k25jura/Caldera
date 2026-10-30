@@ -25,6 +25,7 @@ import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteRoom
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubstitution
@@ -447,5 +448,76 @@ class RemoteMappersTest {
         assertEquals(99, account.constituentUnit?.id)
         assertEquals(date, account.journal?.start)
         assertEquals(3, account.periods.single().level)
+    }
+
+    private val sharedSubstitution = RemoteSubstitution(
+        id = 7,
+        distribution = RemoteDistribution("Grupa 1"),
+        effect = "Uczniowie przychodzą później",
+        change = RemoteChange(id = 1, type = 1),
+    )
+
+    private fun split() = listOf(
+        plannedLesson.copy(change = RemoteChange(id = 1, type = 1, separation = true), substitution = sharedSubstitution),
+        plannedLesson.copy(change = RemoteChange(id = 2, type = 2, separation = true), substitution = sharedSubstitution),
+    )
+
+    private val changes = listOf(
+        RemoteScheduleChange(id = 1, distribution = RemoteDistribution("Grupa 1"), effect = "Uczniowie przychodzą później"),
+        RemoteScheduleChange(
+            id = 2,
+            subject = RemoteSubject(6, "Fizyka"),
+            teacherPrimary = RemoteEmployee(2, "Jan Kowalski"),
+            room = RemoteRoom("7"),
+            distribution = RemoteDistribution("Grupa 2"),
+            effect = "Zastępstwo",
+        ),
+    )
+
+    @Test
+    fun `a substitute takes its details from its own change row`() {
+        val (cancelled, substitute) = split().toLessonEntities(changes)
+
+        assertEquals(LessonStatus.Cancelled, cancelled.status)
+        assertEquals("Matematyka", cancelled.subjectName)
+        assertEquals("Anna Nowak", cancelled.teacherName)
+        assertEquals("Grupa 1", cancelled.changeGroup)
+        assertEquals("Uczniowie przychodzą później", cancelled.note)
+        assertEquals(LessonStatus.Substituted, substitute.status)
+        assertEquals("Fizyka", substitute.subjectName)
+        assertEquals("Jan Kowalski", substitute.teacherName)
+        assertEquals("7", substitute.room)
+        assertEquals("Grupa 2", substitute.changeGroup)
+        assertEquals("Zastępstwo", substitute.note)
+    }
+
+    @Test
+    fun `rows of a split lesson have different keys`() {
+        val rows = split().toLessonEntities(changes)
+
+        assertEquals(2, rows.distinctBy { listOf(it.id, it.date, it.position, it.changeId) }.size)
+    }
+
+    @Test
+    fun `a change row with no details leaves the substitution's alone`() {
+        val lesson = plannedLesson.copy(
+            change = RemoteChange(id = 3, type = 2),
+            substitution = RemoteSubstitution(subject = RemoteSubject(6, "Fizyka"), reason = "Choroba"),
+        )
+
+        val row = listOf(lesson).toLessonEntities(listOf(RemoteScheduleChange(id = 3))).single()
+
+        assertEquals("Fizyka", row.subjectName)
+        assertEquals("Choroba", row.note)
+    }
+
+    @Test
+    fun `a shared class absence does not cancel a substitute`() {
+        val lesson = plannedLesson.copy(
+            change = RemoteChange(id = 2, type = 2),
+            substitution = RemoteSubstitution(classAbsence = true),
+        )
+
+        assertEquals(LessonStatus.Substituted, listOf(lesson).toLessonEntities().single().status)
     }
 }

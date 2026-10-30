@@ -46,6 +46,7 @@ internal object HebeProtocol {
     const val ATTENDANCE_PATH = "mobile/lesson/byPupil"
 
     // Each answered status 0 on a real account on 2026-10-30. See docs/hebe-protocol.md.
+    const val TIMETABLE_CHANGES_PATH = "mobile/schedule/changes/byPupil"
     const val TERM_SUMMARY_PATH = "mobile/grade/summary/byPupil"
     const val SUBJECT_AVERAGE_PATH = "mobile/grade/average/byPupil"
     const val BEHAVIOUR_PATH = "mobile/grade/behaviour/byPupil"

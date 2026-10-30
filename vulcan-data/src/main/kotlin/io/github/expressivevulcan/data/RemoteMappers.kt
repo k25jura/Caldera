@@ -26,6 +26,7 @@ import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteTimeSlot
@@ -102,8 +103,17 @@ internal fun List<RemoteGrade>.toGradeEntities() = map { original ->
     )
 }
 
-// A substitution's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable.
-internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.flatMap { lesson ->
+// A change's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable. Its own row in
+// [changes] comes first, because a split lesson's rows all share one substitution.
+internal fun List<RemoteLesson>.toLessonEntities(
+    changes: List<RemoteScheduleChange> = emptyList(),
+): List<LessonEntity> {
+    val changesById = changes.associateBy { it.id }
+    return filter { it.visible }.flatMap { lesson -> lesson.toEntities(changesById[lesson.change?.id]) }
+}
+
+private fun RemoteLesson.toEntities(detail: RemoteScheduleChange?): List<LessonEntity> {
+    val lesson = this
     val change = lesson.substitution
     val status = lesson.status()
     val row = LessonEntity(
@@ -112,17 +122,24 @@ internal fun List<RemoteLesson>.toLessonEntities() = filter { it.visible }.flatM
         startTime = lesson.timeSlot?.start,
         endTime = lesson.timeSlot?.end,
         position = lesson.timeSlot?.position ?: 0,
-        subjectName = (change?.subject ?: lesson.subject)?.name ?: lesson.event,
-        teacherName = (change?.teacherPrimary ?: lesson.teacherPrimary)?.displayName,
-        room = (change?.room ?: lesson.room)?.code,
+        subjectName = (detail?.subject ?: change?.subject ?: lesson.subject)?.name ?: lesson.event,
+        teacherName = (detail?.teacherPrimary ?: change?.teacherPrimary ?: lesson.teacherPrimary)?.displayName,
+        room = (detail?.room ?: change?.room ?: lesson.room)?.code,
         groupName = lesson.distribution?.name,
         status = status,
-        note = listOf(change?.pupilNote, change?.effect, change?.reason).firstOrNull { !it.isNullOrBlank() },
-        changeGroup = change?.distribution?.name,
-        substitutionId = change?.id ?: 0,
+        note = listOf(
+            detail?.pupilNote,
+            change?.pupilNote,
+            detail?.effect,
+            change?.effect,
+            detail?.reason,
+            change?.reason,
+        ).firstOrNull { !it.isNullOrBlank() },
+        changeGroup = (detail?.distribution ?: change?.distribution)?.name,
+        changeId = lesson.change?.id ?: change?.id ?: 0,
     )
     val hasDestination = change?.changeDate != null || change?.timeSlot != null
-    if (status == LessonStatus.Moved && hasDestination) {
+    return if (status == LessonStatus.Moved && hasDestination) {
         val newDate = change.changeDate ?: lesson.date
         listOf(
             row.copy(movedTo = newDate),
@@ -141,15 +158,16 @@ private fun LessonEntity.movedTo(newDate: LocalDate, slot: RemoteTimeSlot?) = co
     status = LessonStatus.MovedHere,
 )
 
-// The top level is read first: a replacement row carries type 2 there and 1 in its substitution.
+// The top level is read first, and the type before ClassAbsence: a split lesson's rows share one
+// substitution, so its flags can belong to the other row.
 private fun RemoteLesson.status(): LessonStatus {
     val type = change?.type ?: substitution?.change?.type
     return when {
         change == null && substitution == null -> LessonStatus.Planned
-        substitution?.classAbsence == true -> LessonStatus.Cancelled
         type == CHANGE_EXEMPTED || type == CHANGE_CLASS_ABSENT -> LessonStatus.Cancelled
         type == CHANGE_SUBSTITUTED -> LessonStatus.Substituted
         type == CHANGE_MOVED -> LessonStatus.Moved
+        substitution?.classAbsence == true -> LessonStatus.Cancelled
         else -> LessonStatus.Changed
     }
 }

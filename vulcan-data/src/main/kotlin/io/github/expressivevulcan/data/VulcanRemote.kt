@@ -11,6 +11,7 @@ import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
@@ -29,6 +30,7 @@ interface VulcanRemote {
     suspend fun accounts(tenantUrl: String): List<Account>
     suspend fun grades(account: Account, period: Period): List<RemoteGrade>
     suspend fun timetable(account: Account, from: LocalDate, to: LocalDate): List<RemoteLesson>
+    suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate): List<RemoteScheduleChange>
     suspend fun attendance(account: Account, from: LocalDate, to: LocalDate): List<RemoteAttendance>
     suspend fun termSummaries(account: Account, period: Period): List<RemoteTermSummary>
     suspend fun subjectAverages(account: Account, period: Period): List<RemoteSubjectAverage>
@@ -64,6 +66,9 @@ class HebeRemote(
 
     override suspend fun timetable(account: Account, from: LocalDate, to: LocalDate) =
         client().timetable(account, from, to)
+
+    override suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate) =
+        client().timetableChanges(account, from, to)
 
     override suspend fun attendance(account: Account, from: LocalDate, to: LocalDate) =
         client().attendance(account, from, to)

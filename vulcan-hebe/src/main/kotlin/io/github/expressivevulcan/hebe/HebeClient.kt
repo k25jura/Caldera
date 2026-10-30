@@ -112,7 +112,16 @@ class HebeClient(
         path = HebeProtocol.TIMETABLE_PATH,
         serializer = RemoteLesson.serializer(),
         cursor = RemoteLesson::id,
-        rowKey = { listOf(it.id, it.date, it.timeSlot?.position, it.substitution?.id) },
+        rowKey = { listOf(it.id, it.date, it.timeSlot?.position, it.change?.id ?: it.substitution?.id) },
+        query = dateRangeQuery(account, from, to),
+    )
+
+    suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate): List<RemoteScheduleChange> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TIMETABLE_CHANGES_PATH,
+        serializer = RemoteScheduleChange.serializer(),
+        cursor = RemoteScheduleChange::id,
+        rowKey = RemoteScheduleChange::id,
         query = dateRangeQuery(account, from, to),
     )
 

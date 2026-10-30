@@ -86,6 +86,7 @@ data class RemoteDistribution(
 data class RemoteChange(
     @SerialName("Type") val type: Int? = null,
     @SerialName("Separation") val separation: Boolean = false,
+    @SerialName("Id") val id: Int? = null,
 )
 
 @Serializable
@@ -149,6 +150,23 @@ data class RemoteAttendance(
     @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
     @SerialName("PresenceType") val presenceType: RemotePresenceType? = null,
     @SerialName("Distribution") val distribution: RemoteDistribution? = null,
+)
+
+/**
+ * One change to the timetable, linked by [id] to a lesson's `Change.Id`. It is the only place a
+ * substitute's subject, teacher and group appear: a split lesson's rows all carry the same
+ * `Substitution`, so the lesson itself cannot describe them.
+ */
+@Serializable
+data class RemoteScheduleChange(
+    @SerialName("Id") val id: Int,
+    @SerialName("Subject") val subject: RemoteSubject? = null,
+    @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
+    @SerialName("Room") val room: RemoteRoom? = null,
+    @SerialName("Distribution") val distribution: RemoteDistribution? = null,
+    @SerialName("PupilNote") val pupilNote: String? = null,
+    @SerialName("Reason") val reason: String? = null,
+    @SerialName("TeacherAbsenceEffectName") val effect: String? = null,
 )
 
 @Serializable

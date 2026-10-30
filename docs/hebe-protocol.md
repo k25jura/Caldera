@@ -63,6 +63,7 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Subject averages | `mobile/grade/average/byPupil` | `unitId`, `pupilId`, `periodId` |
 | Behaviour | `mobile/grade/behaviour/byPupil` | `unitId`, `pupilId`, `periodId` |
 | Timetable | `mobile/schedule/withchanges/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| Timetable changes | `mobile/schedule/changes/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Attendance | `mobile/lesson/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Monthly attendance | `mobile/presence/stats/perMonth` | `pupilId`, `periodId` |
 | Tests | `mobile/exam/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
@@ -101,15 +102,19 @@ read first.
   row already holds the replacement.
 - A moved lesson sets `Substitution.ChangeDateAt` and `Substitution.TimeSlot`, and can arrive with a
   `DateAt` before the requested range.
-- `Change.Separation` marks a lesson split between groups. It arrives as two rows in one slot, with
-  the group in `Substitution.Distribution`. Both groups matched the pupil's own groups.
+- `Change.Separation` marks a lesson split between groups. It arrives as two rows of one lesson, with
+  the same `Id`, `Substitution`, subject, teacher and room, differing only in `Change.Id` and
+  `Change.Type`. One group's lesson is off (type 1) and the other's is substituted (type 2), and the
+  two groups do not overlap.
 - `TeacherAbsenceEffectName` explains the change, for example "Czytelnia" or "Uczniowie przychodzą
   później".
 - `Event` was null throughout, even on a day taken up by a trip. That day's lessons came as class
   absences, and the trip itself is in `mobile/trips/byPupil`.
 
-`mobile/schedule/changes/byPupil` returned a row whose `ScheduleId` was not on the pupil's timetable,
-so `withchanges` is the better source for a pupil's view.
+`mobile/schedule/changes/byPupil` is the only source of a change's own subject, teacher, group and
+effect. Its `Id` equals the lesson's `Change.Id`, and `ScheduleId` the lesson's `Id`. On a type 2 row
+the subject and teacher differ from the plan. It also returned a row whose `ScheduleId` was not on
+the pupil's timetable, so it adds detail to `withchanges` rows rather than replacing them.
 
 **Attendance.** `TimeSlot.Position` is the lesson's number. `LessonNumber` never matched it in 29
 rows, so it means something else. Joining attendance to the timetable on date and `Position` matched

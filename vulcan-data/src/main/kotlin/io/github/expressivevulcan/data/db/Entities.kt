@@ -66,10 +66,10 @@ data class GradeEntity(
 enum class LessonStatus { Planned, Cancelled, Substituted, Moved, MovedHere, Changed }
 
 /**
- * Keyed with the slot because a lesson moved within one day has a row in each, and with the
- * substitution because a split lesson can bring two rows into one slot.
+ * Keyed with the slot because a lesson moved within one day has a row in each, and with the change
+ * because a split lesson is two rows of one lesson, differing in nothing else.
  */
-@Entity(tableName = "lesson", primaryKeys = ["id", "date", "position", "substitutionId"], indices = [Index("date")])
+@Entity(tableName = "lesson", primaryKeys = ["id", "date", "position", "changeId"], indices = [Index("date")])
 data class LessonEntity(
     val id: Int,
     val date: LocalDate,
@@ -86,8 +86,8 @@ data class LessonEntity(
     val changeGroup: String? = null,
     val movedTo: LocalDate? = null,
     val movedFrom: LocalDate? = null,
-    /** 0 for a lesson with no substitution. */
-    @ColumnInfo(defaultValue = "0") val substitutionId: Int = 0,
+    /** 0 for a lesson with no change. */
+    @ColumnInfo(defaultValue = "0") val changeId: Int = 0,
 )
 
 /** False when the pupil should not expect this lesson in this slot. */

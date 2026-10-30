@@ -572,4 +572,39 @@ class HebeDataEndpointsTest {
         assertNull(client.timetable(account, from, to).single().substitution?.changeDate)
         assertNull(client.exams(account, from, to).single().modifiedAt)
     }
+
+    @Test
+    fun `rows that differ only by their change both survive`() = runTest {
+        fun row(change: Int, type: Int) =
+            """{"Id":100,"DateAt":"2026-11-02","TimeSlot":{"Start":"09:10","End":"09:55","Position":3},
+                "Change":{"Id":$change,"Type":$type,"Separation":true},
+                "Substitution":{"Id":7,"Change":{"Id":$change,"Type":1},"ClassAbsence":false}}"""
+        enqueueEnvelope("[${row(1, 2)}, ${row(2, 1)}]")
+
+        assertEquals(2, client.timetable(account, from, to).size)
+    }
+
+    @Test
+    fun `timetable changes send the pupil and range and parse the recorded fields`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":55,"UnitId":12,"ScheduleId":100,"DateAt":"2026-11-02","ChangeDateAt":null,"PupilNote":"","Reason":null,
+                "Event":null,"Room":null,"TimeSlot":null,"Subject":{"Id":6,"Key":"s","Name":"Fizyka","Kod":"F","Position":2},
+                "TeacherPrimary":{"Id":2,"Surname":"K","Name":"J","DisplayName":"Jan Kowalski"},
+                "TeacherAbsenceEffectName":"Zastępstwo","Change":{"Id":55,"Type":2,"IsMerge":false,"Separation":true},
+                "Distribution":{"Id":2,"Key":"d","Shortcut":"gr2","Name":"Grupa 2","PartType":"x"},
+                "ClassAbsence":false,"NoRoom":false,"ModifiedAt":"2026-10-29 10:00:00","Description":null}]""",
+        )
+
+        val change = client.timetableChanges(account, from, to).single()
+
+        assertEquals(
+            "$root/schedule/changes/byPupil?pupilId=777&dateFrom=2026-10-26&dateTo=2026-11-08&$firstPage",
+            server.takeRequest().target,
+        )
+        assertEquals(55, change.id)
+        assertEquals("Fizyka", change.subject?.name)
+        assertEquals("Jan Kowalski", change.teacherPrimary?.displayName)
+        assertEquals("Grupa 2", change.distribution?.name)
+        assertEquals("Zastępstwo", change.effect)
+    }
 }

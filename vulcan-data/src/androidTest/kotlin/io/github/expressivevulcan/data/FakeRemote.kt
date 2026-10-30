@@ -13,6 +13,7 @@ import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
@@ -37,6 +38,7 @@ internal class FakeRemote : VulcanRemote {
     var accountsAnswer: suspend () -> List<Account> = { listOf(account) }
     var gradesAnswer: suspend (Period) -> List<RemoteGrade> = { emptyList() }
     var timetableAnswer: suspend (LocalDate, LocalDate) -> List<RemoteLesson> = { _, _ -> emptyList() }
+    var timetableChangesAnswer: suspend () -> List<RemoteScheduleChange> = { emptyList() }
     var attendanceAnswer: suspend (LocalDate, LocalDate) -> List<RemoteAttendance> = { _, _ -> emptyList() }
     var termSummariesAnswer: suspend (Period) -> List<RemoteTermSummary> = { emptyList() }
     var subjectAveragesAnswer: suspend (Period) -> List<RemoteSubjectAverage> = { emptyList() }
@@ -83,6 +85,8 @@ internal class FakeRemote : VulcanRemote {
         lastTimetableRange = from to to
         return timetableAnswer(from, to)
     }
+
+    override suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate) = timetableChangesAnswer()
 
     override suspend fun attendance(account: Account, from: LocalDate, to: LocalDate): List<RemoteAttendance> {
         attendanceCalls++

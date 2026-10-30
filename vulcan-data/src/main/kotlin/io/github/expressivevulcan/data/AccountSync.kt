@@ -83,8 +83,7 @@ internal class AccountSync(
         syncDomain(SyncDomain.Timetable) {
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val sunday = monday.plusDays(TIMETABLE_DAYS - 1)
-            val rows = remote.timetable(account, monday, sunday).toLessonEntities()
-            lessonDao.replaceBetween(monday, sunday, rows)
+            lessonDao.replaceBetween(monday, sunday, lessons(account, monday, sunday))
         }
         syncDomain(SyncDomain.Attendance) {
             val start = current?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS)
@@ -118,12 +117,15 @@ internal class AccountSync(
         val first = month.atDay(1)
         val last = month.atEndOfMonth()
         keepingCacheOnFailure {
-            retrying { lessonDao.replaceBetween(first, last, remote.timetable(account, first, last).toLessonEntities()) }
+            retrying { lessonDao.replaceBetween(first, last, lessons(account, first, last)) }
         }
         keepingCacheOnFailure {
             retrying { attendanceDao.replaceBetween(first, last, remote.attendance(account, first, last).toAttendanceEntities()) }
         }
     }
+
+    private suspend fun lessons(account: Account, from: LocalDate, to: LocalDate) =
+        remote.timetable(account, from, to).toLessonEntities(remote.timetableChanges(account, from, to))
 
     private fun schoolYear(account: Account, terms: List<Period>, today: LocalDate): Pair<LocalDate, LocalDate> {
         val start = account.journal?.start ?: terms.mapNotNull { it.start }.minOrNull() ?: today.minusMonths(YEAR_FALLBACK_MONTHS)

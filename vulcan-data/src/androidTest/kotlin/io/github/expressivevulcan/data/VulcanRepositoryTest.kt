@@ -14,6 +14,7 @@ import io.github.expressivevulcan.hebe.HebeMalformedResponseException
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
@@ -21,6 +22,7 @@ import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteSubstitution
@@ -415,6 +417,7 @@ class VulcanRepositoryTest {
     private fun answerEverything() {
         remote.gradesAnswer = { listOf(grade(it.id, it.id)) }
         remote.timetableAnswer = { _, _ -> listOf(lesson(1)) }
+        remote.timetableChangesAnswer = { emptyList() }
         remote.attendanceAnswer = { _, _ -> listOf(presence(1)) }
         remote.termSummariesAnswer = { listOf(RemoteTermSummary(it.id, it.id, maths, entry1 = "5")) }
         remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
@@ -663,18 +666,45 @@ class VulcanRepositoryTest {
 
     @Test
     fun aSplitLessonSharingAnIdKeepsBothRows() = runBlocking {
-        val day = today
+        val substitution = RemoteSubstitution(id = 10, change = RemoteChange(id = 1, type = 1))
         paired()
         remote.timetableAnswer = { _, _ ->
             listOf(
-                lesson(1, day).copy(substitution = RemoteSubstitution(id = 10, classAbsence = true)),
-                lesson(1, day).copy(substitution = RemoteSubstitution(id = 11)),
+                lesson(1).copy(change = RemoteChange(id = 1, type = 1), substitution = substitution),
+                lesson(1).copy(change = RemoteChange(id = 2, type = 2), substitution = substitution),
             )
         }
+        remote.timetableChangesAnswer = { listOf(RemoteScheduleChange(id = 2, subject = RemoteSubject(6, "Fizyka"))) }
 
         repository.sync()
 
-        assertEquals(2, repository.lessons(day, day).first().size)
+        val rows = repository.lessons(today, today).first()
+        assertEquals(listOf("Matematyka", "Fizyka"), rows.sortedBy { it.changeId }.map { it.subjectName })
+    }
+
+    @Test
+    fun aFailedChangesFetchFailsTheTimetableAndKeepsItsRows() = runBlocking {
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1)) }
+        repository.sync()
+
+        remote.timetableChangesAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(SyncFailure.Network, status(SyncDomain.Timetable).failure)
+        assertEquals(1, repository.lessons(today, today).first().size)
+    }
+
+    @Test
+    fun ensureMonthAppliesChangesToo() = runBlocking {
+        val day = LocalDate.of(2026, 9, 15)
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1, day).copy(change = RemoteChange(id = 2, type = 2))) }
+        remote.timetableChangesAnswer = { listOf(RemoteScheduleChange(id = 2, subject = RemoteSubject(6, "Fizyka"))) }
+
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals("Fizyka", repository.lessons(day, day).first().single().subjectName)
     }
 
     @Test
@@ -747,6 +777,7 @@ class VulcanRepositoryTest {
         accountsAnswer = { offline() }
         gradesAnswer = { offline() }
         timetableAnswer = { _, _ -> offline() }
+        timetableChangesAnswer = { offline() }
         attendanceAnswer = { _, _ -> offline() }
         termSummariesAnswer = { offline() }
         subjectAveragesAnswer = { offline() }
