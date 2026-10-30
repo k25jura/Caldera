@@ -138,7 +138,7 @@ private fun SubjectRow(
 
     Column(
         modifier
-            .padding(vertical = gap)
+            .padding(vertical = rowGap(gap))
             .pressScale(source)
             .fillMaxWidth()
             .clip(RoundedCornerShape(topCorner, topCorner, bottomCorner, bottomCorner))

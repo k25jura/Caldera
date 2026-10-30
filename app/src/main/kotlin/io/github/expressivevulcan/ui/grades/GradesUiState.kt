@@ -1,5 +1,8 @@
 package io.github.expressivevulcan.ui.grades
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.components.GradeTone
 import java.text.Collator
@@ -50,6 +53,9 @@ fun visibleChipCount(widths: List<Int>, gap: Int, moreWidth: Int, maxWidth: Int,
     if (widths.size == total && rowWidth(total) <= maxWidth) return total
     return (widths.size downTo 1).firstOrNull { rowWidth(it) + gap + moreWidth <= maxWidth } ?: 1
 }
+
+/** Expressive springs overshoot their target, and padding throws on a negative value. */
+fun rowGap(animated: Dp): Dp = animated.coerceAtLeast(0.dp)
 
 fun chipPreview(grades: List<GradeEntity>, max: Int = 4): ChipPreview =
     ChipPreview(shown = grades.take(max), hiddenCount = (grades.size - max).coerceAtLeast(0))

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -69,6 +70,24 @@ class GradesScreenTest {
 
         assertTrue("Chips ran past the page", moreChip.right <= page.right)
         assertTrue("The subject name was crushed to ${name.width}", name.width >= MIN_NAME_WIDTH)
+    }
+
+    @Test
+    fun aSubjectFoldsAgainAfterUnfolding() {
+        val state = gradesUiState(List(3) { grade(it) })
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "pl") {
+                GradesScreen(state, PaddingValues(14.dp))
+            }
+        }
+
+        val subject = compose.onNodeWithText(LONG_NAME)
+        subject.performClick()
+        compose.waitForIdle()
+        subject.performClick()
+        compose.waitForIdle()
+
+        subject.assertIsDisplayed()
     }
 
     private companion object {
