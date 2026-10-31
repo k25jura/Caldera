@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.data
 
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.VulcanDatabase
@@ -124,8 +125,15 @@ internal class AccountSync(
         }
     }
 
-    private suspend fun lessons(account: Account, from: LocalDate, to: LocalDate) =
-        remote.timetable(account, from, to).toLessonEntities(remote.timetableChanges(account, from, to))
+    /**
+     * A pupil's groups are the ones VULCAN puts on their planned lessons, kept from earlier syncs for
+     * a range that has none. Attendance mislabels combined lessons, so it is no use here.
+     */
+    private suspend fun lessons(account: Account, from: LocalDate, to: LocalDate): List<LessonEntity> {
+        val rows = remote.timetable(account, from, to)
+        val ownGroups = lessonDao.groupNames().toSet() + rows.mapNotNull { it.distribution?.name }
+        return rows.toLessonEntities(remote.timetableChanges(account, from, to), ownGroups)
+    }
 
     private fun schoolYear(account: Account, terms: List<Period>, today: LocalDate): Pair<LocalDate, LocalDate> {
         val start = account.journal?.start ?: terms.mapNotNull { it.start }.minOrNull() ?: today.minusMonths(YEAR_FALLBACK_MONTHS)

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.VulcanDatabase
@@ -15,6 +16,7 @@ import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
 import io.github.expressivevulcan.hebe.RemoteChange
+import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
@@ -821,5 +823,40 @@ class VulcanRepositoryTest {
         repository.sync()
 
         assertEquals(listOf(10L, 20L), waited)
+    }
+
+    private fun groupedLesson(id: Int, date: LocalDate) =
+        lesson(id, date).copy(distribution = RemoteDistribution("JA 2"))
+
+    private val otherGroupsChange =
+        RemoteScheduleChange(id = 2, subject = RemoteSubject(6, "Fizyka"), distribution = RemoteDistribution("JA 1"))
+
+    @Test
+    fun aChangeForAnotherGroupIsHiddenAfterSyncing() = runBlocking {
+        paired()
+        remote.timetableAnswer = { _, _ ->
+            listOf(groupedLesson(1, today), lesson(2).copy(change = RemoteChange(id = 2, type = 2)))
+        }
+        remote.timetableChangesAnswer = { listOf(otherGroupsChange) }
+
+        repository.sync()
+
+        val second = repository.lessons(today, today).first().single { it.id == 2 }
+        assertEquals(LessonStatus.Planned, second.status)
+        assertEquals("Matematyka", second.subjectName)
+    }
+
+    @Test
+    fun aMonthWithNoGroupsStillKnowsYourGroupFromEarlierSyncs() = runBlocking {
+        val day = LocalDate.of(2026, 9, 15)
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(groupedLesson(1, today)) }
+        repository.sync()
+
+        remote.timetableAnswer = { _, _ -> listOf(lesson(2, day).copy(change = RemoteChange(id = 2, type = 2))) }
+        remote.timetableChangesAnswer = { listOf(otherGroupsChange) }
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals(LessonStatus.Planned, repository.lessons(day, day).first().single().status)
     }
 }

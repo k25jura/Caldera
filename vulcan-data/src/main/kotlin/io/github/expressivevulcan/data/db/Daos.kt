@@ -93,6 +93,9 @@ interface LessonDao {
     @Query("SELECT * FROM lesson WHERE date BETWEEN :from AND :to ORDER BY date, position, startTime")
     fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<LessonEntity>>
 
+    @Query("SELECT DISTINCT groupName FROM lesson WHERE groupName IS NOT NULL")
+    suspend fun groupNames(): List<String>
+
     @Upsert
     suspend fun upsert(lessons: List<LessonEntity>)
 

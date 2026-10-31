@@ -106,6 +106,9 @@ read first.
   the same `Id`, `Substitution`, subject, teacher and room, differing only in `Change.Id` and
   `Change.Type`. One group's lesson is off (type 1) and the other's is substituted (type 2), and the
   two groups do not overlap.
+- The timetable carries changes for groups the pupil is not in. Which group is the pupil's shows on
+  the planned rows: `Distribution` named one language group on 132 of 346 rows and the other on none.
+  Attendance is no guide, because a combined lesson there can carry the other group's name.
 - `TeacherAbsenceEffectName` explains the change, for example "Czytelnia" or "Uczniowie przychodzą
   później".
 - `Event` was null throughout, even on a day taken up by a trip. That day's lessons came as class

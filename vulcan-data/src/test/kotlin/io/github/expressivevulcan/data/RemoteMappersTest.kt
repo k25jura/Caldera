@@ -520,4 +520,70 @@ class RemoteMappersTest {
 
         assertEquals(LessonStatus.Substituted, listOf(lesson).toLessonEntities().single().status)
     }
+
+    private val ownGroup = setOf("Grupa 1")
+
+    @Test
+    fun `only your group's row of a split lesson stays`() {
+        val row = split().toLessonEntities(changes, ownGroup).single()
+
+        assertEquals(LessonStatus.Cancelled, row.status)
+        assertEquals("Matematyka", row.subjectName)
+        assertEquals("Grupa 1", row.changeGroup)
+    }
+
+    @Test
+    fun `a change for another group leaves your lesson as planned`() {
+        val lesson = plannedLesson.copy(change = RemoteChange(id = 2, type = 2))
+
+        val row = listOf(lesson).toLessonEntities(changes, ownGroup).single()
+
+        assertEquals(LessonStatus.Planned, row.status)
+        assertEquals("Matematyka", row.subjectName)
+        assertEquals("Anna Nowak", row.teacherName)
+        assertEquals("12", row.room)
+        assertNull(row.changeGroup)
+        assertNull(row.note)
+    }
+
+    @Test
+    fun `a split with no row for you is one planned lesson`() {
+        val row = split().toLessonEntities(changes, setOf("Grupa 3")).single()
+
+        assertEquals(LessonStatus.Planned, row.status)
+        assertEquals(0, row.changeId)
+    }
+
+    @Test
+    fun `a move for another group does not move your lesson`() {
+        val moved = RemoteSubstitution(id = 8, changeDate = date.plusDays(3), timeSlot = laterSlot)
+        val lesson = plannedLesson.copy(change = RemoteChange(id = 2, type = 3), substitution = moved)
+
+        val row = listOf(lesson).toLessonEntities(changes, ownGroup).single()
+
+        assertEquals(LessonStatus.Planned, row.status)
+        assertEquals(date, row.date)
+        assertNull(row.movedTo)
+    }
+
+    @Test
+    fun `a change with no group applies to everyone`() {
+        val lesson = plannedLesson.copy(change = RemoteChange(id = 3, type = 1))
+
+        val row = listOf(lesson).toLessonEntities(listOf(RemoteScheduleChange(id = 3)), ownGroup).single()
+
+        assertEquals(LessonStatus.Cancelled, row.status)
+    }
+
+    @Test
+    fun `with no groups known nothing is hidden`() {
+        assertEquals(2, split().toLessonEntities(changes, emptySet()).size)
+    }
+
+    @Test
+    fun `rows of different lessons in one slot are kept`() {
+        val other = plannedLesson.copy(id = 101, change = RemoteChange(id = 2, type = 2))
+
+        assertEquals(2, listOf(plannedLesson, other).toLessonEntities(changes, ownGroup).size)
+    }
 }
