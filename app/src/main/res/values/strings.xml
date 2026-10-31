@@ -156,4 +156,9 @@
     <string name="grades_no_value">–</string>
     <string name="grades_behaviour">Behaviour</string>
     <string name="grades_behaviour_total">%1$d points</string>
+    <string name="grades_term_average">Term average</string>
+    <string name="grades_year_average">Year average</string>
+    <string name="grades_was">was %1$s</string>
+    <string name="grades_proposed">Proposed</string>
+    <string name="grades_final">Final</string>
 </resources>

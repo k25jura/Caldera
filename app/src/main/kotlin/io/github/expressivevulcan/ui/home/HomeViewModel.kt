@@ -53,6 +53,7 @@ data class HomeUiState(
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
+    val allGrades: List<GradeEntity>,
 )
 
 sealed interface HomeEvent {
@@ -85,9 +86,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val calendarRows = combine(repository.periods, repository.exams, repository.daysOff, ::Triple)
     private val cached = combine(repository.grades, repository.attendance, repository.syncStatus, ::Triple)
 
-    private val rows = combine(accountAndTerm, calendarRows, cached, lessons, repository.allPresenceMonths) {
-            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, presenceMonths ->
-        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths)
+    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, ::Pair)
+
+    private val rows = combine(accountAndTerm, calendarRows, cached, lessons, yearRows) {
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, (presenceMonths, allGrades) ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths, allGrades)
     }
 
     private val selectedTermId = MutableStateFlow<Int?>(null)
@@ -142,6 +145,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         year = attendanceYear(rows.presenceMonths, rows.term, attendancePercent(rows.attendance, rows.term)),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
+                    allGrades = rows.allGrades,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -185,6 +189,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val attendance: List<AttendanceEntity>,
         val statuses: List<SyncStatusEntity>,
         val presenceMonths: List<PresenceMonthEntity>,
+        val allGrades: List<GradeEntity>,
     )
 
     private data class TermRows(

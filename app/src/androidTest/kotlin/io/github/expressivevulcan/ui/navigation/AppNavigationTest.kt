@@ -75,6 +75,33 @@ class AppNavigationTest {
     }
 
     @Test
+    fun aSubjectOpensAndBackReturns() {
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+        assertTitle(R.string.tab_grades)
+
+        compose.onNodeWithText("Matematyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("page_title").assertTextEquals("Matematyka")
+
+        Espresso.pressBack()
+        assertTitle(R.string.tab_grades)
+    }
+
+    @Test
+    fun behaviourOpensAndBackReturns() {
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+        assertTitle(R.string.tab_grades)
+
+        compose.onNodeWithText(text(R.string.grades_behaviour)).performClick()
+        assertTitle(R.string.grades_behaviour)
+
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        assertTitle(R.string.tab_grades)
+    }
+
+    @Test
     fun switchingTabsKeepsTheChosenView() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
