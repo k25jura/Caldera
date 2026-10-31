@@ -19,14 +19,13 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
-import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GradeGlyph
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
-import io.github.expressivevulcan.ui.components.RowNumber
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.lessonStatusLine
+import io.github.expressivevulcan.ui.timetable.LessonGlyph
 import io.github.expressivevulcan.ui.format.lessonTime
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
@@ -131,7 +130,7 @@ private fun RestOfTodayRow(lesson: LessonEntity, index: Int, count: Int) {
         title = lesson.subjectName.orEmpty(),
         subtitle = if (cancelled) lessonStatusLine(lesson) else lessonDetails(lesson),
         leading = {
-            RowNumber(lesson.position.toString(), tone = if (cancelled) GlyphTone.Error else GlyphTone.Primary)
+            LessonGlyph(lesson)
         },
     )
 }

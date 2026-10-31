@@ -10,7 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
@@ -33,6 +36,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.RowNumber
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -219,7 +223,7 @@ class MorphingCalendarTest {
     fun theLastRowOfAFourRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2027, 2, 24))
 
     @Test
-    fun theLastRowOfAFiveRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2026, 11, 30))
+    fun theLastRowOfAFiveRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2026, 10, 30))
 
     @Test
     fun theLastRowOfASixRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2027, 5, 31))
@@ -260,5 +264,57 @@ class MorphingCalendarTest {
 
         cell(LocalDate.of(2026, 9, 30)).assertIsDisplayed()
         handle().assertIsDisplayed()
+    }
+
+    @Test
+    fun aFlickAlwaysSettlesFullyOpenOrClosed() {
+        show()
+
+        compose.mainClock.autoAdvance = false
+        handle().performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 120f))
+            moveBy(Offset(0f, 120f))
+            up()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        val fraction = state.expansion.value
+        assertTrue("The sheet stopped at $fraction", fraction == 0f || fraction == 1f)
+    }
+
+    @Test
+    fun quickArrowTapsAllCount() {
+        show()
+        open()
+        val next = compose.onNodeWithContentDescription(text(R.string.calendar_next_month))
+        compose.mainClock.autoAdvance = false
+
+        repeat(3) {
+            next.performClick()
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(YearMonth.of(2027, 2), state.shownMonth)
+    }
+
+    @Test
+    fun aTwoDigitLessonNumberStaysWholeAtLargeText() {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                    RowNumber("10")
+                }
+            }
+        }
+
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("10").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+
+        assertEquals("The number was cut", 2, results.single().getLineEnd(0))
     }
 }

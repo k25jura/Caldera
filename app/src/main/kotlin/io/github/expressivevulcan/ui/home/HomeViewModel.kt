@@ -24,8 +24,8 @@ import io.github.expressivevulcan.ui.timetable.TimetableUiState
 import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -84,13 +83,11 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses)
     }
 
-    private val monthLoads = MutableStateFlow(MonthLoads())
-    private val fetchingMonths = mutableSetOf<YearMonth>()
-    private var shownMonth: YearMonth? = null
+    private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     /** Null only before the first read from Room or just after signing out. */
     val state: StateFlow<HomeUiState?> =
-        combine(rows, repository.isSyncing, now, monthLoads) { rows, isSyncing, now, months ->
+        combine(rows, repository.isSyncing, now, months.loads) { rows, isSyncing, now, loads ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
                 HomeUiState(
@@ -104,8 +101,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         daysOff = rows.daysOff,
                         range = schoolYear(account, rows.terms, date),
                         today = date,
-                        monthsLoaded = months.loaded,
-                        monthsFailed = months.failed,
+                        monthsLoaded = loads.loaded,
+                        monthsFailed = loads.failed,
                     ),
                     attendance = attendanceUiState(rows.attendance, rows.term),
                     tests = testsUiState(rows.exams, date),
@@ -129,34 +126,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         when (event) {
             HomeEvent.Refresh -> {
                 container.sync.requestSync()
-                monthLoads.value = MonthLoads()
-                shownMonth?.let(::showMonth)
+                months.reload()
             }
             HomeEvent.SignOut -> {
-                monthLoads.value = MonthLoads()
+                // A month load holds the sync lock, and sign-out must not wait on a stalled server.
+                months.cancel()
                 container.sync.signOut()
             }
-            is HomeEvent.ShowMonth -> showMonth(event.month)
+            is HomeEvent.ShowMonth -> months.show(event.month)
         }
     }
-
-    private fun showMonth(month: YearMonth) {
-        shownMonth = month
-        if (month in monthLoads.value.loaded || !fetchingMonths.add(month)) return
-        viewModelScope.launch {
-            val loaded = repository.ensureMonth(month)
-            fetchingMonths -= month
-            monthLoads.update { months ->
-                if (loaded) {
-                    months.copy(loaded = months.loaded + month, failed = months.failed - month)
-                } else {
-                    months.copy(failed = months.failed + month)
-                }
-            }
-        }
-    }
-
-    private data class MonthLoads(val loaded: Set<YearMonth> = emptySet(), val failed: Set<YearMonth> = emptySet())
 
     private data class Rows(
         val account: AccountEntity?,

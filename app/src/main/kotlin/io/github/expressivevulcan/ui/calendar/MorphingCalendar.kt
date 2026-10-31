@@ -67,6 +67,7 @@ import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -131,7 +132,7 @@ fun MorphingCalendar(
             val allowed = month >= YearMonth.from(range.start) && month <= YearMonth.from(range.endInclusive)
             val week = state.selected.plusWeeks(direction.toLong())
             if (state.isOpen && !allowed || !state.isOpen && week !in range) return@launch
-            slide.animateTo(-direction.toFloat(), slideSpec)
+            // Applied first, because the next tap's slide cancels this one.
             if (state.isOpen) state.showMonth(month) else state.select(week)
             slide.snapTo(direction.toFloat())
             slide.animateTo(0f, slideSpec)
@@ -178,7 +179,10 @@ fun MorphingCalendar(
                     .fillMaxWidth()
                     .draggable(
                         state = rememberDraggableState { delta ->
-                            scope.launch { state.drag(state.expansion.value + delta / travel) }
+                            // Undispatched, or a move queued behind a lift would cancel the settle.
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                state.drag(state.expansion.value + delta / travel)
+                            }
                         },
                         orientation = Orientation.Vertical,
                         onDragStopped = { velocity ->

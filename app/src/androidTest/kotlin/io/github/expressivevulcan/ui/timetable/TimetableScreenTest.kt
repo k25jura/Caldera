@@ -127,4 +127,51 @@ class TimetableScreenTest {
 
         compose.onNodeWithText("Friday lesson").assertIsDisplayed()
     }
+
+    @Test
+    fun dataArrivingKeepsAChosenDay() {
+        show(state())
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.waitForIdle()
+
+        val monday = friday.plusDays(3)
+        shown = timetableUiState(lessons + lesson(3, monday, "New lesson"), emptyList(), emptyList(), year, monday.minusDays(1), emptySet(), emptySet())
+            .copy(today = thursday, initialDate = monday)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$friday").assertIsSelected()
+    }
+
+    @Test
+    fun dataArrivingMovesADayNobodyChose() {
+        val empty = timetableUiState(emptyList(), emptyList(), emptyList(), year, thursday, emptySet(), emptySet())
+        show(empty)
+
+        shown = state()
+            .copy(initialDate = friday)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$friday").assertIsSelected()
+    }
+
+    @Test
+    fun aNewRangeKeepsTheSelectedDay() {
+        show(state())
+
+        shown = state().copy(range = year.start.minusDays(7)..year.endInclusive)
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$thursday").assertIsSelected()
+        compose.onNodeWithText("Thursday lesson").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLessonWithNoSlotShowsNoNumber() {
+        val noSlot = lesson(0, thursday, "School trip")
+
+        show(timetableUiState(listOf(noSlot), emptyList(), emptyList(), year, thursday, emptySet(), emptySet()))
+
+        compose.onNodeWithText("School trip").assertIsDisplayed()
+        compose.onNodeWithText("0").assertDoesNotExist()
+    }
 }

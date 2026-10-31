@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,10 +36,8 @@ import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.calendar.CalendarClosedHeight
 import io.github.expressivevulcan.ui.calendar.MorphingCalendar
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
-import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
-import io.github.expressivevulcan.ui.components.RowNumber
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTime
@@ -61,7 +60,8 @@ fun TimetableScreen(
     fun pageOf(date: LocalDate) = ChronoUnit.DAYS.between(first, date).toInt().coerceIn(0, pageCount - 1)
 
     val calendar = rememberCalendarState(state.initialDate)
-    val pager = rememberPagerState(initialPage = pageOf(calendar.selected)) { pageCount }
+    // Pages count from the range's start, so a new start needs a new pager or the day would shift.
+    val pager = key(first) { rememberPagerState(initialPage = pageOf(calendar.selected)) { pageCount } }
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val direction = LocalLayoutDirection.current
     val top = contentPadding.calculateTopPadding()
@@ -78,14 +78,18 @@ fun TimetableScreen(
         }
     }
 
-    // Saved, so recreating the Activity keeps the day the pupil chose. Only a new date moves it.
+    // Saved, so recreating the Activity keeps the day the pupil chose. A new date always moves it, and
+    // data arriving only moves a day nobody has changed: loading a month must not pull the pupil away.
     val openingDate = state.initialDate.toString()
+    val todayDate = state.today.toString()
     var seenOpeningDate by rememberSaveable { mutableStateOf(openingDate) }
-    LaunchedEffect(openingDate) {
-        if (openingDate != seenOpeningDate) {
-            seenOpeningDate = openingDate
-            calendar.select(state.initialDate)
-        }
+    var seenToday by rememberSaveable { mutableStateOf(todayDate) }
+    LaunchedEffect(openingDate, todayDate) {
+        val untouched = calendar.selected.toString() == seenOpeningDate && !calendar.isOpen
+        val newDay = todayDate != seenToday
+        seenOpeningDate = openingDate
+        seenToday = todayDate
+        if (newDay || untouched) calendar.select(state.initialDate)
     }
 
     MorphingCalendar(
@@ -151,7 +155,7 @@ private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, modifier: Mo
         statusLine = statusLine,
         titleDecoration = if (cancelled) TextDecoration.LineThrough else null,
         leading = {
-            RowNumber(lesson.position.toString(), tone = if (cancelled) GlyphTone.Error else GlyphTone.Primary)
+            LessonGlyph(lesson)
         },
         modifier = modifier,
     )
