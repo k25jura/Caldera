@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -80,6 +82,7 @@ private val HandleHeight = 20.dp
 private val DaySize = 38.dp
 private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
+private val HolidaysRoom = 120.dp
 private val SwipeThreshold = 48.dp
 private const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
@@ -152,11 +155,22 @@ fun MorphingCalendar(
                 },
         ) {
             if (lifted) {
-                GlassSurface(
-                    state = hazeState,
-                    shape = RoundedCornerShape(SheetCorner),
-                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = state.expansion.value.coerceIn(0f, 1f) },
-                ) {}
+                // The glass keeps one size and only its clip moves, because resizing rebuilds the blur.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = state.expansion.value.coerceIn(0f, 1f) }
+                        .clip(RoundedCornerShape(SheetCorner)),
+                ) {
+                    GlassSurface(
+                        state = hazeState,
+                        shape = RoundedCornerShape(SheetCorner),
+                        modifier = Modifier
+                            .wrapContentHeight(Alignment.Top, unbounded = true)
+                            .fillMaxWidth()
+                            .requiredHeight(sheetHeight(weeks.size)),
+                    ) {}
+                }
             }
             Column(
                 Modifier
@@ -207,6 +221,8 @@ fun MorphingCalendar(
         }
     }
 }
+
+private fun sheetHeight(rows: Int): Dp = HeaderHeight + WeekdaysHeight + RowHeight * rows + HandleHeight + HolidaysRoom
 
 @Composable
 private fun Header(state: CalendarState, range: ClosedRange<LocalDate>, today: LocalDate, onMove: (Int) -> Unit) {

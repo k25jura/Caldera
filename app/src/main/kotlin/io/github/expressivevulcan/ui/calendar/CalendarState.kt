@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -26,8 +27,8 @@ class CalendarState(initial: LocalDate) {
     /** 0 is the week line and 1 is the whole month. One value drives the entire morph. */
     internal val expansion = Animatable(0f)
 
-    val isOpen: Boolean
-        get() = expansion.targetValue >= OPEN_POINT
+    // Derived, so a drag rebuilds nothing until it crosses the halfway point.
+    val isOpen: Boolean by derivedStateOf { expansion.targetValue >= OPEN_POINT }
 
     fun select(date: LocalDate) {
         selected = date
