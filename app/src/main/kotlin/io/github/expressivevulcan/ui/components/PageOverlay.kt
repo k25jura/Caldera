@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,6 +38,9 @@ class PageOverlay(val hazeState: HazeState) {
 }
 
 val LocalPageOverlay = staticCompositionLocalOf<PageOverlay> { error("No PageOverlay: wrap in PageScaffold") }
+
+/** The current tab's fade, for overlay content that composes outside the tab but should leave with it. */
+val LocalTabAlpha = compositionLocalOf<() -> Float> { { 1f } }
 
 /**
  * Shows [content] in the overlay for as long as this is composed. It composes elsewhere in the tree,

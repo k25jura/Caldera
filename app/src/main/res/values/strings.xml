@@ -30,6 +30,13 @@
     <string name="action_more_pages">More pages</string>
     <string name="tests_empty">No tests yet.</string>
     <string name="tests_past">Past</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_open">Show month</string>
+    <string name="calendar_close">Hide month</string>
+    <string name="calendar_change">Timetable change</string>
+    <string name="calendar_test">Test</string>
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>

@@ -2,6 +2,8 @@ package io.github.expressivevulcan.ui.home
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -23,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +49,7 @@ import io.github.expressivevulcan.ui.components.GlassCircleButton
 import io.github.expressivevulcan.ui.components.GlassMenu
 import io.github.expressivevulcan.ui.components.GlassMenuItem
 import io.github.expressivevulcan.ui.components.GlassSurface
+import io.github.expressivevulcan.ui.components.LocalTabAlpha
 import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
 import io.github.expressivevulcan.ui.components.PageScaffold
@@ -160,14 +164,20 @@ fun HomeShell(
                 },
                 label = "tab",
             ) { shown ->
+                val alpha by transition.animateFloat(
+                    transitionSpec = { motion.defaultEffectsSpec() },
+                    label = "tab alpha",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
                 // Keeps each tab's scroll position, open subjects and selected day while it is away.
                 tabStates.SaveableStateProvider(shown.name) {
-                    when (shown) {
-                        HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
-                        HomeTab.Grades -> GradesScreen(state.grades, padding)
-                        HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
-                        HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
-                        HomeTab.Tests -> TestsScreen(state.tests, padding)
+                    CompositionLocalProvider(LocalTabAlpha provides { alpha }) {
+                        when (shown) {
+                            HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
+                            HomeTab.Grades -> GradesScreen(state.grades, padding)
+                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
+                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
+                            HomeTab.Tests -> TestsScreen(state.tests, padding)
+                        }
                     }
                 }
             }

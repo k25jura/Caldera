@@ -1,0 +1,264 @@
+package io.github.expressivevulcan.ui.calendar
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.YearMonth
+
+@RunWith(AndroidJUnit4::class)
+class MorphingCalendarTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 11, 4)
+    private val range = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+    private val marks = mapOf(
+        LocalDate.of(2026, 11, 11) to DayMarks(holiday = "Święto Niepodległości", hasTest = true),
+    )
+    private lateinit var state: CalendarState
+    private var shown by mutableStateOf(true)
+
+    private fun show(initial: LocalDate = today, fontScale: Float = 1f, width: Int = 400) {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    Box(Modifier.width(width.dp)) {
+                        PageScaffold(rememberHazeState()) {
+                            Text("List", Modifier.fillMaxSize())
+                            state = rememberCalendarState(initial)
+                            if (shown) MorphingCalendar(state, marks, range, today, onMonthShown = {}, modifier = Modifier.statusBarsPadding())
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    /** The phone's language decides the strings, whatever the theme's font is. */
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun handle() = compose.onNodeWithTag("calendar_handle")
+    private fun cell(date: LocalDate) = compose.onNodeWithTag("calendar_day_$date")
+
+    private fun open() {
+        handle().performClick()
+        compose.waitForIdle()
+        assertTrue(state.isOpen)
+    }
+
+    @Test
+    fun draggingTheHandleDownOpensTheMonth() {
+        show()
+
+        handle().performTouchInput { swipeDown(endY = centerY + 900f, durationMillis = 300) }
+        compose.waitForIdle()
+
+        assertTrue(state.isOpen)
+        cell(LocalDate.of(2026, 11, 30)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTheHandleOpensIt() {
+        show()
+
+        open()
+
+        cell(LocalDate.of(2026, 11, 30)).assertIsDisplayed()
+    }
+
+    @Test
+    fun pickingADaySelectsItAndCloses() {
+        show()
+        open()
+
+        cell(LocalDate.of(2026, 11, 24)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(LocalDate.of(2026, 11, 24), state.selected)
+        assertFalse(state.isOpen)
+    }
+
+    @Test
+    fun tappingOutsideCloses() {
+        show()
+        open()
+
+        compose.onRoot().performTouchInput { click(bottomCenter) }
+        compose.waitForIdle()
+
+        assertFalse(state.isOpen)
+    }
+
+    @Test
+    fun backCloses() {
+        show()
+        open()
+
+        Espresso.pressBack()
+        compose.waitForIdle()
+
+        assertFalse(state.isOpen)
+    }
+
+    @Test
+    fun swipingSidewaysWhenClosedMovesAWeek() {
+        show()
+
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        assertEquals(today.plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun swipingSidewaysWhenOpenMovesAMonth() {
+        show()
+        open()
+
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        assertEquals(YearMonth.of(2026, 12), state.shownMonth)
+        assertEquals(today, state.selected)
+    }
+
+    @Test
+    fun theArrowsStopAtTheRangeEnds() {
+        show(LocalDate.of(2026, 9, 2))
+        open()
+
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(YearMonth.of(2026, 9), state.shownMonth)
+    }
+
+    @Test
+    fun todayAppearsOnlyWhenAnotherDayIsSelected() {
+        show()
+        compose.onNodeWithText(text(R.string.calendar_today)).assertDoesNotExist()
+
+        cell(today.plusDays(1)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.calendar_today)).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertEquals(today, state.selected)
+    }
+
+    @Test
+    fun aHolidayIsNamedInTheOpenSheet() {
+        show()
+        open()
+
+        compose.onNodeWithText("Święto Niepodległości", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDaysDescriptionIncludesItsHolidayAndTest() {
+        show()
+        open()
+
+        compose.onNodeWithContentDescription("Święto Niepodległości", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription(text(R.string.calendar_test), substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    private fun assertStaysAligned(day: LocalDate) {
+        show(day)
+        val closedTop = cell(day).getBoundsInRoot().top
+        open()
+
+        handle().performClick()
+        compose.waitForIdle()
+
+        assertEquals(closedTop, cell(day).getBoundsInRoot().top)
+    }
+
+    @Test
+    fun theLastRowOfAFourRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2027, 2, 24))
+
+    @Test
+    fun theLastRowOfAFiveRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2026, 11, 30))
+
+    @Test
+    fun theLastRowOfASixRowMonthStaysAligned() = assertStaysAligned(LocalDate.of(2027, 5, 31))
+
+    @Test
+    fun leavingTheCompositionRemovesTheSheet() {
+        show()
+        open()
+
+        shown = false
+        compose.waitForIdle()
+
+        cell(today).assertDoesNotExist()
+    }
+
+    @Test
+    fun recreationKeepsTheSelectedDay() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today)
+                    MorphingCalendar(state, marks, range, today, onMonthShown = {}, modifier = Modifier.statusBarsPadding())
+                }
+            }
+        }
+        state.select(today.plusDays(1))
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        assertEquals(today.plusDays(1), state.selected)
+    }
+
+    @Test
+    fun aWholeMonthFitsAtLargeTextOnANarrowScreen() {
+        show(LocalDate.of(2026, 8, 31).coerceAtLeast(range.start), fontScale = 1.3f, width = 360)
+        open()
+
+        cell(LocalDate.of(2026, 9, 30)).assertIsDisplayed()
+        handle().assertIsDisplayed()
+    }
+}

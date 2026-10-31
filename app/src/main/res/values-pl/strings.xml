@@ -28,6 +28,13 @@
     <string name="action_more_pages">Więcej stron</string>
     <string name="tests_empty">Brak sprawdzianów.</string>
     <string name="tests_past">Minione</string>
+    <string name="calendar_today">Dziś</string>
+    <string name="calendar_previous_month">Poprzedni miesiąc</string>
+    <string name="calendar_next_month">Następny miesiąc</string>
+    <string name="calendar_open">Pokaż miesiąc</string>
+    <string name="calendar_close">Ukryj miesiąc</string>
+    <string name="calendar_change">Zmiana w planie</string>
+    <string name="calendar_test">Sprawdzian</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>

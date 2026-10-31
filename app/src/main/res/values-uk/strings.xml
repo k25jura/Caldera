@@ -28,6 +28,13 @@
     <string name="action_more_pages">Більше сторінок</string>
     <string name="tests_empty">Поки немає тестів.</string>
     <string name="tests_past">Минулі</string>
+    <string name="calendar_today">Сьогодні</string>
+    <string name="calendar_previous_month">Попередній місяць</string>
+    <string name="calendar_next_month">Наступний місяць</string>
+    <string name="calendar_open">Показати місяць</string>
+    <string name="calendar_close">Сховати місяць</string>
+    <string name="calendar_change">Зміна в розкладі</string>
+    <string name="calendar_test">Тест</string>
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>
