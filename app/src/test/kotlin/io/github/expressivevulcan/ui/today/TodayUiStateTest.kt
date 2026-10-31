@@ -1,14 +1,22 @@
 package io.github.expressivevulcan.ui.today
 
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.ExamEntity
+import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.grade
 import io.github.expressivevulcan.ui.lesson
+import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class TodayUiStateTest {
@@ -17,116 +25,178 @@ class TodayUiStateTest {
 
     private val first = lesson(1, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
     private val second = lesson(2, start = LocalTime.of(8, 55), end = LocalTime.of(9, 40))
-    private val third = lesson(3, start = LocalTime.of(9, 50), end = LocalTime.of(10, 35))
+    private val tomorrow = lesson(3, TODAY.plusDays(1))
+    private val saturday = LocalDate.of(2026, 10, 31)
+
+    private fun exam(id: Int, date: LocalDate) = ExamEntity(id, "Fizyka", "Sprawdzian", "", date, null, null, null)
+
+    private fun state(
+        lessons: List<LessonEntity> = emptyList(),
+        now: LocalDateTime = at(9),
+        grades: List<GradeEntity> = emptyList(),
+        exams: List<ExamEntity> = emptyList(),
+        attendance: List<AttendanceEntity> = emptyList(),
+        daysOff: List<DayOffEntity> = emptyList(),
+        lucky: Int? = null,
+    ) = todayUiState(lessons, grades, exams, attendance, daysOff, lucky, now)
 
     @Test
-    fun `next is the lesson in progress`() {
-        val next = todayUiState(listOf(first, second), emptyList(), at(8, 20)).next!!
+    fun `during a lesson the hero is the current lesson`() =
+        assertEquals(TodayHero.Current(first), state(listOf(first, second), at(8, 20)).hero)
 
-        assertEquals(1, next.lesson.id)
-        assertTrue(next.isInProgress)
-        assertTrue(next.isToday)
+    @Test
+    fun `before lessons the hero is the next lesson`() =
+        assertEquals(TodayHero.Next(first), state(listOf(first, second), at(7, 30)).hero)
+
+    @Test
+    fun `between lessons the hero is the next lesson`() =
+        assertEquals(TodayHero.Next(second), state(listOf(first, second), at(8, 50)).hero)
+
+    @Test
+    fun `a lesson stops being current the minute it ends`() =
+        assertEquals(TodayHero.Next(second), state(listOf(first, second), at(8, 45)).hero)
+
+    @Test
+    fun `a cancelled lesson is skipped`() {
+        val cancelled = lesson(1, status = LessonStatus.Cancelled, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
+
+        assertEquals(TodayHero.Next(second), state(listOf(cancelled, second), at(7)).hero)
     }
 
     @Test
-    fun `a lesson that has not started is not in progress`() {
-        val next = todayUiState(listOf(first), emptyList(), at(7, 30)).next!!
+    fun `a moved lesson is skipped`() {
+        val moved = lesson(1, status = LessonStatus.Moved, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
 
-        assertEquals(1, next.lesson.id)
-        assertFalse(next.isInProgress)
+        assertEquals(TodayHero.Next(second), state(listOf(moved, second), at(7)).hero)
     }
 
     @Test
-    fun `next skips finished lessons`() {
-        assertEquals(2, todayUiState(listOf(first, second), emptyList(), at(8, 50)).next?.lesson?.id)
+    fun `a lesson with no times lasts its whole day`() {
+        val untimed = lesson(1, start = null, end = null)
+
+        assertEquals(TodayHero.Next(untimed), state(listOf(untimed), at(23, 30)).hero)
     }
 
     @Test
-    fun `a lesson stops being next the minute it ends`() {
-        assertEquals(2, todayUiState(listOf(first, second), emptyList(), at(8, 45)).next?.lesson?.id)
+    fun `after the last lesson the hero points to the next school day`() =
+        assertEquals(TodayHero.Finished(tomorrow), state(listOf(first, tomorrow), at(15)).hero)
+
+    @Test
+    fun `after the year's last lesson there is nothing to point to`() =
+        assertEquals(TodayHero.Finished(null), state(listOf(first), at(15)).hero)
+
+    @Test
+    fun `a weekend has no lessons and points ahead`() {
+        val monday = lesson(4, LocalDate.of(2026, 11, 2))
+
+        assertEquals(TodayHero.NoLessons(monday), state(listOf(monday), saturday.atTime(10, 0)).hero)
     }
 
     @Test
-    fun `next skips cancelled lessons`() {
-        val cancelled = first.copy(status = LessonStatus.Cancelled)
+    fun `a weekday without lessons has no lessons too`() =
+        assertEquals(TodayHero.NoLessons(tomorrow), state(listOf(tomorrow), at(9)).hero)
 
-        assertEquals(2, todayUiState(listOf(cancelled, second), emptyList(), at(7)).next?.lesson?.id)
+    @Test
+    fun `a day of only cancelled lessons has no lessons`() {
+        val cancelled = lesson(1, status = LessonStatus.Cancelled)
+
+        assertEquals(TodayHero.NoLessons(tomorrow), state(listOf(cancelled, tomorrow), at(7)).hero)
     }
 
     @Test
-    fun `after the last lesson next is the next school day`() {
-        val tomorrow = lesson(4, date = TODAY.plusDays(1))
+    fun `a holiday gives its name`() {
+        val holiday = DayOffEntity(1, "Wszystkich Świętych", TODAY, TODAY)
 
-        val next = todayUiState(listOf(first, tomorrow), emptyList(), at(15)).next!!
-
-        assertEquals(4, next.lesson.id)
-        assertFalse(next.isToday)
-        assertFalse(next.isInProgress)
+        assertEquals(TodayHero.Holiday("Wszystkich Świętych", tomorrow), state(listOf(tomorrow), daysOff = listOf(holiday)).hero)
     }
 
     @Test
-    fun `a lesson with no times counts for its whole day`() {
-        val untimed = lesson(5, start = null, end = null)
+    fun `the next lesson can be past the 14 day chips`() {
+        val afterTheBreak = lesson(5, TODAY.plusDays(30))
 
-        val next = todayUiState(listOf(untimed), emptyList(), at(23, 30)).next!!
-
-        assertEquals(5, next.lesson.id)
-        assertFalse(next.isInProgress)
+        assertEquals(TodayHero.NoLessons(afterTheBreak), state(listOf(afterTheBreak)).hero)
     }
 
     @Test
-    fun `no future lessons gives no next`() {
-        assertNull(todayUiState(listOf(first), emptyList(), at(15)).next)
+    fun `nothing synced is empty`() = assertEquals(TodayHero.Empty, state().hero)
+
+    @Test
+    fun `the lucky number passes through`() = assertEquals(8, state(lucky = 8).luckyNumber)
+
+    @Test
+    fun `the lessons chip leaves out the hero and finished lessons but keeps cancelled ones`() {
+        val third = lesson(3, start = LocalTime.of(9, 50), end = LocalTime.of(10, 35))
+        val cancelled = lesson(4, status = LessonStatus.Cancelled, start = LocalTime.of(10, 45), end = LocalTime.of(11, 30))
+
+        val lessons = state(listOf(first, second, third, cancelled), at(8, 50)).lessons
+
+        assertEquals(listOf(3, 4), lessons.map { it.id })
     }
 
     @Test
-    fun `rest of today excludes next and past lessons but keeps cancelled ones`() {
-        val cancelled = third.copy(status = LessonStatus.Cancelled)
+    fun `another day's lessons are not in the lessons chip`() =
+        assertTrue(state(listOf(first, tomorrow), at(7)).lessons.isEmpty())
 
-        val rest = todayUiState(listOf(first, second, cancelled), emptyList(), at(8, 50)).restOfToday
+    @Test
+    fun `tests cover 14 days`() {
+        val exams = listOf(exam(1, TODAY.plusDays(14)), exam(2, TODAY.plusDays(13)), exam(3, TODAY), exam(4, TODAY.minusDays(1)))
 
-        assertEquals(listOf(3), rest.map { it.id })
+        assertEquals(listOf(3, 2), state(exams = exams).tests.map { it.id })
     }
 
     @Test
-    fun `another day's lessons are not in the rest of today`() {
-        val tomorrow = lesson(4, date = TODAY.plusDays(1))
-
-        assertTrue(todayUiState(listOf(first, tomorrow), emptyList(), at(7)).restOfToday.isEmpty())
-    }
-
-    @Test
-    fun `new grades cover seven days inclusive, newest first, at most three`() {
+    fun `new grades cover 7 days, newest first`() {
         val grades = listOf(
             grade(1, createdAt = TODAY.minusDays(8)),
             grade(2, createdAt = TODAY.minusDays(7)),
-            grade(3, createdAt = TODAY.minusDays(1)),
+            grade(3, createdAt = TODAY.minusDays(2)),
             grade(4, createdAt = TODAY),
-            grade(5, createdAt = TODAY.minusDays(2)),
+            grade(5, createdAt = TODAY.minusDays(1)),
         )
 
-        assertEquals(listOf(4, 3, 5), todayUiState(emptyList(), grades, at(9)).newGrades.map { it.id })
+        assertEquals(listOf(4, 5, 3, 2), state(grades = grades).newGrades.map { it.id })
     }
 
     @Test
-    fun `the oldest grade inside the window still counts`() {
-        val grades = listOf(grade(1, createdAt = TODAY.minusDays(8)), grade(2, createdAt = TODAY.minusDays(7)))
+    fun `grades with no date are not new`() =
+        assertTrue(state(grades = listOf(grade(1, createdAt = null))).newGrades.isEmpty())
 
-        assertEquals(listOf(2), todayUiState(emptyList(), grades, at(9)).newGrades.map { it.id })
+    @Test
+    fun `attendance leaves out presence`() {
+        val rows = listOf(
+            presence(1, AttendanceStatus.Present),
+            presence(2, AttendanceStatus.Unmarked),
+            presence(3, AttendanceStatus.Late),
+            presence(4, AttendanceStatus.Absent, TODAY.minusDays(8)),
+        )
+
+        assertEquals(listOf(3), state(attendance = rows).attendance.map { it.id })
     }
 
     @Test
-    fun `grades with no date are not new`() {
-        assertTrue(todayUiState(emptyList(), listOf(grade(1, createdAt = null)), at(9)).newGrades.isEmpty())
+    fun `changes leave out planned lessons`() {
+        val cancelled = lesson(5, TODAY.plusDays(2), status = LessonStatus.Cancelled)
+        val past = lesson(6, TODAY.minusDays(1), status = LessonStatus.Cancelled)
+        val far = lesson(7, TODAY.plusDays(14), status = LessonStatus.Cancelled)
+
+        assertEquals(listOf(5), state(listOf(first, cancelled, past, far)).changes.map { it.id })
     }
 
     @Test
-    fun `a moved lesson is not next`() {
-        val moved = lesson(1, status = LessonStatus.Moved, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
-        val after = lesson(2, start = LocalTime.of(9, 0), end = LocalTime.of(9, 45))
+    fun `an empty chip is hidden`() {
+        val state = state(listOf(first, second), at(7), exams = emptyList(), grades = listOf(grade(1)))
 
-        val state = todayUiState(listOf(moved, after), emptyList(), TODAY.atTime(7, 0))
-
-        assertEquals(2, state.next?.lesson?.id)
+        assertEquals(listOf(TodayChip.Lessons, TodayChip.NewGrades), state.chips)
     }
+
+    @Test
+    fun `a saved chip is kept while it has rows`() =
+        assertEquals(TodayChip.Tests, shownChip(TodayChip.Tests, listOf(TodayChip.Lessons, TodayChip.Tests)))
+
+    @Test
+    fun `an emptied chip falls back to the first`() =
+        assertEquals(TodayChip.Lessons, shownChip(TodayChip.Tests, listOf(TodayChip.Lessons)))
+
+    @Test
+    fun `no chips means none is shown`() = assertNull(shownChip(TodayChip.Tests, emptyList()))
 }

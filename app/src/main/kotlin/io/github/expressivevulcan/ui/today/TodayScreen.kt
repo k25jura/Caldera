@@ -1,140 +1,304 @@
 package io.github.expressivevulcan.ui.today
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.ExamEntity
+import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
-import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.components.trackBounds
+import io.github.expressivevulcan.ui.details.LessonSheet
+import io.github.expressivevulcan.ui.details.OpenLesson
+import io.github.expressivevulcan.ui.details.TestSheet
+import io.github.expressivevulcan.ui.details.lessonDetails
 import io.github.expressivevulcan.ui.format.lessonStatusLine
-import io.github.expressivevulcan.ui.timetable.LessonGlyph
-import io.github.expressivevulcan.ui.format.lessonTime
+import io.github.expressivevulcan.ui.format.lessonTimeRoom
+import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
+import io.github.expressivevulcan.ui.theme.attendanceStyle
+import io.github.expressivevulcan.ui.format.attendanceLabel
+import io.github.expressivevulcan.ui.timetable.LessonGlyph
+import java.time.LocalDate
+
+private val LuckyWidth = 72.dp
+
+private data class OpenTest(val exam: ExamEntity, val anchor: Rect)
 
 @Composable
 fun TodayScreen(
     state: TodayUiState,
-    onOpenGrades: () -> Unit,
+    onOpenSubject: (String) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    var savedChip by rememberSaveable { mutableStateOf<TodayChip?>(null) }
+    var openLesson by remember { mutableStateOf<OpenLesson?>(null) }
+    var openTest by remember { mutableStateOf<OpenTest?>(null) }
+    val chips = state.chips
+    val chip = shownChip(savedChip, chips)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        state.next?.let { next -> item { NextLessonCard(next) } }
-
-        if (state.newGrades.isNotEmpty()) {
-            item { SectionLabel(stringResource(R.string.today_new_grades)) }
-            item {
-                RowGroup {
-                    state.newGrades.forEachIndexed { index, grade ->
-                        GroupRow(
-                            position = rowPosition(index, state.newGrades.size),
-                            onClick = onOpenGrades,
-                            title = grade.subjectName,
-                            subtitle = listOfNotNull(grade.columnName, grade.createdAt?.let { shortDate(it) })
-                                .joinToString(" · "),
-                            leading = { GradeText(grade.content, grade.color) },
-                        )
+        item { Hero(state) }
+        if (chips.isNotEmpty()) {
+            item { ChipRow(state, chips, chip, onSelect = { savedChip = it }) }
+        }
+        item {
+            RowGroup {
+                when (chip) {
+                    TodayChip.Lessons -> state.lessons.forEachIndexed { index, lesson ->
+                        LessonRow(lesson, index, state.lessons.size, showDate = false) { anchor ->
+                            openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
+                        }
                     }
+                    TodayChip.Tests -> state.tests.forEachIndexed { index, exam ->
+                        TestRow(exam, index, state.tests.size) { anchor -> openTest = OpenTest(exam, anchor) }
+                    }
+                    TodayChip.NewGrades -> state.newGrades.forEachIndexed { index, grade ->
+                        GradeRow(grade, index, state.newGrades.size, onClick = { onOpenSubject(grade.subjectName) })
+                    }
+                    TodayChip.Attendance -> state.attendance.forEachIndexed { index, row ->
+                        AttendanceRow(row, index, state.attendance.size) { anchor ->
+                            val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
+                            openLesson = OpenLesson(details, anchor)
+                        }
+                    }
+                    TodayChip.Changes -> state.changes.forEachIndexed { index, lesson ->
+                        LessonRow(lesson, index, state.changes.size, showDate = true) { anchor ->
+                            openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
+                        }
+                    }
+                    null -> Unit
                 }
             }
         }
+    }
+    openLesson?.let { LessonSheet(it.details, it.anchor, onDismiss = { openLesson = null }) }
+    openTest?.let { TestSheet(it.exam, it.anchor, onDismiss = { openTest = null }) }
+}
 
-        if (state.restOfToday.isNotEmpty()) {
-            item { SectionLabel(stringResource(R.string.today_rest)) }
-            item {
-                RowGroup {
-                    state.restOfToday.forEachIndexed { index, lesson ->
-                        RestOfTodayRow(lesson, index, state.restOfToday.size)
-                    }
+@Composable
+private fun capitalisedWeekday(date: LocalDate): String {
+    val locale = rememberLocale()
+    return weekdayName(date).replaceFirstChar { it.titlecase(locale) }
+}
+
+@Composable
+private fun Hero(state: TodayUiState, modifier: Modifier = Modifier) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            val day = capitalisedWeekday(state.date)
+            when (val hero = state.hero) {
+                is TodayHero.Current -> LessonHero(stringResource(R.string.today_current, day), hero.lesson)
+                is TodayHero.Next -> LessonHero(stringResource(R.string.today_next, day), hero.lesson)
+                is TodayHero.Finished -> NoLessonHero(stringResource(R.string.today_finished, day), hero.next)
+                is TodayHero.NoLessons -> NoLessonHero(stringResource(R.string.today_no_lessons, day), hero.next)
+                is TodayHero.Holiday -> {
+                    DayLine(stringResource(R.string.today_no_lessons, day))
+                    Text(hero.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
+                    hero.next?.let { NextSchoolDay(it) }
                 }
-            }
-        }
-
-        if (state.next == null && state.newGrades.isEmpty()) {
-            item {
-                Text(
+                TodayHero.Empty -> Text(
                     text = stringResource(R.string.today_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 32.dp, start = 10.dp, end = 10.dp),
                 )
             }
         }
+        state.luckyNumber?.let { LuckyNumber(it) }
     }
 }
 
 @Composable
-private fun NextLessonCard(next: NextLesson, modifier: Modifier = Modifier) {
-    val lesson = next.lesson
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(28.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(20.dp)) {
+private fun DayLine(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun LessonHero(line: String, lesson: LessonEntity) {
+    DayLine(line)
+    Text(
+        text = lesson.subjectName.orEmpty(),
+        style = MaterialTheme.typography.displaySmall,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+    lessonTimeRoom(lesson)?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+    lessonStatusLine(lesson)?.let { line ->
+        Text(
+            text = line,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun NoLessonHero(line: String, next: LessonEntity?) {
+    DayLine(line)
+    next?.let { NextSchoolDay(it) }
+}
+
+@Composable
+private fun NextSchoolDay(lesson: LessonEntity) {
+    Column(Modifier.padding(top = 10.dp)) {
+        Text(
+            text = stringResource(R.string.today_next, capitalisedWeekday(lesson.date)),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(lesson.subjectName.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        lessonTimeRoom(lesson)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+@Composable
+private fun LuckyNumber(number: Int, modifier: Modifier = Modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.widthIn(max = LuckyWidth).testTag("lucky_number")) {
+        Text(
+            text = number.toString(),
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+        Text(
+            text = stringResource(R.string.today_lucky_number),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ChipRow(state: TodayUiState, chips: List<TodayChip>, selected: TodayChip?, onSelect: (TodayChip) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(chips) { chip ->
+            val scheme = MaterialTheme.colorScheme
+            val isSelected = chip == selected
             Text(
-                text = when {
-                    next.isInProgress -> stringResource(R.string.today_now)
-                    next.isToday -> stringResource(R.string.today_next)
-                    else -> stringResource(R.string.today_next_on, weekdayName(lesson.date))
-                },
+                text = stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)),
                 style = MaterialTheme.typography.labelLarge,
+                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .testTag("today_chip_${chip.name}")
+                    .clip(CircleShape)
+                    .background(if (isSelected) scheme.primary else scheme.surfaceContainerHigh)
+                    .clickable(role = Role.Tab) { onSelect(chip) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
             )
-            Text(
-                text = lesson.subjectName.orEmpty(),
-                style = MaterialTheme.typography.headlineLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(lessonDetails(lesson), style = MaterialTheme.typography.bodyMedium)
-            lessonStatusLine(lesson)?.let { line ->
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
         }
     }
 }
 
+private fun TodayChip.label(): Int = when (this) {
+    TodayChip.Lessons -> R.string.today_chip_lessons
+    TodayChip.Tests -> R.string.today_chip_tests
+    TodayChip.NewGrades -> R.string.today_new_grades
+    TodayChip.Attendance -> R.string.today_chip_attendance
+    TodayChip.Changes -> R.string.today_chip_changes
+}
+
 @Composable
-private fun RestOfTodayRow(lesson: LessonEntity, index: Int, count: Int) {
-    val cancelled = !lesson.takesPlace
+private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, showDate: Boolean, onOpen: (Rect) -> Unit) {
+    val bounds = remember { mutableStateOf(Rect.Zero) }
     GroupRow(
         position = rowPosition(index, count),
-        onClick = null,
+        onClick = { onOpen(bounds.value) },
         title = lesson.subjectName.orEmpty(),
-        subtitle = if (cancelled) lessonStatusLine(lesson) else lessonDetails(lesson),
-        leading = {
-            LessonGlyph(lesson)
-        },
+        subtitle = listOfNotNull(shortDate(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
+        statusLine = lessonStatusLine(lesson),
+        titleDecoration = if (lesson.takesPlace) null else TextDecoration.LineThrough,
+        leading = { LessonGlyph(lesson) },
+        modifier = Modifier.trackBounds(bounds),
     )
 }
 
 @Composable
-private fun lessonDetails(lesson: LessonEntity): String =
-    listOfNotNull(lessonTime(lesson.startTime, lesson.endTime), lesson.room, lesson.teacherName).joinToString(" · ")
+private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
+    val bounds = remember { mutableStateOf(Rect.Zero) }
+    GroupRow(
+        position = rowPosition(index, count),
+        onClick = { onOpen(bounds.value) },
+        title = exam.subjectName,
+        subtitle = listOf(exam.type, shortDate(exam.deadline)).filter { it.isNotBlank() }.joinToString(", "),
+        modifier = Modifier.trackBounds(bounds),
+    )
+}
+
+@Composable
+private fun GradeRow(grade: GradeEntity, index: Int, count: Int, onClick: () -> Unit) {
+    GroupRow(
+        position = rowPosition(index, count),
+        onClick = onClick,
+        title = grade.subjectName,
+        subtitle = listOfNotNull(grade.columnName, grade.createdAt?.let { shortDate(it) }).joinToString(", "),
+        trailing = { GradeText(grade.content, grade.color) },
+    )
+}
+
+@Composable
+private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
+    val style = attendanceStyle(row.status)
+    val bounds = remember { mutableStateOf(Rect.Zero) }
+    GroupRow(
+        position = rowPosition(index, count),
+        onClick = { onOpen(bounds.value) },
+        title = row.subjectName.orEmpty(),
+        subtitle = shortDate(row.date),
+        leading = { Icon(painterResource(style.icon), attendanceLabel(row.status), Modifier.size(28.dp), style.color) },
+        modifier = Modifier.trackBounds(bounds),
+    )
+}

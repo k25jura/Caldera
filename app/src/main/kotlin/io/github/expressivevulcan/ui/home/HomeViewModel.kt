@@ -86,11 +86,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val calendarRows = combine(repository.periods, repository.exams, repository.daysOff, ::Triple)
     private val cached = combine(repository.grades, repository.attendance, repository.syncStatus, ::Triple)
 
-    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, ::Pair)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val luckyNumber = today.flatMapLatest { repository.luckyNumber(it) }
+
+    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, luckyNumber, ::Triple)
 
     private val rows = combine(accountAndTerm, calendarRows, cached, lessons, yearRows) {
-            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, (presenceMonths, allGrades) ->
-        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths, allGrades)
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, (presenceMonths, allGrades, lucky) ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths, allGrades, lucky)
     }
 
     private val selectedTermId = MutableStateFlow<Int?>(null)
@@ -131,7 +134,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
-                    today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
+                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now),
                     grades = gradesUiState(term.grades, rows.terms, term.term, term.summaries, term.behaviour),
                     timetable = timetable,
                     attendance = attendanceUiState(
@@ -190,6 +193,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val statuses: List<SyncStatusEntity>,
         val presenceMonths: List<PresenceMonthEntity>,
         val allGrades: List<GradeEntity>,
+        val lucky: Int?,
     )
 
     private data class TermRows(
@@ -200,7 +204,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     )
 
     private companion object {
-        const val UPCOMING_DAYS = 14L
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
