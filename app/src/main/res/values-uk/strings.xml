@@ -98,7 +98,8 @@
     <string name="grades_weight">Вага %1$s</string>
     <string name="grades_more">+%1$d</string>
 
-    <string name="timetable_empty">Найближчі два тижні уроків немає.</string>
+    <string name="timetable_no_lessons">Немає уроків</string>
+    <string name="timetable_month_failed">Не вдалося завантажити цей місяць</string>
     <string name="lesson_cancelled">Скасовано</string>
     <string name="lesson_changed">Зміна</string>
     <string name="lesson_substituted">Заміна</string>

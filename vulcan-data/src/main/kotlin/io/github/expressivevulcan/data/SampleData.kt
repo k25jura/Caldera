@@ -105,7 +105,10 @@ internal class SampleData(private val today: LocalDate) {
 
     val luckyNumbers = listOf(LuckyNumberEntity(today, 8))
 
-    val daysOff = listOf(DayOffEntity(1, "Przerwa świąteczna", today.plusDays(30), today.plusDays(36)))
+    val daysOff = listOf(
+        DayOffEntity(1, "Dzień Edukacji Narodowej", monday.plusDays(12), monday.plusDays(12)),
+        DayOffEntity(2, "Przerwa świąteczna", today.plusDays(30), today.plusDays(36)),
+    )
 
     val presenceMonths = listOf(
         PresenceMonthEntity(periodId, today.monthValue, 96.5, 2, 1, 1, 0, 0, 0),

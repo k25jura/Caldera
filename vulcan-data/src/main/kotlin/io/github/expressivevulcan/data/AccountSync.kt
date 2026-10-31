@@ -111,18 +111,22 @@ internal class AccountSync(
         }
     }
 
-    /** Fills a month a calendar asked for. Each half fails alone and leaves its cached rows. */
-    suspend fun loadMonth(cached: AccountEntity, month: YearMonth) {
+    /**
+     * Fills a month a calendar asked for. Each half fails alone and leaves its cached rows, and the
+     * answer is whether the lessons loaded, because that is what tells an empty month from an unknown one.
+     */
+    suspend fun loadMonth(cached: AccountEntity, month: YearMonth): Boolean {
         networkDown = false
         val account = cached.toRemote(accountDao.periods())
         val first = month.atDay(1)
         val last = month.atEndOfMonth()
-        keepingCacheOnFailure {
+        val lessonsLoaded = keepingCacheOnFailure {
             retrying { lessonDao.replaceBetween(first, last, lessons(account, first, last)) }
         }
         keepingCacheOnFailure {
             retrying { attendanceDao.replaceBetween(first, last, remote.attendance(account, first, last).toAttendanceEntities()) }
         }
+        return lessonsLoaded
     }
 
     /**
@@ -163,14 +167,13 @@ internal class AccountSync(
         return fresh
     }
 
-    private suspend fun keepingCacheOnFailure(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (_: IOException) {
-            return
-        } catch (_: HebeException) {
-            return
-        }
+    private suspend fun keepingCacheOnFailure(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (_: IOException) {
+        false
+    } catch (_: HebeException) {
+        false
     }
 
     private suspend fun syncDomain(domain: SyncDomain, block: suspend () -> Unit) {

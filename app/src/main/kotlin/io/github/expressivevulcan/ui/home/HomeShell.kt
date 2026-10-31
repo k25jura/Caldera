@@ -174,7 +174,7 @@ fun HomeShell(
                         when (shown) {
                             HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
                             HomeTab.Grades -> GradesScreen(state.grades, padding)
-                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
+                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
                             HomeTab.Tests -> TestsScreen(state.tests, padding)
                         }
