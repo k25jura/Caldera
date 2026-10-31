@@ -23,11 +23,14 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.YearMonth
+
+private const val FRAMES_INTO_THE_SLIDE = 120L
 
 @RunWith(AndroidJUnit4::class)
 class TimetableScreenTest {
@@ -56,7 +59,16 @@ class TimetableScreenTest {
     )
 
     private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
-    private val lessons = listOf(lesson(1, thursday, "Thursday lesson"), lesson(2, friday, "Friday lesson"))
+    private val tuesday = LocalDate.of(2026, 10, 27)
+    private val nextMonday = LocalDate.of(2026, 11, 2)
+    private val farDay = LocalDate.of(2026, 10, 5)
+    private val lessons = listOf(
+        lesson(1, thursday, "Thursday lesson"),
+        lesson(2, friday, "Friday lesson"),
+        lesson(3, tuesday, "Tuesday lesson"),
+        lesson(4, nextMonday, "Next Monday lesson"),
+        lesson(5, farDay, "Far lesson"),
+    )
 
     private fun state(
         today: LocalDate = thursday,
@@ -116,6 +128,83 @@ class TimetableScreenTest {
 
         compose.onNodeWithText("Friday lesson").assertIsDisplayed()
         compose.onNodeWithTag("calendar_day_$friday").assertIsSelected()
+    }
+
+    @Test
+    fun aFarDayJumpEndsOnThatDay() {
+        show(state())
+
+        compose.onNodeWithTag("calendar_handle").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("calendar_day_$farDay").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Far lesson").assertIsDisplayed()
+    }
+
+    private fun left(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.left
+
+    private fun assertSlidesIn(tapped: LocalDate, text: String) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$tapped").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        val during = left(text)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertNotEquals(left(text), during, 1f)
+    }
+
+    @Test
+    fun aFarDayTapSlidesIn() {
+        show(state())
+
+        assertSlidesIn(tuesday, "Tuesday lesson")
+    }
+
+    @Test
+    fun theDayBeforeSlidesIn() {
+        show(state())
+
+        assertSlidesIn(thursday.minusDays(1), text(R.string.timetable_no_lessons))
+    }
+
+    @Test
+    fun twoQuickDayTapsEndOnTheLastDay() {
+        show(state())
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        compose.onNodeWithTag("calendar_day_$tuesday").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Tuesday lesson").assertIsDisplayed()
+        compose.onNodeWithTag("calendar_day_$tuesday").assertIsSelected()
+    }
+
+    @Test
+    fun aWeekSwipeLandsOnMonday() {
+        show(state())
+
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$nextMonday").assertIsSelected()
+        compose.onNodeWithText("Next Monday lesson").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSwipeIntoANewWeekMovesTheCalendar() {
+        show(state())
+        compose.onNodeWithTag("calendar_day_${nextMonday.minusDays(1)}").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.timetable_no_lessons)).performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$nextMonday").assertIsSelected()
     }
 
     @Test

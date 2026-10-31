@@ -5,6 +5,7 @@ import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.lesson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +19,41 @@ import java.time.YearMonth
 class CalendarLogicTest {
 
     private val day = LocalDate.of(2026, 11, 2)
+    private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+
+    @Test
+    fun `the next week lands on Monday`() =
+        assertEquals(LocalDate.of(2026, 11, 9), weekTarget(LocalDate.of(2026, 11, 4), 1, TODAY, year))
+
+    @Test
+    fun `the previous week lands on Monday too`() = assertEquals(
+        LocalDate.of(2026, 10, 19),
+        weekTarget(LocalDate.of(2026, 10, 28), -1, LocalDate.of(2026, 12, 1), year),
+    )
+
+    @Test
+    fun `a week containing today lands on today`() =
+        assertEquals(TODAY, weekTarget(TODAY.plusWeeks(1), -1, TODAY, year))
+
+    @Test
+    fun `a week starting before the range lands on its first day`() =
+        assertEquals(year.start, weekTarget(LocalDate.of(2026, 9, 9), -1, TODAY, year))
+
+    @Test
+    fun `a week past the range goes nowhere`() =
+        assertNull(weekTarget(LocalDate.of(2027, 8, 31), 1, TODAY, year))
+
+    @Test
+    fun `a far jump forwards starts one page short`() = assertEquals(19, pageJump(10, 20))
+
+    @Test
+    fun `a far jump backwards starts one page short`() = assertEquals(11, pageJump(20, 10))
+
+    @Test
+    fun `a neighbouring page needs no jump`() = assertEquals(10, pageJump(10, 11))
+
+    @Test
+    fun `the same page needs no jump`() = assertEquals(10, pageJump(10, 10))
 
     private fun exam(deadline: LocalDate) = ExamEntity(1, "Matematyka", "Sprawdzian", "", deadline, null, null, null)
 

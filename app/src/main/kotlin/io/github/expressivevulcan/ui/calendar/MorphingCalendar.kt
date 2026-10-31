@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +69,7 @@ import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -127,15 +129,30 @@ fun MorphingCalendar(
     }
 
     fun move(direction: Int) {
+        if (!state.isOpen) {
+            weekTarget(state.selected, direction, today, range)?.let(state::select)
+            return
+        }
         scope.launch {
             val month = state.shownMonth.plusMonths(direction.toLong())
-            val allowed = month >= YearMonth.from(range.start) && month <= YearMonth.from(range.endInclusive)
-            val week = state.selected.plusWeeks(direction.toLong())
-            if (state.isOpen && !allowed || !state.isOpen && week !in range) return@launch
+            if (month < YearMonth.from(range.start) || month > YearMonth.from(range.endInclusive)) return@launch
             // Applied first, because the next tap's slide cancels this one.
-            if (state.isOpen) state.showMonth(month) else state.select(week)
+            state.showMonth(month)
             slide.snapTo(direction.toFloat())
             slide.animateTo(0f, slideSpec)
+        }
+    }
+
+    // In one place, because tapping, swiping the list and the arrows all change the week.
+    LaunchedEffect(state) {
+        var shownWeek = weekOf(state.selected).first()
+        snapshotFlow { weekOf(state.selected).first() }.collectLatest { week ->
+            val direction = week.compareTo(shownWeek).coerceIn(-1, 1)
+            shownWeek = week
+            if (direction != 0 && !state.isOpen) {
+                slide.snapTo(direction.toFloat())
+                slide.animateTo(0f, slideSpec)
+            }
         }
     }
 

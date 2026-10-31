@@ -44,6 +44,27 @@ fun dayMarks(lessons: List<LessonEntity>, exams: List<ExamEntity>, daysOff: List
 
 private fun DayMarks?.orEmpty() = this ?: DayMarks()
 
+/** Where a week lands: today if the week holds it, else its Monday, or the first day still in [range]. */
+fun weekLanding(monday: LocalDate, today: LocalDate, range: ClosedRange<LocalDate>): LocalDate? {
+    val week = weekOf(monday)
+    return when {
+        week.none { it in range } -> null
+        today in week && today in range -> today
+        else -> week.first { it in range }
+    }
+}
+
+/** The day to select after moving [direction] weeks from [selected], or null past the range's end. */
+fun weekTarget(selected: LocalDate, direction: Int, today: LocalDate, range: ClosedRange<LocalDate>): LocalDate? =
+    weekLanding(weekOf(selected).first().plusWeeks(direction.toLong()), today, range)
+
+/** The page to snap to before animating, so a far jump slides the right way past no other pages. */
+fun pageJump(from: Int, to: Int): Int = when {
+    to > from -> to - 1
+    to < from -> to + 1
+    else -> from
+}
+
 /** The selected row sits at the top when closed, and every row sits in its own place when open. */
 fun morphRowY(row: Int, selectedRow: Int, rowHeight: Float, fraction: Float): Float =
     (row - (1 - fraction) * selectedRow) * rowHeight
