@@ -70,6 +70,7 @@
     <string name="settings_wallpaper_desc">Dopasuj aplikację do tapety</string>
     <string name="settings_glass">Matowe szkło</string>
     <string name="settings_glass_desc">Rozmycie za pływającymi elementami</string>
+    <string name="settings_theme">Motyw</string>
     <string name="settings_language">Język</string>
     <string name="language_system">Systemowy</string>
     <string name="settings_sync_open">Synchronizuj po otwarciu</string>

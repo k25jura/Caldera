@@ -72,6 +72,7 @@
     <string name="settings_wallpaper_desc">Match the app to your wallpaper</string>
     <string name="settings_glass">Frosted glass</string>
     <string name="settings_glass_desc">Blur behind floating controls</string>
+    <string name="settings_theme">Theme</string>
     <string name="settings_language">Language</string>
     <string name="language_system">System</string>
     <string name="language_en" translatable="false">English</string>

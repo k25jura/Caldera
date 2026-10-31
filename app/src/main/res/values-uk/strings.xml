@@ -70,6 +70,7 @@
     <string name="settings_wallpaper_desc">Підлаштувати застосунок під шпалери</string>
     <string name="settings_glass">Матове скло</string>
     <string name="settings_glass_desc">Розмиття за плаваючими елементами</string>
+    <string name="settings_theme">Тема</string>
     <string name="settings_language">Мова</string>
     <string name="language_system">Системна</string>
     <string name="settings_sync_open">Синхронізувати при запуску</string>
