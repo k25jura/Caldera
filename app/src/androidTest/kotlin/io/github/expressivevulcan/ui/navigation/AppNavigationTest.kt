@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.navigation
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -14,12 +16,13 @@ import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Runs on the sample pupil. Needs an unlocked phone, and the test run uninstalls the app afterwards. */
+/** Runs on the sample pupil in the `qa` build, so the real app is untouched. Needs an unlocked phone. */
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
 
@@ -40,6 +43,11 @@ class AppNavigationTest {
             ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container.repository.loadSampleData()
         }
         assertTitle(R.string.tab_today)
+    }
+
+    @After
+    fun restoreTheLanguage() {
+        compose.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
     }
 
     @Test
@@ -91,6 +99,39 @@ class AppNavigationTest {
         compose.activityRule.scenario.recreate()
 
         assertTitle(R.string.settings_title)
+    }
+
+    @Test
+    fun choosingALanguageKeepsTheSettingsPage() {
+        openSettings()
+        compose.onNodeWithText(text(R.string.settings_language)).performClick()
+
+        compose.onNodeWithText(text(R.string.language_pl)).performClick()
+
+        assertTitle(R.string.settings_title)
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText("Ustawienia").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun testsOpensFromTheMoreButton() {
+        openTests()
+    }
+
+    @Test
+    fun leavingTestsGivesThePillItsSelectionBack() {
+        openTests()
+
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+
+        assertTitle(R.string.tab_grades)
+    }
+
+    private fun openTests() {
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.tab_tests)).performClick()
+        assertTitle(R.string.tab_tests)
     }
 
     private fun openSettings() {

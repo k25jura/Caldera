@@ -1,0 +1,132 @@
+package io.github.expressivevulcan.ui.calendar
+
+import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.ExamEntity
+import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.lesson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+
+class CalendarLogicTest {
+
+    private val day = LocalDate.of(2026, 11, 2)
+
+    private fun exam(deadline: LocalDate) = ExamEntity(1, "Matematyka", "Sprawdzian", "", deadline, null, null, null)
+
+    private fun account(start: LocalDate? = null, end: LocalDate? = null) = AccountEntity(
+        pupilId = 1,
+        pupilName = "J",
+        schoolName = null,
+        classDisplay = null,
+        unitId = 1,
+        unitSymbol = "s",
+        restUrl = "",
+        tenantUrl = "",
+        isSample = false,
+        journalStart = start,
+        journalEnd = end,
+    )
+
+    @Test
+    fun `a month starting on Monday with 28 days has four rows`() {
+        assertEquals(4, monthGrid(YearMonth.of(2027, 2)).size)
+    }
+
+    @Test
+    fun `a month running over six weeks has six rows`() {
+        assertEquals(6, monthGrid(YearMonth.of(2026, 8)).size)
+    }
+
+    @Test
+    fun `every row is a Monday-first week`() {
+        monthGrid(YearMonth.of(2026, 11)).forEach { week ->
+            assertEquals(7, week.size)
+            assertEquals(DayOfWeek.MONDAY, week.first().dayOfWeek)
+        }
+    }
+
+    @Test
+    fun `the first row reaches back into the previous month`() {
+        assertEquals(LocalDate.of(2026, 10, 26), monthGrid(YearMonth.of(2026, 11)).first().first())
+    }
+
+    @Test
+    fun `the week crosses a year end`() {
+        assertEquals(LocalDate.of(2027, 1, 3), weekOf(LocalDate.of(2026, 12, 30)).last())
+    }
+
+    @Test
+    fun `a planned lesson marks nothing`() {
+        assertTrue(dayMarks(listOf(lesson(1, day)), emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `a cancelled lesson marks a change`() {
+        val marks = dayMarks(listOf(lesson(1, day, status = LessonStatus.Cancelled)), emptyList(), emptyList())
+
+        assertTrue(marks.getValue(day).hasChange)
+        assertFalse(marks.getValue(day).hasTest)
+    }
+
+    @Test
+    fun `a test marks its deadline`() {
+        assertTrue(dayMarks(emptyList(), listOf(exam(day)), emptyList()).getValue(day).hasTest)
+    }
+
+    @Test
+    fun `a holiday marks every day it spans`() {
+        val marks = dayMarks(emptyList(), emptyList(), listOf(DayOffEntity(1, "Przerwa", day, day.plusDays(2))))
+
+        assertEquals("Przerwa", marks.getValue(day).holiday)
+        assertEquals("Przerwa", marks.getValue(day.plusDays(2)).holiday)
+        assertNull(marks[day.plusDays(3)])
+    }
+
+    @Test
+    fun `closed puts the selected row at the top`() {
+        assertEquals(0f, morphRowY(3, 3, 48f, 0f))
+    }
+
+    @Test
+    fun `open puts each row at its own place`() {
+        assertEquals(144f, morphRowY(3, 3, 48f, 1f))
+        assertEquals(0f, morphRowY(0, 3, 48f, 1f))
+    }
+
+    @Test
+    fun `the school year comes from the journal`() {
+        val year = schoolYear(account(day, day.plusDays(9)), emptyList(), day)
+
+        assertEquals(day, year.start)
+        assertEquals(day.plusDays(9), year.endInclusive)
+    }
+
+    @Test
+    fun `without a journal it comes from the terms`() {
+        val terms = listOf(
+            PeriodEntity(1, 1, false, day, day.plusDays(1)),
+            PeriodEntity(2, 2, true, day.plusDays(2), day.plusDays(3)),
+        )
+
+        val year = schoolYear(account(), terms, day)
+
+        assertEquals(day, year.start)
+        assertEquals(day.plusDays(3), year.endInclusive)
+    }
+
+    @Test
+    fun `without either it is six months each way`() {
+        val year = schoolYear(account(), emptyList(), day)
+
+        assertEquals(day.minusMonths(6), year.start)
+        assertEquals(day.plusMonths(6), year.endInclusive)
+    }
+}

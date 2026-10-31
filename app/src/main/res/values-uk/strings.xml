@@ -24,6 +24,17 @@
     <string name="tab_grades">Оцінки</string>
     <string name="tab_timetable">Розклад</string>
     <string name="tab_attendance">Відвідування</string>
+    <string name="tab_tests">Тести</string>
+    <string name="action_more_pages">Більше сторінок</string>
+    <string name="tests_empty">Поки немає тестів.</string>
+    <string name="tests_past">Минулі</string>
+    <string name="calendar_today">Сьогодні</string>
+    <string name="calendar_previous_month">Попередній місяць</string>
+    <string name="calendar_next_month">Наступний місяць</string>
+    <string name="calendar_open">Показати місяць</string>
+    <string name="calendar_close">Сховати місяць</string>
+    <string name="calendar_change">Зміна в розкладі</string>
+    <string name="calendar_test">Тест</string>
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>
@@ -70,6 +81,7 @@
     <string name="settings_wallpaper_desc">Підлаштувати застосунок під шпалери</string>
     <string name="settings_glass">Матове скло</string>
     <string name="settings_glass_desc">Розмиття за плаваючими елементами</string>
+    <string name="settings_theme">Тема</string>
     <string name="settings_language">Мова</string>
     <string name="language_system">Системна</string>
     <string name="settings_sync_open">Синхронізувати при запуску</string>
@@ -86,7 +98,8 @@
     <string name="grades_weight">Вага %1$s</string>
     <string name="grades_more">+%1$d</string>
 
-    <string name="timetable_empty">Найближчі два тижні уроків немає.</string>
+    <string name="timetable_no_lessons">Немає уроків</string>
+    <string name="timetable_month_failed">Не вдалося завантажити цей місяць</string>
     <string name="lesson_cancelled">Скасовано</string>
     <string name="lesson_changed">Зміна</string>
     <string name="lesson_substituted">Заміна</string>

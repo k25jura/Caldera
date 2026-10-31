@@ -1,6 +1,5 @@
 package io.github.expressivevulcan.ui.grades
 
-import io.github.expressivevulcan.ui.components.GradeTone
 import io.github.expressivevulcan.ui.grade
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -73,16 +72,6 @@ class GradesUiStateTest {
     fun `no usable grades gives a null overall average`() {
         assertNull(gradesUiState(listOf(grade(1, value = null))).average)
         assertNull(gradesUiState(emptyList()).average)
-    }
-
-    @Test
-    fun `tone follows the numeric value`() {
-        assertEquals(GradeTone.High, gradeTone(5.0))
-        assertEquals(GradeTone.High, gradeTone(4.5))
-        assertEquals(GradeTone.Neutral, gradeTone(4.25))
-        assertEquals(GradeTone.Neutral, gradeTone(3.0))
-        assertEquals(GradeTone.Low, gradeTone(2.75))
-        assertEquals(GradeTone.Neutral, gradeTone(null))
     }
 
     @Test

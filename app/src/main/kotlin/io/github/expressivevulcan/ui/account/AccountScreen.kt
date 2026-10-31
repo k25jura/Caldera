@@ -28,12 +28,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.IconTile
 import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
-import io.github.expressivevulcan.ui.components.TileTone
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.shortDate
@@ -70,13 +70,13 @@ fun AccountScreen(
                         position = RowPosition.First,
                         onClick = onOpenSettings,
                         title = stringResource(R.string.settings_title),
-                        leading = { IconTile(R.drawable.ic_tune) },
+                        leading = { RowIcon(R.drawable.ic_tune) },
                     )
                     GroupRow(
                         position = RowPosition.Last,
                         onClick = onOpenAbout,
                         title = stringResource(R.string.about_title),
-                        leading = { IconTile(R.drawable.ic_info) },
+                        leading = { RowIcon(R.drawable.ic_info) },
                     )
                 }
             }
@@ -85,7 +85,7 @@ fun AccountScreen(
                     position = RowPosition.Only,
                     onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut) else confirmingSignOut = true },
                     title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out),
-                    leading = { IconTile(R.drawable.ic_logout, tone = TileTone.Error) },
+                    leading = { RowIcon(R.drawable.ic_logout, tone = GlyphTone.Error) },
                 )
             }
         }
@@ -168,7 +168,7 @@ private fun TermRow(term: PeriodEntity, position: RowPosition) {
         } else {
             stringResource(R.string.account_term_value, number)
         },
-        leading = { IconTile(R.drawable.ic_school) },
+        leading = { RowIcon(R.drawable.ic_school) },
     )
 }
 
@@ -181,7 +181,7 @@ private fun SyncRow(shell: ShellUiState, position: RowPosition, onSync: () -> Un
         subtitle = shell.lastSyncedAt?.let { stringResource(R.string.last_synced, syncTime(it)) }
             ?: stringResource(R.string.never_synced),
         statusLine = syncFailureText(shell),
-        leading = { IconTile(R.drawable.ic_sync) },
+        leading = { RowIcon(R.drawable.ic_sync) },
         trailing = if (shell.isSyncing) ({ LoadingIndicator(Modifier.size(36.dp)) }) else null,
     )
 }
@@ -193,6 +193,6 @@ private fun DeviceRow(deviceModel: String, position: RowPosition) {
         onClick = null,
         title = stringResource(R.string.account_device),
         subtitle = deviceModel,
-        leading = { IconTile(R.drawable.ic_smartphone) },
+        leading = { RowIcon(R.drawable.ic_smartphone) },
     )
 }

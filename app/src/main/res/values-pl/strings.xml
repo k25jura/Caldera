@@ -24,6 +24,17 @@
     <string name="tab_grades">Oceny</string>
     <string name="tab_timetable">Plan lekcji</string>
     <string name="tab_attendance">Frekwencja</string>
+    <string name="tab_tests">Sprawdziany</string>
+    <string name="action_more_pages">Więcej stron</string>
+    <string name="tests_empty">Brak sprawdzianów.</string>
+    <string name="tests_past">Minione</string>
+    <string name="calendar_today">Dziś</string>
+    <string name="calendar_previous_month">Poprzedni miesiąc</string>
+    <string name="calendar_next_month">Następny miesiąc</string>
+    <string name="calendar_open">Pokaż miesiąc</string>
+    <string name="calendar_close">Ukryj miesiąc</string>
+    <string name="calendar_change">Zmiana w planie</string>
+    <string name="calendar_test">Sprawdzian</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>
@@ -70,6 +81,7 @@
     <string name="settings_wallpaper_desc">Dopasuj aplikację do tapety</string>
     <string name="settings_glass">Matowe szkło</string>
     <string name="settings_glass_desc">Rozmycie za pływającymi elementami</string>
+    <string name="settings_theme">Motyw</string>
     <string name="settings_language">Język</string>
     <string name="language_system">Systemowy</string>
     <string name="settings_sync_open">Synchronizuj po otwarciu</string>
@@ -86,7 +98,8 @@
     <string name="grades_weight">Waga %1$s</string>
     <string name="grades_more">+%1$d</string>
 
-    <string name="timetable_empty">Brak lekcji w ciągu najbliższych dwóch tygodni.</string>
+    <string name="timetable_no_lessons">Brak lekcji</string>
+    <string name="timetable_month_failed">Nie udało się wczytać tego miesiąca</string>
     <string name="lesson_cancelled">Odwołana</string>
     <string name="lesson_changed">Zmiana</string>
     <string name="lesson_substituted">Zastępstwo</string>

@@ -26,6 +26,17 @@
     <string name="tab_grades">Grades</string>
     <string name="tab_timetable">Timetable</string>
     <string name="tab_attendance">Attendance</string>
+    <string name="tab_tests">Tests</string>
+    <string name="action_more_pages">More pages</string>
+    <string name="tests_empty">No tests yet.</string>
+    <string name="tests_past">Past</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_open">Show month</string>
+    <string name="calendar_close">Hide month</string>
+    <string name="calendar_change">Timetable change</string>
+    <string name="calendar_test">Test</string>
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>
@@ -72,6 +83,7 @@
     <string name="settings_wallpaper_desc">Match the app to your wallpaper</string>
     <string name="settings_glass">Frosted glass</string>
     <string name="settings_glass_desc">Blur behind floating controls</string>
+    <string name="settings_theme">Theme</string>
     <string name="settings_language">Language</string>
     <string name="language_system">System</string>
     <string name="language_en" translatable="false">English</string>
@@ -91,7 +103,8 @@
     <string name="grades_weight">Weight %1$s</string>
     <string name="grades_more">+%1$d</string>
 
-    <string name="timetable_empty">No lessons in the next two weeks.</string>
+    <string name="timetable_no_lessons">No lessons</string>
+    <string name="timetable_month_failed">Couldn\'t load this month</string>
     <string name="lesson_cancelled">Cancelled</string>
     <string name="lesson_changed">Changed</string>
     <string name="lesson_substituted">Substituted</string>

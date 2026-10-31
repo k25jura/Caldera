@@ -659,6 +659,45 @@ class VulcanRepositoryTest {
         assertEquals(0, remote.timetableCalls + remote.attendanceCalls)
     }
 
+    @Test
+    fun ensureMonthReportsWhetherItWorked() = runBlocking {
+        paired()
+
+        assertTrue(repository.ensureMonth(YearMonth.of(2026, 9)))
+
+        remote.timetableAnswer = { _, _ -> offline() }
+        assertFalse(repository.ensureMonth(YearMonth.of(2026, 9)))
+    }
+
+    @Test
+    fun ensureMonthCountsAsWorkingForSampleData() = runBlocking {
+        repository.loadSampleData()
+
+        assertTrue(repository.ensureMonth(YearMonth.of(2026, 9)))
+    }
+
+    @Test
+    fun aSyncRequestedDuringAMonthLoadStillRuns() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        paired()
+        remote.timetableAnswer = { _, _ ->
+            entered.complete(Unit)
+            gate.await()
+            emptyList()
+        }
+
+        val month = async { repository.ensureMonth(YearMonth.of(2026, 9)) }
+        entered.await()
+        remote.timetableAnswer = { _, _ -> emptyList() }
+        val sync = async { repository.sync() }
+        gate.complete(Unit)
+        month.await()
+        sync.await()
+
+        assertTrue("The sync was dropped", remote.gradesCalls > 0)
+    }
+
     private companion object {
         val ALL_TABLES = listOf(
             "account", "period", "grade", "lesson", "attendance", "sync_status",

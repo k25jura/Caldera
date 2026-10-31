@@ -55,6 +55,9 @@ class VulcanRepository(
 
     private val accountSync = AccountSync(database, remote, clock, backoff, wait)
     private val syncLock = Mutex()
+
+    @Volatile
+    private var loadingMonth = false
     private val syncing = MutableStateFlow(false)
 
     val isSyncing: StateFlow<Boolean> = syncing.asStateFlow()
@@ -122,7 +125,8 @@ class VulcanRepository(
 
     /** Refreshes every domain. A call made while one is already running returns straight away. */
     suspend fun sync() {
-        if (!syncLock.tryLock()) return
+        // Only a sync may drop a sync. A month load is short, and a dropped refresh would never rerun.
+        if (loadingMonth) syncLock.lock() else if (!syncLock.tryLock()) return
         syncing.value = true
         try {
             val cached = accountDao.account()
@@ -134,9 +138,14 @@ class VulcanRepository(
     }
 
     /** Loads a month outside the regular sync. Waits for a running one, so a sign-out cannot race it. */
-    suspend fun ensureMonth(month: YearMonth) = syncLock.withLock {
-        val cached = accountDao.account()
-        if (cached != null && !cached.isSample) accountSync.loadMonth(cached, month)
+    suspend fun ensureMonth(month: YearMonth): Boolean = syncLock.withLock {
+        loadingMonth = true
+        try {
+            val cached = accountDao.account()
+            cached == null || cached.isSample || accountSync.loadMonth(cached, month)
+        } finally {
+            loadingMonth = false
+        }
     }
 
     private suspend fun clearTables() {

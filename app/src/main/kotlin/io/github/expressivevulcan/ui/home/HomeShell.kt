@@ -2,6 +2,8 @@ package io.github.expressivevulcan.ui.home
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -23,13 +25,16 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +46,11 @@ import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
 import io.github.expressivevulcan.ui.components.FloatingNavPill
 import io.github.expressivevulcan.ui.components.GlassCircleButton
+import io.github.expressivevulcan.ui.components.GlassMenu
+import io.github.expressivevulcan.ui.components.GlassMenuItem
 import io.github.expressivevulcan.ui.components.GlassSurface
+import io.github.expressivevulcan.ui.components.LocalTabAlpha
+import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
@@ -49,14 +58,21 @@ import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.grades.GradesScreen
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
+import io.github.expressivevulcan.ui.tests.TestsScreen
 import io.github.expressivevulcan.ui.timetable.TimetableScreen
 import io.github.expressivevulcan.ui.today.TodayScreen
 
-private enum class HomeTab(@StringRes val title: Int, val icon: Int, val selectedIcon: Int) {
+private enum class HomeTab(
+    @StringRes val title: Int,
+    val icon: Int,
+    val selectedIcon: Int,
+    val isExtra: Boolean = false,
+) {
     Today(R.string.tab_today, R.drawable.ic_home, R.drawable.ic_home_fill),
     Grades(R.string.tab_grades, R.drawable.ic_star, R.drawable.ic_star_fill),
     Timetable(R.string.tab_timetable, R.drawable.ic_calendar_month, R.drawable.ic_calendar_month_fill),
     Attendance(R.string.tab_attendance, R.drawable.ic_task_alt, R.drawable.ic_task_alt_fill),
+    Tests(R.string.tab_tests, R.drawable.ic_assignment, R.drawable.ic_assignment_fill, isExtra = true),
 }
 
 private val BannerHeight = 40.dp
@@ -73,6 +89,9 @@ fun HomeShell(
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
     val motion = MaterialTheme.motionScheme
+    val (extraTabs, pillTabs) = HomeTab.entries.partition { it.isExtra }
+    var moreOpen by remember { mutableStateOf(false) }
+    var moreAnchor by remember { mutableStateOf(Rect.Zero) }
 
     PageScaffold(
         hazeState = hazeState,
@@ -87,15 +106,38 @@ fun HomeShell(
                 onRefresh = { onEvent(HomeEvent.Refresh) },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            FloatingNavPill(
-                items = HomeTab.entries.map { NavPillItem(it.icon, it.selectedIcon, stringResource(it.title)) },
-                selectedIndex = tab.ordinal,
-                onSelect = { tab = HomeTab.entries[it] },
-                hazeState = hazeState,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = ScreenMargin, vertical = 12.dp),
+            ) {
+                FloatingNavPill(
+                    items = pillTabs.map { it.navItem() },
+                    selectedIndex = pillTabs.indexOf(tab).takeIf { it >= 0 },
+                    onSelect = { tab = pillTabs[it] },
+                    hazeState = hazeState,
+                    modifier = Modifier.weight(1f),
+                )
+                MoreNavButton(
+                    selected = tab.takeIf { it.isExtra }?.navItem(),
+                    contentDescription = stringResource(R.string.action_more_pages),
+                    onClick = { bounds ->
+                        moreAnchor = bounds
+                        moreOpen = true
+                    },
+                    hazeState = hazeState,
+                )
+            }
+            GlassMenu(
+                expanded = moreOpen,
+                anchor = moreAnchor,
+                onDismiss = { moreOpen = false },
+                items = extraTabs.map { page ->
+                    GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page })
+                },
             )
         },
     ) {
@@ -122,19 +164,29 @@ fun HomeShell(
                 },
                 label = "tab",
             ) { shown ->
+                val alpha by transition.animateFloat(
+                    transitionSpec = { motion.defaultEffectsSpec() },
+                    label = "tab alpha",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
                 // Keeps each tab's scroll position, open subjects and selected day while it is away.
                 tabStates.SaveableStateProvider(shown.name) {
-                    when (shown) {
-                        HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
-                        HomeTab.Grades -> GradesScreen(state.grades, padding)
-                        HomeTab.Timetable -> TimetableScreen(state.timetable, padding)
-                        HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
+                    CompositionLocalProvider(LocalTabAlpha provides { alpha }) {
+                        when (shown) {
+                            HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
+                            HomeTab.Grades -> GradesScreen(state.grades, padding)
+                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
+                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
+                            HomeTab.Tests -> TestsScreen(state.tests, padding)
+                        }
                     }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun HomeTab.navItem() = NavPillItem(icon, selectedIcon, stringResource(title))
 
 @Composable
 private fun HomeTopBar(

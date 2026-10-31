@@ -5,20 +5,26 @@ import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
+import io.github.expressivevulcan.ui.calendar.schoolYear
 import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.shellUiState
+import io.github.expressivevulcan.ui.tests.TestsUiState
+import io.github.expressivevulcan.ui.tests.testsUiState
 import io.github.expressivevulcan.ui.timetable.TimetableUiState
 import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,12 +32,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
+import java.time.YearMonth
 
 data class HomeUiState(
     val shell: ShellUiState,
@@ -40,11 +46,13 @@ data class HomeUiState(
     val grades: GradesUiState,
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
+    val tests: TestsUiState,
 )
 
 sealed interface HomeEvent {
     data object Refresh : HomeEvent
     data object SignOut : HomeEvent
+    data class ShowMonth(val month: YearMonth) : HomeEvent
 }
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -54,36 +62,50 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val now: StateFlow<LocalDateTime> = minuteTicks(container.clock)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LocalDateTime.now(container.clock))
 
-    // Follows the date, so leaving the app open over a weekend still reads the right fortnight.
+    private val today = now.map { it.toLocalDate() }.distinctUntilChanged()
+
+    // Follows the date and the terms, so leaving the app open past a new term still reads the right year.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val lessons = now
-        .map { it.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+    private val lessons = combine(repository.account, repository.periods, today) { account, terms, date ->
+        account?.let { schoolYear(it, terms, date) }
+    }
         .distinctUntilChanged()
-        .flatMapLatest { monday -> repository.lessons(monday, monday.plusDays(TIMETABLE_DAYS - 1)) }
+        .flatMapLatest { year ->
+            if (year == null) flowOf(emptyList()) else repository.lessons(year.start, year.endInclusive)
+        }
 
     private val accountAndTerm = combine(repository.account, repository.currentPeriod, ::Pair)
+    private val calendarRows = combine(repository.periods, repository.exams, repository.daysOff, ::Triple)
+    private val cached = combine(repository.grades, repository.attendance, repository.syncStatus, ::Triple)
 
-    private val rows = combine(
-        accountAndTerm,
-        repository.grades,
-        lessons,
-        repository.attendance,
-        repository.syncStatus,
-    ) { (account, term), grades, lessons, attendance, statuses ->
-        Rows(account, term, grades, lessons, attendance, statuses)
+    private val rows = combine(accountAndTerm, calendarRows, cached, lessons) {
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses)
     }
+
+    private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     /** Null only before the first read from Room or just after signing out. */
     val state: StateFlow<HomeUiState?> =
-        combine(rows, repository.isSyncing, now) { rows, isSyncing, now ->
+        combine(rows, repository.isSyncing, now, months.loads) { rows, isSyncing, now, loads ->
             rows.account?.let { account ->
+                val date = now.toLocalDate()
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
-                    today = todayUiState(rows.lessons, rows.grades, now),
+                    today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
                     grades = gradesUiState(rows.grades),
-                    timetable = timetableUiState(rows.lessons, now.toLocalDate()),
+                    timetable = timetableUiState(
+                        lessons = rows.lessons,
+                        exams = rows.exams,
+                        daysOff = rows.daysOff,
+                        range = schoolYear(account, rows.terms, date),
+                        today = date,
+                        monthsLoaded = loads.loaded,
+                        monthsFailed = loads.failed,
+                    ),
                     attendance = attendanceUiState(rows.attendance, rows.term),
+                    tests = testsUiState(rows.exams, date),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -102,14 +124,25 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun onEvent(event: HomeEvent) {
         when (event) {
-            HomeEvent.Refresh -> container.sync.requestSync()
-            HomeEvent.SignOut -> container.sync.signOut()
+            HomeEvent.Refresh -> {
+                container.sync.requestSync()
+                months.reload()
+            }
+            HomeEvent.SignOut -> {
+                // A month load holds the sync lock, and sign-out must not wait on a stalled server.
+                months.cancel()
+                container.sync.signOut()
+            }
+            is HomeEvent.ShowMonth -> months.show(event.month)
         }
     }
 
     private data class Rows(
         val account: AccountEntity?,
         val term: PeriodEntity?,
+        val terms: List<PeriodEntity>,
+        val exams: List<ExamEntity>,
+        val daysOff: List<DayOffEntity>,
         val grades: List<GradeEntity>,
         val lessons: List<LessonEntity>,
         val attendance: List<AttendanceEntity>,
@@ -117,7 +150,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     )
 
     private companion object {
-        const val TIMETABLE_DAYS = 14L
+        const val UPCOMING_DAYS = 14L
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
