@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Work on `shared-components`, which carries the unmerged group filter from PR #3. Commit per task. Do not push until asked. Run `gh pr view <n> --json state` before pushing to any PR's branch.
+- Work on `shared-components`. Commit per task. Do not push until asked. Run `gh pr view <n> --json state` before pushing to any PR's branch.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Only commit after the task's tests pass.
 - No `tween()` in app code: every animation comes from `MaterialTheme.motionScheme`. No hex colours outside `ui/theme`. No user-visible text outside `strings.xml`, and new strings go in `values`, `values-pl` and `values-uk`.
 - Only `GlassSurface` draws blur. Glass never sits inside the content it blurs.
