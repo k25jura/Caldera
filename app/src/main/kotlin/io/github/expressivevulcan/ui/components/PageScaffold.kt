@@ -50,7 +50,8 @@ fun pageContentPadding(extraTop: Dp = 0.dp) = PaddingValues(
 /**
  * The ground of every page: page colour, ambient glow, [content], and edge fades, with [chrome]
  * floating above it all. The glow sits in the blur source so glass has something to pick up on an
- * empty page, and [chrome] sits outside it because a source must never contain its own glass.
+ * empty page, and [chrome] sits outside it because a source must never contain its own glass. The
+ * [PageOverlay] is drawn above everything.
  */
 @Composable
 fun PageScaffold(
@@ -61,9 +62,13 @@ fun PageScaffold(
 ) {
     val page = LocalAppTokens.current.pageBackground
     val glow = LocalAppTokens.current.ambientGlow
+    val overlay = remember(hazeState) { PageOverlay(hazeState) }
 
     // Text on this page has no Surface above it to pick up a readable default from.
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    CompositionLocalProvider(
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        LocalPageOverlay provides overlay,
+    ) {
         Box(modifier.fillMaxSize().background(page)) {
             Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
                 AmbientGlow(glow, Modifier.fillMaxWidth().height(GlowHeight))
@@ -80,6 +85,7 @@ fun PageScaffold(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             chrome()
+            with(overlay) { Slots() }
         }
     }
 }
