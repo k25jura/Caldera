@@ -41,10 +41,10 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
+import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.IconTile
 import io.github.expressivevulcan.ui.components.RowGroup
-import io.github.expressivevulcan.ui.components.TileTone
+import io.github.expressivevulcan.ui.components.RowNumber
 import io.github.expressivevulcan.ui.components.pressScale
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.dayChip
@@ -164,10 +164,7 @@ private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, modifier: Mo
         statusLine = statusLine,
         titleDecoration = if (cancelled) TextDecoration.LineThrough else null,
         leading = {
-            IconTile(
-                icon = if (cancelled) R.drawable.ic_event_busy else R.drawable.ic_schedule,
-                tone = if (cancelled) TileTone.Error else TileTone.Primary,
-            )
+            RowNumber(lesson.position.toString(), tone = if (cancelled) GlyphTone.Error else GlyphTone.Primary)
         },
         modifier = modifier,
     )

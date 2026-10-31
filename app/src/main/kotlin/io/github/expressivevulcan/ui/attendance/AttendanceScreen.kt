@@ -17,12 +17,12 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.ui.components.CountUpNumber
+import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.IconTile
 import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
-import io.github.expressivevulcan.ui.components.TileTone
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
@@ -84,18 +84,18 @@ private fun CountRows(state: AttendanceUiState, modifier: Modifier = Modifier) {
     RowGroup(modifier) {
         CountRow(R.drawable.ic_check_circle, R.string.attendance_status_present, state.present, RowPosition.First)
         CountRow(R.drawable.ic_schedule, R.string.attendance_status_late, state.late, RowPosition.Middle)
-        CountRow(R.drawable.ic_event_busy, R.string.attendance_status_absent, state.absent, RowPosition.Middle, TileTone.Error)
+        CountRow(R.drawable.ic_event_busy, R.string.attendance_status_absent, state.absent, RowPosition.Middle, GlyphTone.Error)
         CountRow(R.drawable.ic_task_alt, R.string.attendance_status_excused, state.excused, RowPosition.Last)
     }
 }
 
 @Composable
-private fun CountRow(icon: Int, label: Int, count: Int, position: RowPosition, tone: TileTone = TileTone.Primary) {
+private fun CountRow(icon: Int, label: Int, count: Int, position: RowPosition, tone: GlyphTone = GlyphTone.Primary) {
     GroupRow(
         position = position,
         onClick = null,
         title = stringResource(label),
-        leading = { IconTile(icon, tone = tone) },
+        leading = { RowIcon(icon, tone = tone) },
         trailing = { Text(count.toString(), style = MaterialTheme.typography.titleLarge) },
     )
 }

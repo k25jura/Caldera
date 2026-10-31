@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.IconTile
 import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
@@ -134,7 +134,7 @@ private fun SwitchRow(
         onClick = { onChange(!checked) },
         title = stringResource(title),
         subtitle = stringResource(subtitle),
-        leading = { IconTile(icon) },
+        leading = { RowIcon(icon) },
         trailing = { Switch(checked = checked, onCheckedChange = null) },
     )
 }
@@ -147,7 +147,7 @@ private fun LanguageRow(selected: AppLanguage, position: RowPosition, onSelect: 
             position = position,
             onClick = { open = true },
             title = stringResource(R.string.settings_language),
-            leading = { IconTile(R.drawable.ic_language) },
+            leading = { RowIcon(R.drawable.ic_language) },
             trailing = {
                 Text(
                     text = stringResource(selected.label),

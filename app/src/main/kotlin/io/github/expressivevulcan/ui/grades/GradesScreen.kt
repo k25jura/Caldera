@@ -37,16 +37,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.components.CountUpNumber
-import io.github.expressivevulcan.ui.components.GradeChip
-import io.github.expressivevulcan.ui.components.GradeTone
-import io.github.expressivevulcan.ui.components.IconTile
+import io.github.expressivevulcan.ui.components.GradeGlyph
+import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.TileCorner
 import io.github.expressivevulcan.ui.components.pressScale
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.decimal
@@ -56,8 +53,7 @@ import java.math.BigDecimal
 
 private val GroupOuterCorner = 24.dp
 private val GroupInnerCorner = 7.dp
-private val CircleTileCorner = 21.dp
-private val ChipGap = 5.dp
+private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
 
 @Composable
@@ -133,7 +129,6 @@ private fun SubjectRow(
     fun corner(outer: Boolean) = if (outer || isExpanded) GroupOuterCorner else GroupInnerCorner
     val topCorner by animateDpAsState(corner(isTop), motion.defaultSpatialSpec())
     val bottomCorner by animateDpAsState(corner(isBottom), motion.defaultSpatialSpec())
-    val tileCorner by animateDpAsState(if (isExpanded) CircleTileCorner else TileCorner, motion.fastSpatialSpec())
     val gap by animateDpAsState(if (isExpanded) 5.dp else 0.dp, motion.defaultSpatialSpec())
 
     Column(
@@ -145,7 +140,7 @@ private fun SubjectRow(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(source, null, role = Role.Button, onClick = onToggle),
     ) {
-        SubjectHeader(subject, isExpanded, tileCorner)
+        SubjectHeader(subject, isExpanded)
         AnimatedVisibility(
             visible = isExpanded,
             enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
@@ -162,7 +157,7 @@ private fun SubjectRow(
 }
 
 @Composable
-private fun SubjectHeader(subject: SubjectGrades, isExpanded: Boolean, tileCorner: Dp, modifier: Modifier = Modifier) {
+private fun SubjectHeader(subject: SubjectGrades, isExpanded: Boolean, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     val locale = rememberLocale()
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -173,7 +168,7 @@ private fun SubjectHeader(subject: SubjectGrades, isExpanded: Boolean, tileCorne
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            IconTile(R.drawable.ic_book, corner = tileCorner)
+            RowIcon(R.drawable.ic_book)
             Column(Modifier.weight(1f)) {
                 Text(
                     text = subject.name,
@@ -210,17 +205,17 @@ private fun ChipRow(grades: List<GradeEntity>, modifier: Modifier = Modifier) {
         val gap = ChipGap.roundToPx()
         val free = Constraints()
         val chips = subcompose("chips") {
-            preview.shown.forEach { GradeChip(it.content, gradeTone(it.value)) }
+            preview.shown.forEach { GradeGlyph(it.content, it.color, small = true) }
         }.map { it.measure(free) }
         val widestCount = subcompose("widest count") {
-            GradeChip(stringResource(R.string.grades_more, grades.size), GradeTone.Neutral)
+            GradeGlyph(stringResource(R.string.grades_more, grades.size), color = null, small = true)
         }.first().measure(free)
 
         val count = visibleChipCount(chips.map { it.width }, gap, widestCount.width, constraints.maxWidth, grades.size)
         val hidden = grades.size - count
         val more = if (hidden > 0) {
             subcompose("count") {
-                GradeChip(stringResource(R.string.grades_more, hidden), GradeTone.Neutral)
+                GradeGlyph(stringResource(R.string.grades_more, hidden), color = null, small = true)
             }.first().measure(free)
         } else {
             null
@@ -245,7 +240,7 @@ private fun GradeDetail(grade: GradeEntity, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        GradeChip(grade.content, gradeTone(grade.value), large = true)
+        GradeGlyph(grade.content, grade.color)
         Column(Modifier.weight(1f)) {
             Text(
                 text = grade.columnName.ifEmpty { grade.categoryName.orEmpty() },

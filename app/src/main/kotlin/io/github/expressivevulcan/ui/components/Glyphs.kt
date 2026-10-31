@@ -1,0 +1,68 @@
+package io.github.expressivevulcan.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.ui.theme.gradeColor
+import io.github.expressivevulcan.ui.theme.readableOn
+
+enum class GlyphTone { Primary, Error }
+
+private val GlyphWidth = 30.dp
+private val MaxGradeWidth = 64.dp
+
+@Composable
+@ReadOnlyComposable
+private fun GlyphTone.color(): Color = when (this) {
+    GlyphTone.Primary -> MaterialTheme.colorScheme.primary
+    GlyphTone.Error -> MaterialTheme.colorScheme.error
+}
+
+/** The leading part of a row: no shape behind it, so the glyph itself is the decoration. */
+@Composable
+fun RowIcon(@DrawableRes icon: Int, modifier: Modifier = Modifier, tone: GlyphTone = GlyphTone.Primary) {
+    Icon(painterResource(icon), contentDescription = null, tint = tone.color(), modifier = modifier.size(28.dp))
+}
+
+@Composable
+fun RowNumber(text: String, modifier: Modifier = Modifier, tone: GlyphTone = GlyphTone.Primary) {
+    Text(
+        text = text,
+        color = tone.color(),
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        modifier = modifier.width(GlyphWidth),
+    )
+}
+
+/** A grade in the teacher's colour, or the normal text colour when they set none. */
+@Composable
+fun GradeGlyph(content: String, color: Int?, modifier: Modifier = Modifier, small: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val shown = color?.let { readableOn(gradeColor(it), scheme.surfaceContainerHigh, scheme.onSurface) } ?: scheme.onSurface
+    Text(
+        text = content,
+        color = shown,
+        style = if (small) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = if (small) modifier else modifier.widthIn(min = GlyphWidth, max = MaxGradeWidth),
+    )
+}
