@@ -20,7 +20,7 @@
 - Never read `live-test.properties`. Never print real grades, names or row contents. Screenshots of real data only where a task says so.
 - Before Task 1 is finished, never run `AppNavigationTest` or a `connected*AndroidTest` on `:app`, because they wipe the pairing. After it, `:app:connectedQaAndroidTest` is the device test command.
 - Do not change the phone's system settings. Ask the user before a run that needs the screen unlocked. `No compose hierarchies found` means the phone locked.
-- JVM suite: `./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug --console=plain`.
+- JVM suite: `./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testQaUnitTest :app:assembleDebug --console=plain`.
 
 ## Review Focus
 
@@ -78,7 +78,7 @@
     assertEquals(1f, gradeColor(0xF04C4C).alpha)
 ```
 
-- [ ] **Step 2: Run them.** `./gradlew :app:testDebugUnitTest --tests "*ReadableColorTest*" --console=plain`. Expected: compile failure.
+- [ ] **Step 2: Run them.** `./gradlew :app:testQaUnitTest --tests "*ReadableColorTest*" --console=plain`. Expected: compile failure.
 - [ ] **Step 3: Implement** `ReadableColor.kt`, stepping `lerp(color, text, t)` from 0 to 1 and returning the first colour that reaches `minContrast`, or `text`.
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Add `Glyphs.kt`.** `GradeGlyph` reads `surfaceContainerHigh` and `onSurface` from the scheme, and a null `color` uses `onSurface`.

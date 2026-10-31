@@ -69,3 +69,9 @@ the likeliest thing to see on a first real sync. It affects only the tab involve
 **Device tests** run configuration fails with `UsedToken`.
 
 Device tests need the phone unlocked, and they uninstall the app afterwards, which clears any pairing.
+
+## Device tests
+
+Run them with `./gradlew :app:connectedQaAndroidTest` and the phone unlocked. They use the `qa` build,
+which installs beside the real app as `io.github.expressivevulcan.qa` with its own data, so they
+cannot touch a pairing.

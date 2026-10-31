@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Runs on the sample pupil. Needs an unlocked phone, and the test run uninstalls the app afterwards. */
+/** Runs on the sample pupil in the `qa` build, so the real app is untouched. Needs an unlocked phone. */
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
 
