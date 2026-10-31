@@ -1,13 +1,16 @@
 package io.github.expressivevulcan.hebe
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -25,8 +28,13 @@ internal object HebeDateSerializer : KSerializer<LocalDate> {
 
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("HebeDate", PrimitiveKind.STRING)
 
-    override fun deserialize(decoder: Decoder): LocalDate {
-        val text = when (val element = (decoder as JsonDecoder).decodeJsonElement()) {
+    override fun deserialize(decoder: Decoder): LocalDate =
+        readHebeDate((decoder as JsonDecoder).decodeJsonElement()) ?: throw SerializationException("Unreadable date")
+
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+
+    fun readHebeDate(element: JsonElement): LocalDate? {
+        val text = when (element) {
             is JsonObject -> (element["Date"] as? JsonPrimitive)?.contentOrNull
             is JsonPrimitive -> element.contentOrNull
             else -> null
@@ -34,11 +42,23 @@ internal object HebeDateSerializer : KSerializer<LocalDate> {
         return try {
             LocalDate.parse(text.orEmpty().take(ISO_DATE_LENGTH))
         } catch (_: DateTimeParseException) {
-            throw SerializationException("Unreadable date")
+            null
         }
     }
+}
 
-    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+/** For dates nothing depends on: an unreadable one is null, so it cannot fail a whole domain. */
+@OptIn(ExperimentalSerializationApi::class)
+internal object HebeOptionalDateSerializer : KSerializer<LocalDate?> {
+
+    override val descriptor: SerialDescriptor = HebeDateSerializer.descriptor.nullable
+
+    override fun deserialize(decoder: Decoder): LocalDate? =
+        HebeDateSerializer.readHebeDate((decoder as JsonDecoder).decodeJsonElement())
+
+    override fun serialize(encoder: Encoder, value: LocalDate?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.toString())
+    }
 }
 
 /** Reads `08:00` or `08:00:00`, the two forms the references show for time slots. */

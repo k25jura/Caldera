@@ -296,4 +296,315 @@ class HebeDataEndpointsTest {
         assertEquals(LocalDate.of(2027, 6, 25), account.periods[1].end)
         assertEquals(41, account.currentPeriod?.id)
     }
+
+    private val firstPage = "lastSyncDate=1970-01-01%2001%3A00%3A00&lastId=-2147483648&pageSize=500"
+    private val root = "/powiat/000123/api/mobile"
+    private val term = Period(id = 41)
+    private val school get() = account.copy(constituentUnit = ConstituentUnit(id = 99))
+
+    @Test
+    fun `term endpoints send the unit, pupil and period`() = runTest {
+        repeat(3) { enqueueEnvelope("[]") }
+
+        client.termSummaries(account, term)
+        client.subjectAverages(account, term)
+        client.behaviour(account, term)
+
+        val query = "unitId=12&pupilId=777&periodId=41&$firstPage"
+        assertEquals("$root/grade/summary/byPupil?$query", server.takeRequest().target)
+        assertEquals("$root/grade/average/byPupil?$query", server.takeRequest().target)
+        assertEquals("$root/grade/behaviour/byPupil?$query", server.takeRequest().target)
+    }
+
+    @Test
+    fun `exams send the pupil and date range`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.exams(account, from, to)
+
+        assertEquals(
+            "$root/exam/byPupil?pupilId=777&dateFrom=2026-10-26&dateTo=2026-11-08&$firstPage",
+            server.takeRequest().target,
+        )
+    }
+
+    @Test
+    fun `holidays send the constituent id they need`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.vacations(school, from, to)
+
+        assertEquals(
+            "$root/school/vacation?pupilId=777&dateFrom=2026-10-26&dateTo=2026-11-08&constituentId=99&$firstPage",
+            server.takeRequest().target,
+        )
+    }
+
+    @Test
+    fun `lucky number sends the constituent id and day`() = runTest {
+        enqueueEnvelope("""{"Day":"2026-10-30","Number":8,"ModifiedAt":"2026-10-30 06:00:00"}""")
+
+        val lucky = client.luckyNumber(school, from)
+
+        val target = server.takeRequest().target
+        assertTrue(target, target.startsWith("$root/school/lucky?pupilId=777&constituentId=99&day=2026-10-26"))
+        assertEquals(8, lucky?.number)
+        assertEquals(LocalDate.of(2026, 10, 30), lucky?.day)
+    }
+
+    @Test
+    fun `no lucky number is not a failure`() = runTest {
+        enqueueEnvelope("null")
+
+        assertNull(client.luckyNumber(school, from))
+    }
+
+    @Test
+    fun `presence months are not paged`() = runTest {
+        enqueueEnvelope(
+            """[{"PeriodId":41,"Month":10,"PresencePercentage":96.5,"Absences":1,"AbsencesJustified":2,"LateArrivals":3,
+                "LateArrivalsJustified":4,"Exemptions":5,"AbsencesDueToSchool":6}]""",
+        )
+
+        val month = client.presenceMonths(account, term).single()
+
+        assertTrue(server.takeRequest().target.startsWith("$root/presence/stats/perMonth?pupilId=777&periodId=41"))
+        assertEquals(1, server.requestCount)
+        assertEquals(10, month.month)
+        assertEquals(96.5, month.percentage!!, 0.0)
+        assertEquals(1, month.absences)
+        assertEquals(2, month.absencesJustified)
+        assertEquals(3, month.lateArrivals)
+        assertEquals(4, month.lateArrivalsJustified)
+        assertEquals(5, month.exemptions)
+        assertEquals(6, month.absencesDueToSchool)
+    }
+
+    private fun gradeJson(id: Int, content: String, corrected: String) =
+        """{"Id":$id,"Content":"$content","Value":null,"CreatedAt":"2026-10-20 08:15:00","ModifiedAt":"2026-10-21 09:00:00",
+            "Column":{"Id":3,"PeriodId":41,"Name":"K","Weight":2.0,"Color":15748172,
+              "Subject":{"Id":5,"Name":"Matematyka"},"Category":{"Id":7,"Name":"Kartkówka","Code":"K"}},
+            "CorrectedGrade":$corrected}"""
+
+    @Test
+    fun `a grade keeps its nested correction`() = runTest {
+        enqueueEnvelope("[${gradeJson(1, "2", gradeJson(2, "4", "null"))}, ${gradeJson(3, "5", "null")}]")
+
+        val (corrected, plain) = client.grades(account, term)
+
+        assertEquals("4", corrected.correctedGrade?.content)
+        assertNull(plain.correctedGrade)
+        assertEquals(LocalDate.of(2026, 10, 21), corrected.modifiedAt)
+        assertEquals(15748172, corrected.column.color)
+        assertEquals("K", corrected.column.category?.code)
+    }
+
+    @Test
+    fun `a lesson reads its change at both levels`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":100,"DateAt":"2026-11-02",
+                "TimeSlot":{"Id":2,"Start":"09:10","End":"09:55","Display":"09:10-09:55","Position":3},
+                "Subject":{"Id":5,"Name":"Matematyka"},
+                "Change":{"Id":1,"Type":2,"IsMerge":false,"Separation":true},
+                "Substitution":{"Id":55,"DateAt":"2026-11-02","ChangeDateAt":"2026-11-03",
+                  "TeacherAbsenceEffectName":"Uczniowie przychodzą później",
+                  "TimeSlot":{"Id":3,"Start":"10:05","End":"10:50","Display":"10:05-10:50","Position":4},
+                  "Change":{"Id":1,"Type":1,"IsMerge":false,"Separation":true},
+                  "Distribution":{"Id":2,"Key":"d","Shortcut":"gr1","Name":"Grupa 1","PartType":"x"},
+                  "ClassAbsence":false,"NoRoom":false}}]""",
+        )
+
+        val lesson = client.timetable(account, from, to).single()
+        val substitution = lesson.substitution!!
+
+        assertEquals(2, lesson.change?.type)
+        assertEquals(true, lesson.change?.separation)
+        assertEquals(1, substitution.change?.type)
+        assertEquals("Grupa 1", substitution.distribution?.name)
+        assertEquals(LocalDate.of(2026, 11, 3), substitution.changeDate)
+        assertEquals(4, substitution.timeSlot?.position)
+        assertEquals("Uczniowie przychodzą później", substitution.effect)
+    }
+
+    @Test
+    fun `attendance reads its legal absence flag and group`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":200,"DayAt":"2026-10-30","LessonNumber":412,
+                "TimeSlot":{"Id":2,"Start":"08:50","End":"09:35","Display":"08:50-09:35","Position":2},
+                "Distribution":{"Id":2,"Key":"d","Shortcut":"gr1","Name":"Grupa 1","PartType":"x"},
+                "PresenceType":{"Id":2,"Symbol":"x","Name":"y","Presence":false,"Absence":true,"LegalAbsence":true,
+                  "Late":false,"AbsenceJustified":false,"Removed":false}}]""",
+        )
+
+        val row = client.attendance(account, from, to).single()
+
+        assertEquals(true, row.presenceType?.legalAbsence)
+        assertEquals("Grupa 1", row.distribution?.name)
+    }
+
+    @Test
+    fun `exams parse the recorded fields`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":7,"Key":"k","Type":"Sprawdzian","TypeId":1,"Content":"Ułamki","CreatedAt":"2026-10-20 08:15:00",
+                "ModifiedAt":"2026-10-21 09:00:00","DeadlineAt":"2026-11-05",
+                "Creator":{"Id":1,"Surname":"Nowak","Name":"Anna","DisplayName":"Anna Nowak"},
+                "Subject":{"Id":5,"Key":"s","Name":"Matematyka","Kod":"MAT","Position":1},"PupilId":777,"Didactics":null}]""",
+        )
+
+        val exam = client.exams(account, from, to).single()
+
+        assertEquals("Sprawdzian", exam.type)
+        assertEquals("Ułamki", exam.content)
+        assertEquals(LocalDate.of(2026, 11, 5), exam.deadline)
+        assertEquals(LocalDate.of(2026, 10, 20), exam.createdAt)
+        assertEquals(LocalDate.of(2026, 10, 21), exam.modifiedAt)
+        assertEquals("Anna Nowak", exam.creator?.displayName)
+        assertEquals("Matematyka", exam.subject.name)
+    }
+
+    @Test
+    fun `holidays parse their name and dates`() = runTest {
+        enqueueEnvelope("""[{"Id":1,"Name":"Boże Narodzenie","From":"2026-12-25","To":"2026-12-26"}]""")
+
+        val holiday = client.vacations(school, from, to).single()
+
+        assertEquals("Boże Narodzenie", holiday.name)
+        assertEquals(LocalDate.of(2026, 12, 25), holiday.from)
+        assertEquals(LocalDate.of(2026, 12, 26), holiday.to)
+    }
+
+    @Test
+    fun `term summaries and averages parse with empty entries`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"PupilId":777,"PeriodId":41,"Subject":{"Id":5,"Name":"Matematyka"},
+                "Entry_1":null,"Entry_2":"5","Entry_3":null,"ModifiedAt":null}]""",
+        )
+        enqueueEnvelope("""[{"Id":2,"PeriodId":41,"PupilId":777,"Subject":{"Id":5,"Name":"Matematyka"},"Average":"4,50","Points":null,"Scope":"legacy"}]""")
+
+        val summary = client.termSummaries(account, term).single()
+        val average = client.subjectAverages(account, term).single()
+
+        assertNull(summary.entry1)
+        assertEquals("5", summary.entry2)
+        assertEquals(5, summary.subject.id)
+        assertEquals("4,50", average.average)
+    }
+
+    @Test
+    fun `behaviour tolerates missing fields`() = runTest {
+        enqueueEnvelope("""[{"Id":1}]""")
+
+        val row = client.behaviour(account, term).single()
+
+        assertEquals(1, row.id)
+        assertNull(row.content)
+    }
+
+    @Test
+    fun `the account reads its school details`() = runTest {
+        enqueueEnvelope(
+            """[{"Unit":{"Id":12,"Symbol":"000123","RestURL":"https://r.example/api","Name":"SP 1","Short":"SP1",
+                  "Address":"Długa 1","Patron":"Jana","DisplayName":"Szkoła 1"},
+                "ConstituentUnit":{"Id":99,"Short":"SP1","Name":"SP 1","Address":"Długa 1","Patron":null,"SchoolTopic":"x"},
+                "EducatorsList":[{"GlobalKey":"g","Name":"Anna Nowak","Group":null}],
+                "Journal":{"Id":1,"StartAt":"2026-09-01","EndAt":"2027-08-31","PupilNumber":12},
+                "Pupil":{"Id":777,"FirstName":"Jan","Surname":"Kowalski"},
+                "Periods":[{"Id":41,"Number":1,"Level":3,"Current":true,"StartAt":"2026-09-01","EndAt":"2027-01-31"}]}]""",
+        )
+
+        val found = client.accounts(server.url("/powiat").toString()).single()
+
+        assertEquals("SP1", found.unit.short)
+        assertEquals("Długa 1", found.unit.address)
+        assertEquals("Jana", found.unit.patron)
+        assertEquals(99, found.constituentUnit?.id)
+        assertEquals("Anna Nowak", found.educators.single().name)
+        assertEquals(LocalDate.of(2026, 9, 1), found.journal?.start)
+        assertEquals(LocalDate.of(2027, 8, 31), found.journal?.end)
+        assertEquals(12, found.journal?.pupilNumber)
+        assertEquals(3, found.periods.single().level)
+    }
+
+    @Test
+    fun `two rows of one lesson in a slot both survive`() = runTest {
+        fun row(substitution: Int) =
+            """{"Id":100,"DateAt":"2026-11-02","TimeSlot":{"Start":"09:10","End":"09:55","Position":3},
+                "Substitution":{"Id":$substitution,"ClassAbsence":false}}"""
+        enqueueEnvelope("[${row(1)}, ${row(2)}]")
+
+        assertEquals(2, client.timetable(account, from, to).size)
+    }
+
+    @Test
+    fun `a null in an optional field falls back to its default`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"Content":"5","CreatedAt":"2026-10-20",
+                "Column":{"Id":3,"PeriodId":41,"Name":"K","Weight":1,"Color":null,
+                  "Subject":{"Id":5,"Name":"Matematyka","Position":null}}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":100,"DateAt":"2026-11-02","Change":{"Type":1,"Separation":null},
+                "Substitution":{"Id":1,"ClassAbsence":null}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":200,"DayAt":"2026-10-30","PresenceType":{"Name":"x","LegalAbsence":null,"Absence":null}}]""",
+        )
+
+        assertEquals(0, client.grades(account, term).single().column.color)
+        assertEquals(false, client.timetable(account, from, to).single().change?.separation)
+        assertEquals(false, client.attendance(account, from, to).single().presenceType?.legalAbsence)
+    }
+
+    @Test
+    fun `an unreadable optional date is null rather than a failure`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"Content":"5","CreatedAt":"2026-10-20","ModifiedAt":"",
+                "Column":{"Id":3,"PeriodId":41,"Name":"K","Weight":1,"Subject":{"Id":5,"Name":"M"}}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":100,"DateAt":"2026-11-02","Substitution":{"Id":1,"ChangeDateAt":"nie wiadomo"}}]""",
+        )
+        enqueueEnvelope(
+            """[{"Id":7,"DeadlineAt":"2026-11-05","CreatedAt":null,"ModifiedAt":"","Subject":{"Id":5,"Name":"M"}}]""",
+        )
+
+        assertNull(client.grades(account, term).single().modifiedAt)
+        assertNull(client.timetable(account, from, to).single().substitution?.changeDate)
+        assertNull(client.exams(account, from, to).single().modifiedAt)
+    }
+
+    @Test
+    fun `rows that differ only by their change both survive`() = runTest {
+        fun row(change: Int, type: Int) =
+            """{"Id":100,"DateAt":"2026-11-02","TimeSlot":{"Start":"09:10","End":"09:55","Position":3},
+                "Change":{"Id":$change,"Type":$type,"Separation":true},
+                "Substitution":{"Id":7,"Change":{"Id":$change,"Type":1},"ClassAbsence":false}}"""
+        enqueueEnvelope("[${row(1, 2)}, ${row(2, 1)}]")
+
+        assertEquals(2, client.timetable(account, from, to).size)
+    }
+
+    @Test
+    fun `timetable changes send the pupil and range and parse the recorded fields`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":55,"UnitId":12,"ScheduleId":100,"DateAt":"2026-11-02","ChangeDateAt":null,"PupilNote":"","Reason":null,
+                "Event":null,"Room":null,"TimeSlot":null,"Subject":{"Id":6,"Key":"s","Name":"Fizyka","Kod":"F","Position":2},
+                "TeacherPrimary":{"Id":2,"Surname":"K","Name":"J","DisplayName":"Jan Kowalski"},
+                "TeacherAbsenceEffectName":"Zastępstwo","Change":{"Id":55,"Type":2,"IsMerge":false,"Separation":true},
+                "Distribution":{"Id":2,"Key":"d","Shortcut":"gr2","Name":"Grupa 2","PartType":"x"},
+                "ClassAbsence":false,"NoRoom":false,"ModifiedAt":"2026-10-29 10:00:00","Description":null}]""",
+        )
+
+        val change = client.timetableChanges(account, from, to).single()
+
+        assertEquals(
+            "$root/schedule/changes/byPupil?pupilId=777&dateFrom=2026-10-26&dateTo=2026-11-08&$firstPage",
+            server.takeRequest().target,
+        )
+        assertEquals(55, change.id)
+        assertEquals("Fizyka", change.subject?.name)
+        assertEquals("Jan Kowalski", change.teacherPrimary?.displayName)
+        assertEquals("Grupa 2", change.distribution?.name)
+        assertEquals("Zastępstwo", change.effect)
+    }
 }

@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.shell
 
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import java.time.Instant
@@ -26,15 +27,19 @@ private val FAILURE_PRIORITY = listOf(
     SyncFailure.Network,
 )
 
+// Only these have screens, so a failure elsewhere must not put a banner over tabs that work.
+private val SHOWN_DOMAINS = setOf(SyncDomain.Grades, SyncDomain.Timetable, SyncDomain.Attendance)
+
 fun shellUiState(account: AccountEntity, statuses: List<SyncStatusEntity>, isSyncing: Boolean): ShellUiState {
-    val worst = statuses.filter { it.failure != null }.minByOrNull { FAILURE_PRIORITY.indexOf(it.failure) }
+    val shown = statuses.filter { it.domain in SHOWN_DOMAINS }
+    val worst = shown.filter { it.failure != null }.minByOrNull { FAILURE_PRIORITY.indexOf(it.failure) }
     return ShellUiState(
         pupilName = account.pupilName,
         initials = initialsOf(account.pupilName),
         subtitle = listOfNotNull(account.classDisplay, account.schoolName).joinToString(" · ").ifEmpty { null },
         isSample = account.isSample,
         isSyncing = isSyncing,
-        lastSyncedAt = oldestSync(statuses),
+        lastSyncedAt = oldestSync(shown),
         failure = worst?.failure,
         failureDetail = worst?.failureDetail,
     )

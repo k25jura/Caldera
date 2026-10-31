@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -19,6 +20,14 @@ data class AccountEntity(
     val restUrl: String,
     val tenantUrl: String,
     val isSample: Boolean,
+    val constituentId: Int? = null,
+    val schoolShort: String? = null,
+    val schoolAddress: String? = null,
+    val schoolPatron: String? = null,
+    val pupilNumber: Int? = null,
+    val journalStart: LocalDate? = null,
+    val journalEnd: LocalDate? = null,
+    @ColumnInfo(defaultValue = "") val educators: List<String> = emptyList(),
 )
 
 @Entity(tableName = "period")
@@ -28,6 +37,7 @@ data class PeriodEntity(
     val isCurrent: Boolean,
     val start: LocalDate?,
     val end: LocalDate?,
+    val level: Int? = null,
 )
 
 @Entity(tableName = "grade", indices = [Index("periodId")])
@@ -44,12 +54,22 @@ data class GradeEntity(
     val comment: String?,
     val teacherName: String?,
     val createdAt: LocalDate?,
+    /** Null when the teacher set no colour. */
+    val color: Int? = null,
+    val categoryCode: String? = null,
+    val modifiedAt: LocalDate? = null,
+    /** What this grade was before a correction. The row's other fields are the correction's. */
+    val replacedContent: String? = null,
 )
 
-enum class LessonStatus { Planned, Changed, Cancelled }
+/** [Changed] is only for a change type this client does not know. */
+enum class LessonStatus { Planned, Cancelled, Substituted, Moved, MovedHere, Changed }
 
-/** Keyed with the date because the references do not promise a schedule id is unique per day. */
-@Entity(tableName = "lesson", primaryKeys = ["id", "date"], indices = [Index("date")])
+/**
+ * Keyed with the slot because a lesson moved within one day has a row in each, and with the change
+ * because a split lesson is two rows of one lesson, differing in nothing else.
+ */
+@Entity(tableName = "lesson", primaryKeys = ["id", "date", "position", "changeId"], indices = [Index("date")])
 data class LessonEntity(
     val id: Int,
     val date: LocalDate,
@@ -62,24 +82,109 @@ data class LessonEntity(
     val groupName: String?,
     val status: LessonStatus,
     val note: String?,
+    /** The group a change applies to, which can differ from [groupName]. */
+    val changeGroup: String? = null,
+    val movedTo: LocalDate? = null,
+    val movedFrom: LocalDate? = null,
+    /** 0 for a lesson with no change. */
+    @ColumnInfo(defaultValue = "0") val changeId: Int = 0,
 )
 
-enum class AttendanceStatus { Present, Absent, Excused, Late, Other, Unmarked }
+/** False when the pupil should not expect this lesson in this slot. */
+val LessonEntity.takesPlace: Boolean
+    get() = status != LessonStatus.Cancelled && status != LessonStatus.Moved
+
+enum class AttendanceStatus { Present, Absent, Excused, Late, ExcusedLate, Exempt, SchoolReason, Other, Unmarked }
 
 @Entity(tableName = "attendance", primaryKeys = ["id", "date"], indices = [Index("date")])
 data class AttendanceEntity(
     val id: Int,
     val date: LocalDate,
-    val lessonNumber: Int?,
+    val position: Int?,
     val subjectName: String?,
     val topic: String?,
     val teacherName: String?,
     val presenceName: String?,
     val presenceSymbol: String?,
     val status: AttendanceStatus,
+    val startTime: LocalTime? = null,
+    val endTime: LocalTime? = null,
+    val groupName: String? = null,
 )
 
-enum class SyncDomain { Grades, Timetable, Attendance }
+/** A subject's result for a term, joined from VULCAN's summary and average endpoints. */
+@Entity(tableName = "term_summary", primaryKeys = ["periodId", "subjectId"])
+data class TermSummaryEntity(
+    val periodId: Int,
+    val subjectId: Int,
+    val subjectName: String,
+    val position: Int,
+    val proposed: String?,
+    val final: String?,
+    val average: Double?,
+)
+
+@Entity(tableName = "behaviour_grade", indices = [Index("periodId")])
+data class BehaviourGradeEntity(
+    @PrimaryKey val id: Int,
+    val periodId: Int,
+    val content: String,
+    val columnName: String?,
+    val comment: String?,
+    val teacherName: String?,
+    val createdAt: LocalDate?,
+)
+
+@Entity(tableName = "exam", indices = [Index("deadline")])
+data class ExamEntity(
+    @PrimaryKey val id: Int,
+    val subjectName: String,
+    val type: String,
+    val description: String,
+    val deadline: LocalDate,
+    val createdAt: LocalDate?,
+    val modifiedAt: LocalDate?,
+    val teacherName: String?,
+)
+
+@Entity(tableName = "lucky_number")
+data class LuckyNumberEntity(
+    @PrimaryKey val day: LocalDate,
+    val number: Int,
+)
+
+@Entity(tableName = "day_off")
+data class DayOffEntity(
+    @PrimaryKey val id: Int,
+    val name: String,
+    val start: LocalDate,
+    val end: LocalDate,
+)
+
+@Entity(tableName = "presence_month", primaryKeys = ["periodId", "month"])
+data class PresenceMonthEntity(
+    val periodId: Int,
+    val month: Int,
+    val percentage: Double?,
+    val absences: Int,
+    val absencesJustified: Int,
+    val lateArrivals: Int,
+    val lateArrivalsJustified: Int,
+    val exemptions: Int,
+    val absencesDueToSchool: Int,
+)
+
+enum class SyncDomain {
+    Grades,
+    TermGrades,
+    Behaviour,
+    Timetable,
+    Attendance,
+    AttendanceStats,
+    Exams,
+    LuckyNumber,
+    DaysOff,
+}
 
 enum class SyncFailure { Network, ServerBusy, BadResponse, DeviceNotPaired, AppUnsupported, Rejected }
 

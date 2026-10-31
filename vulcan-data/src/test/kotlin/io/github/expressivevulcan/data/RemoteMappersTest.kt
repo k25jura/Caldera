@@ -2,12 +2,30 @@ package io.github.expressivevulcan.data
 
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.ConstituentUnit
+import io.github.expressivevulcan.hebe.Educator
+import io.github.expressivevulcan.hebe.Journal
+import io.github.expressivevulcan.hebe.Period
+import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteChange
+import io.github.expressivevulcan.hebe.RemoteDistribution
+import io.github.expressivevulcan.hebe.RemoteExam
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemotePresenceMonth
+import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteTermSummary
+import io.github.expressivevulcan.hebe.RemoteVacation
+import io.github.expressivevulcan.hebe.SchoolUnit
 import io.github.expressivevulcan.hebe.RemoteEmployee
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteRoom
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubstitution
@@ -101,7 +119,7 @@ class RemoteMappersTest {
 
     @Test
     fun `a presence type with no known flag stays other rather than present`() {
-        assertEquals(AttendanceStatus.Other, attendance(RemotePresenceType(name = "Zwolnienie")))
+        assertEquals(AttendanceStatus.Other, attendance(RemotePresenceType(name = "Cokolwiek")))
     }
 
     @Test
@@ -124,5 +142,382 @@ class RemoteMappersTest {
         assertEquals("K1", grade.columnName)
         assertEquals(2.0, grade.weight, 0.0)
         assertEquals("Anna Nowak", grade.teacherName)
+    }
+
+    private fun status(type: Int?, nested: Int? = null) = listOf(
+        plannedLesson.copy(
+            change = RemoteChange(type = type),
+            substitution = RemoteSubstitution(change = RemoteChange(type = nested)),
+        ),
+    ).toLessonEntities().first().status
+
+    @Test
+    fun `exempted and class absent lessons are cancelled`() {
+        assertEquals(LessonStatus.Cancelled, status(1))
+        assertEquals(LessonStatus.Cancelled, status(4))
+    }
+
+    @Test
+    fun `the top level change type wins over the nested one`() {
+        assertEquals(LessonStatus.Substituted, status(2, nested = 1))
+    }
+
+    @Test
+    fun `the nested change type is used when the top level has none`() {
+        val lesson = plannedLesson.copy(substitution = RemoteSubstitution(change = RemoteChange(type = 2)))
+
+        assertEquals(LessonStatus.Substituted, listOf(lesson).toLessonEntities().single().status)
+    }
+
+    @Test
+    fun `a change type this client does not know stays changed`() {
+        assertEquals(LessonStatus.Changed, status(9))
+    }
+
+    @Test
+    fun `a split lesson keeps both rows with their group`() {
+        val group = RemoteDistribution("Grupa 1")
+        val rows = listOf(
+            plannedLesson.copy(
+                id = 1,
+                distribution = RemoteDistribution("Angielski 2"),
+                change = RemoteChange(type = 1, separation = true),
+                substitution = RemoteSubstitution(distribution = group, effect = "Uczniowie przychodzą później"),
+            ),
+            plannedLesson.copy(
+                id = 2,
+                change = RemoteChange(type = 2, separation = true),
+                substitution = RemoteSubstitution(distribution = group),
+            ),
+        ).toLessonEntities()
+
+        assertEquals(listOf(LessonStatus.Cancelled, LessonStatus.Substituted), rows.map { it.status })
+        assertEquals(listOf("Grupa 1", "Grupa 1"), rows.map { it.changeGroup })
+        assertEquals("Angielski 2", rows[0].groupName)
+        assertEquals("Uczniowie przychodzą później", rows[0].note)
+    }
+
+    private val laterSlot = RemoteTimeSlot(LocalTime.of(10, 5), LocalTime.of(10, 50), position = 4)
+
+    @Test
+    fun `a moved lesson appears on both dates`() {
+        val newDate = date.plusDays(3)
+        val (old, moved) = listOf(
+            plannedLesson.copy(
+                change = RemoteChange(type = 3),
+                substitution = RemoteSubstitution(changeDate = newDate, timeSlot = laterSlot),
+            ),
+        ).toLessonEntities()
+
+        assertEquals(LessonStatus.Moved, old.status)
+        assertEquals(date, old.date)
+        assertEquals(1, old.position)
+        assertEquals(newDate, old.movedTo)
+        assertEquals(LessonStatus.MovedHere, moved.status)
+        assertEquals(newDate, moved.date)
+        assertEquals(4, moved.position)
+        assertEquals(LocalTime.of(10, 5), moved.startTime)
+        assertEquals(date, moved.movedFrom)
+    }
+
+    @Test
+    fun `a lesson moved within one day keeps both rows`() {
+        val rows = listOf(
+            plannedLesson.copy(change = RemoteChange(type = 3), substitution = RemoteSubstitution(timeSlot = laterSlot)),
+        ).toLessonEntities()
+
+        assertEquals(2, rows.distinctBy { Triple(it.id, it.date, it.position) }.size)
+    }
+
+    @Test
+    fun `a moved lesson with no destination stays one row`() {
+        val row = listOf(
+            plannedLesson.copy(change = RemoteChange(type = 3), substitution = RemoteSubstitution()),
+        ).toLessonEntities().single()
+
+        assertEquals(LessonStatus.Moved, row.status)
+        assertNull(row.movedTo)
+    }
+
+    private fun note(pupilNote: String?, effect: String?, reason: String?) = listOf(
+        plannedLesson.copy(substitution = RemoteSubstitution(pupilNote = pupilNote, effect = effect, reason = reason)),
+    ).toLessonEntities().single().note
+
+    @Test
+    fun `the note prefers what the pupil is told`() {
+        assertEquals("a", note("a", "b", "c"))
+        assertEquals("b", note("", "b", "c"))
+        assertEquals("c", note(null, " ", "c"))
+    }
+
+    @Test
+    fun `each presence type maps to its status`() {
+        assertEquals(AttendanceStatus.SchoolReason, attendance(RemotePresenceType(absence = true, legalAbsence = true)))
+        assertEquals(AttendanceStatus.Exempt, attendance(RemotePresenceType(name = "zwolnienie", absence = true)))
+        assertEquals(AttendanceStatus.Exempt, attendance(RemotePresenceType(name = "Zwolniony")))
+        assertEquals(AttendanceStatus.ExcusedLate, attendance(RemotePresenceType(late = true, absenceJustified = true)))
+    }
+
+    @Test
+    fun `attendance uses the slot position`() {
+        val row = listOf(
+            RemoteAttendance(
+                id = 1,
+                date = date,
+                lessonNumber = 412,
+                timeSlot = laterSlot,
+                distribution = RemoteDistribution("Grupa 1"),
+            ),
+        ).toAttendanceEntities().single()
+
+        assertEquals(4, row.position)
+        assertEquals(LocalTime.of(10, 5), row.startTime)
+        assertEquals(LocalTime.of(10, 50), row.endTime)
+        assertEquals("Grupa 1", row.groupName)
+    }
+
+    private fun remoteGrade(id: Int, content: String, value: Double?, corrected: RemoteGrade? = null) = RemoteGrade(
+        id = id,
+        content = content,
+        value = value,
+        createdAt = date.plusDays(id.toLong()),
+        modifiedAt = date.plusDays(id + 1L),
+        column = RemoteGradeColumn(id = id, periodId = 41, name = "K$id", weight = id.toDouble(), subject = maths, color = id),
+        correctedGrade = corrected,
+    )
+
+    @Test
+    fun `a correction replaces the grade but keeps its id`() {
+        val grade = listOf(remoteGrade(1, "2", 2.0, corrected = remoteGrade(2, "4", 4.0))).toGradeEntities().single()
+
+        assertEquals(1, grade.id)
+        assertEquals("4", grade.content)
+        assertEquals(4.0, grade.value!!, 0.0)
+        assertEquals(2.0, grade.weight, 0.0)
+        assertEquals("K2", grade.columnName)
+        assertEquals(date.plusDays(2), grade.createdAt)
+        assertEquals(date.plusDays(3), grade.modifiedAt)
+        assertEquals("2", grade.replacedContent)
+    }
+
+    @Test
+    fun `a chain of corrections ends at the last`() {
+        val chain = remoteGrade(1, "1", 1.0, corrected = remoteGrade(2, "2", 2.0, corrected = remoteGrade(3, "3", 3.0)))
+
+        val grade = listOf(chain).toGradeEntities().single()
+
+        assertEquals("3", grade.content)
+        assertEquals("1", grade.replacedContent)
+    }
+
+    @Test
+    fun `a correction to nb has a null value`() {
+        val grade = listOf(remoteGrade(1, "2", 2.0, corrected = remoteGrade(2, "nb", null))).toGradeEntities().single()
+
+        assertEquals("nb", grade.content)
+        assertNull(grade.value)
+    }
+
+    @Test
+    fun `an uncorrected grade replaces nothing`() {
+        assertNull(listOf(remoteGrade(1, "2", 2.0)).toGradeEntities().single().replacedContent)
+    }
+
+    @Test
+    fun `colour 0 means none`() {
+        val column = RemoteGradeColumn(id = 1, periodId = 41, weight = 1.0, subject = maths, color = 0)
+        val grade = RemoteGrade(id = 1, content = "5", column = column)
+
+        assertNull(listOf(grade).toGradeEntities().single().color)
+        assertEquals(1, listOf(remoteGrade(1, "5", 5.0)).toGradeEntities().single().color)
+    }
+
+    @Test
+    fun `cleanSchoolName collapses the doubled patron prefix`() {
+        assertEquals("Szkoła im. Jana", cleanSchoolName("Szkoła im. im. Jana"))
+        assertEquals("Szkoła im. Jana", cleanSchoolName("Szkoła im.im. Jana"))
+        assertEquals("Szkoła IM. Jana", cleanSchoolName("Szkoła IM. im. Jana"))
+        assertEquals("Technikum 1", cleanSchoolName("Technikum 1"))
+        assertNull(cleanSchoolName(null))
+    }
+
+    @Test
+    fun `term summaries join both endpoints`() {
+        val physics = RemoteSubject(6, "Fizyka", position = 2)
+        val history = RemoteSubject(7, "Historia", position = 3)
+        val rows = toTermSummaryEntities(
+            periodId = 41,
+            summaries = listOf(
+                RemoteTermSummary(1, 41, maths, entry1 = "4", entry2 = "5"),
+                RemoteTermSummary(2, 41, physics, entry1 = "", entry2 = null),
+            ),
+            averages = listOf(
+                RemoteSubjectAverage(3, 41, maths, "4,50"),
+                RemoteSubjectAverage(4, 41, history, " "),
+            ),
+        ).associateBy { it.subjectId }
+
+        assertEquals("4", rows.getValue(5).proposed)
+        assertEquals("5", rows.getValue(5).final)
+        assertEquals(4.5, rows.getValue(5).average!!, 0.0)
+        assertNull(rows.getValue(6).proposed)
+        assertNull(rows.getValue(6).average)
+        assertEquals(2, rows.getValue(6).position)
+        assertEquals("Historia", rows.getValue(7).subjectName)
+        assertNull(rows.getValue(7).average)
+    }
+
+    @Test
+    fun `behaviour rows take the requested term and survive missing fields`() {
+        val rows = listOf(RemoteBehaviourGrade(id = 1)).toBehaviourEntities(41)
+
+        assertEquals(41, rows.single().periodId)
+        assertEquals("", rows.single().content)
+    }
+
+    @Test
+    fun `an exam flattens for the list`() {
+        val exam = listOf(
+            RemoteExam(
+                id = 1,
+                type = "Sprawdzian",
+                content = "Ułamki",
+                deadline = date,
+                createdAt = date.minusDays(7),
+                modifiedAt = date.minusDays(6),
+                creator = RemoteEmployee(1, "Anna Nowak"),
+                subject = maths,
+            ),
+        ).toExamEntities().single()
+
+        assertEquals("Matematyka", exam.subjectName)
+        assertEquals("Sprawdzian", exam.type)
+        assertEquals("Ułamki", exam.description)
+        assertEquals(date, exam.deadline)
+        assertEquals(date.minusDays(7), exam.createdAt)
+        assertEquals("Anna Nowak", exam.teacherName)
+    }
+
+    @Test
+    fun `no lucky number maps to no rows`() {
+        val none: RemoteLuckyNumber? = null
+
+        assertTrue(none.toLuckyEntities().isEmpty())
+        assertEquals(8, RemoteLuckyNumber(date, 8).toLuckyEntities().single().number)
+    }
+
+    @Test
+    fun `holidays and presence months map across`() {
+        val holiday = listOf(RemoteVacation(1, "Święto", date, date.plusDays(1))).toDayOffEntities().single()
+        val month = listOf(RemotePresenceMonth(41, 10, percentage = 96.5, exemptions = 2)).toPresenceMonthEntities().single()
+
+        assertEquals("Święto", holiday.name)
+        assertEquals(date.plusDays(1), holiday.end)
+        assertEquals(96.5, month.percentage!!, 0.0)
+        assertEquals(2, month.exemptions)
+    }
+
+    private val remoteAccount = Account(
+        unit = SchoolUnit(id = 12, symbol = "s", restUrl = "u", displayName = "SP im. im. Jana", short = "SP", address = "A", patron = "Jana"),
+        pupil = Pupil(id = 777, firstName = "Jan"),
+        periods = listOf(Period(id = 41, current = true, level = 3)),
+        constituentUnit = ConstituentUnit(99),
+        journal = Journal(date, date.plusDays(300), pupilNumber = 12),
+        educators = listOf(Educator("Anna Nowak"), Educator(null)),
+    )
+
+    @Test
+    fun `an account keeps its school details`() {
+        val entity: AccountEntity = remoteAccount.toEntity("t")
+
+        assertEquals("SP im. Jana", entity.schoolName)
+        assertEquals(99, entity.constituentId)
+        assertEquals("SP", entity.schoolShort)
+        assertEquals("A", entity.schoolAddress)
+        assertEquals("Jana", entity.schoolPatron)
+        assertEquals(12, entity.pupilNumber)
+        assertEquals(date, entity.journalStart)
+        assertEquals(listOf("Anna Nowak"), entity.educators)
+        assertEquals(3, remoteAccount.toPeriodEntities().single().level)
+    }
+
+    @Test
+    fun `a cached account still has what a sync needs`() {
+        val account = remoteAccount.toEntity("t").toRemote(remoteAccount.toPeriodEntities())
+
+        assertEquals(99, account.constituentUnit?.id)
+        assertEquals(date, account.journal?.start)
+        assertEquals(3, account.periods.single().level)
+    }
+
+    private val sharedSubstitution = RemoteSubstitution(
+        id = 7,
+        distribution = RemoteDistribution("Grupa 1"),
+        effect = "Uczniowie przychodzą później",
+        change = RemoteChange(id = 1, type = 1),
+    )
+
+    private fun split() = listOf(
+        plannedLesson.copy(change = RemoteChange(id = 1, type = 1, separation = true), substitution = sharedSubstitution),
+        plannedLesson.copy(change = RemoteChange(id = 2, type = 2, separation = true), substitution = sharedSubstitution),
+    )
+
+    private val changes = listOf(
+        RemoteScheduleChange(id = 1, distribution = RemoteDistribution("Grupa 1"), effect = "Uczniowie przychodzą później"),
+        RemoteScheduleChange(
+            id = 2,
+            subject = RemoteSubject(6, "Fizyka"),
+            teacherPrimary = RemoteEmployee(2, "Jan Kowalski"),
+            room = RemoteRoom("7"),
+            distribution = RemoteDistribution("Grupa 2"),
+            effect = "Zastępstwo",
+        ),
+    )
+
+    @Test
+    fun `a substitute takes its details from its own change row`() {
+        val (cancelled, substitute) = split().toLessonEntities(changes)
+
+        assertEquals(LessonStatus.Cancelled, cancelled.status)
+        assertEquals("Matematyka", cancelled.subjectName)
+        assertEquals("Anna Nowak", cancelled.teacherName)
+        assertEquals("Grupa 1", cancelled.changeGroup)
+        assertEquals("Uczniowie przychodzą później", cancelled.note)
+        assertEquals(LessonStatus.Substituted, substitute.status)
+        assertEquals("Fizyka", substitute.subjectName)
+        assertEquals("Jan Kowalski", substitute.teacherName)
+        assertEquals("7", substitute.room)
+        assertEquals("Grupa 2", substitute.changeGroup)
+        assertEquals("Zastępstwo", substitute.note)
+    }
+
+    @Test
+    fun `rows of a split lesson have different keys`() {
+        val rows = split().toLessonEntities(changes)
+
+        assertEquals(2, rows.distinctBy { listOf(it.id, it.date, it.position, it.changeId) }.size)
+    }
+
+    @Test
+    fun `a change row with no details leaves the substitution's alone`() {
+        val lesson = plannedLesson.copy(
+            change = RemoteChange(id = 3, type = 2),
+            substitution = RemoteSubstitution(subject = RemoteSubject(6, "Fizyka"), reason = "Choroba"),
+        )
+
+        val row = listOf(lesson).toLessonEntities(listOf(RemoteScheduleChange(id = 3))).single()
+
+        assertEquals("Fizyka", row.subjectName)
+        assertEquals("Choroba", row.note)
+    }
+
+    @Test
+    fun `a shared class absence does not cancel a substitute`() {
+        val lesson = plannedLesson.copy(
+            change = RemoteChange(id = 2, type = 2),
+            substitution = RemoteSubstitution(classAbsence = true),
+        )
+
+        assertEquals(LessonStatus.Substituted, listOf(lesson).toLessonEntities().single().status)
     }
 }

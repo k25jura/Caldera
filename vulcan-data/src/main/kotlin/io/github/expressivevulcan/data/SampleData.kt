@@ -3,10 +3,16 @@ package io.github.expressivevulcan.data
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.LuckyNumberEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -28,24 +34,32 @@ internal class SampleData(private val today: LocalDate) {
         restUrl = "",
         tenantUrl = "",
         isSample = true,
+        constituentId = 1,
+        schoolShort = "SP",
+        schoolAddress = "ul. Przykładowa 1, Warszawa",
+        schoolPatron = "Jana Przykładowego",
+        pupilNumber = 12,
+        journalStart = today.minusDays(60),
+        journalEnd = today.plusDays(240),
+        educators = listOf("Anna Nowak"),
     )
 
     val periods = listOf(
-        PeriodEntity(periodId, number = 1, isCurrent = true, start = today.minusDays(60), end = today.plusDays(60)),
+        PeriodEntity(periodId, number = 1, isCurrent = true, start = today.minusDays(60), end = today.plusDays(60), level = 3),
     )
 
     val grades: List<GradeEntity> = listOf(
-        SampleGrade("Matematyka", "5", 5.0, 3.0, "Sprawdzian", 2),
-        SampleGrade("Matematyka", "4+", 4.5, 2.0, "Kartkówka", 9),
+        SampleGrade("Matematyka", "5", 5.0, 3.0, "Sprawdzian", 2, color = 0xF04C4C),
+        SampleGrade("Matematyka", "4+", 4.5, 2.0, "Kartkówka", 9, color = 0x20A4F7),
         SampleGrade("Matematyka", "4", 4.0, 1.0, "Praca domowa", 20),
         SampleGrade("Język polski", "3+", 3.5, 3.0, "Wypracowanie", 5),
         SampleGrade("Język polski", "5", 5.0, 2.0, "Recytacja", 16),
         SampleGrade("Język angielski", "6", 6.0, 3.0, "Sprawdzian", 7),
         SampleGrade("Język angielski", "5-", 4.75, 2.0, "Kartkówka", 23),
-        SampleGrade("Fizyka", "2", 2.0, 3.0, "Sprawdzian", 11),
+        SampleGrade("Fizyka", "4", 4.0, 3.0, "Sprawdzian", 11, color = 0xF04C4C, replaced = "2"),
         SampleGrade("Fizyka", "4", 4.0, 2.0, "Odpowiedź ustna", 26),
         SampleGrade("Historia", "4", 4.0, 2.0, "Kartkówka", 13),
-        SampleGrade("Biologia", "5", 5.0, 1.0, "Projekt", 30),
+        SampleGrade("Biologia", "5", 5.0, 1.0, "Projekt", 30, color = 0x6ECD07),
     ).mapIndexed { index, grade ->
         GradeEntity(
             id = index + 1,
@@ -60,8 +74,42 @@ internal class SampleData(private val today: LocalDate) {
             comment = null,
             teacherName = "Anna Nowak",
             createdAt = today.minusDays(grade.daysAgo),
+            color = grade.color,
+            categoryCode = grade.column.take(1),
+            modifiedAt = today.minusDays(grade.daysAgo),
+            replacedContent = grade.replaced,
         )
     }
+
+    val termSummaries: List<TermSummaryEntity> = grades.distinctBy { it.subjectId }.mapIndexed { index, grade ->
+        TermSummaryEntity(
+            periodId = periodId,
+            subjectId = grade.subjectId,
+            subjectName = grade.subjectName,
+            position = index,
+            proposed = if (index == 0) "5" else null,
+            final = null,
+            average = grades.filter { it.subjectId == grade.subjectId }.mapNotNull { it.value }.average(),
+        )
+    }
+
+    val behaviour = listOf(
+        BehaviourGradeEntity(1, periodId, "bardzo dobre", "Zachowanie", null, "Anna Nowak", today.minusDays(3)),
+    )
+
+    val exams: List<ExamEntity> = listOf(
+        ExamEntity(1, "Fizyka", "Sprawdzian", "Ruch drgający", today.plusDays(3), today.minusDays(7), today.minusDays(7), "Anna Nowak"),
+        ExamEntity(2, "Język polski", "Kartkówka", "", today.plusDays(4), today.minusDays(2), today.minusDays(2), "Anna Nowak"),
+        ExamEntity(3, "Matematyka", "Praca klasowa", "Ułamki", today.minusDays(5), today.minusDays(20), today.minusDays(20), "Anna Nowak"),
+    )
+
+    val luckyNumbers = listOf(LuckyNumberEntity(today, 8))
+
+    val daysOff = listOf(DayOffEntity(1, "Przerwa świąteczna", today.plusDays(30), today.plusDays(36)))
+
+    val presenceMonths = listOf(
+        PresenceMonthEntity(periodId, today.monthValue, 96.5, 2, 1, 1, 0, 0, 0),
+    )
 
     val lessons: List<LessonEntity> = buildList {
         repeat(SCHOOL_WEEKS * DAYS_IN_WEEK) { dayOffset ->
@@ -71,8 +119,10 @@ internal class SampleData(private val today: LocalDate) {
             subjects.forEachIndexed { index, subject ->
                 val start = FIRST_LESSON.plusMinutes(index * LESSON_SLOT_MINUTES)
                 val status = when (date.dayOfWeek to index) {
-                    DayOfWeek.TUESDAY to 1 -> LessonStatus.Changed
+                    DayOfWeek.TUESDAY to 1 -> LessonStatus.Substituted
                     DayOfWeek.WEDNESDAY to 3 -> LessonStatus.Cancelled
+                    DayOfWeek.THURSDAY to 2 -> LessonStatus.Moved
+                    DayOfWeek.FRIDAY to 1 -> LessonStatus.MovedHere
                     else -> LessonStatus.Planned
                 }
                 add(
@@ -88,10 +138,13 @@ internal class SampleData(private val today: LocalDate) {
                         groupName = null,
                         status = status,
                         note = when (status) {
-                            LessonStatus.Changed -> "Zastępstwo"
+                            LessonStatus.Substituted -> "Zastępstwo"
                             LessonStatus.Cancelled -> "Nauczyciel nieobecny"
-                            LessonStatus.Planned -> null
+                            else -> null
                         },
+                        changeGroup = if (status == LessonStatus.Cancelled) "Grupa 1" else null,
+                        movedTo = date.plusDays(1).takeIf { status == LessonStatus.Moved },
+                        movedFrom = date.minusDays(1).takeIf { status == LessonStatus.MovedHere },
                     ),
                 )
             }
@@ -114,7 +167,7 @@ internal class SampleData(private val today: LocalDate) {
                         AttendanceEntity(
                             id = id++,
                             date = date,
-                            lessonNumber = index + 1,
+                            position = index + 1,
                             subjectName = subject,
                             topic = "Temat lekcji",
                             teacherName = "Anna Nowak",
@@ -134,6 +187,9 @@ internal class SampleData(private val today: LocalDate) {
         AttendanceStatus.Absent -> "nieobecność"
         AttendanceStatus.Excused -> "nieobecność usprawiedliwiona"
         AttendanceStatus.Late -> "spóźnienie"
+        AttendanceStatus.ExcusedLate -> "spóźnienie usprawiedliwione"
+        AttendanceStatus.Exempt -> "zwolnienie"
+        AttendanceStatus.SchoolReason -> "nieobecność z przyczyn szkolnych"
         AttendanceStatus.Other, AttendanceStatus.Unmarked -> null
     }
 
@@ -144,6 +200,8 @@ internal class SampleData(private val today: LocalDate) {
         val weight: Double,
         val column: String,
         val daysAgo: Long,
+        val color: Int? = null,
+        val replaced: String? = null,
     )
 
     private companion object {

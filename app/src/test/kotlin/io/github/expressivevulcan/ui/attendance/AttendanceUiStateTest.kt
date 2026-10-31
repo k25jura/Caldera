@@ -67,4 +67,25 @@ class AttendanceUiStateTest {
 
         assertEquals(listOf(TODAY, TODAY.minusDays(1)), days.map { it.date })
     }
+
+    @Test
+    fun `an excused late counts as late`() {
+        val state = attendanceUiState(listOf(presence(1, AttendanceStatus.ExcusedLate), presence(2, AttendanceStatus.Absent)))
+
+        assertEquals(1, state.late)
+        assertEquals(50.0, state.percent!!, 0.0)
+    }
+
+    @Test
+    fun `exempt and school reasons stay out of the percentage`() {
+        val state = attendanceUiState(
+            listOf(
+                presence(1, AttendanceStatus.Present),
+                presence(2, AttendanceStatus.Exempt),
+                presence(3, AttendanceStatus.SchoolReason),
+            ),
+        )
+
+        assertEquals(100.0, state.percent!!, 0.0)
+    }
 }

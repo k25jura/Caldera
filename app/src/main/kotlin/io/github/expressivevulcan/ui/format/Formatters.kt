@@ -5,6 +5,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +28,27 @@ private fun appLocale(): Locale = LocalConfiguration.current.locales[0]
 @ReadOnlyComposable
 fun lessonTime(start: LocalTime?, end: LocalTime?): String? =
     if (start != null && end != null) stringResource(R.string.lesson_time, start.format(TIME), end.format(TIME)) else null
+
+/** Null for a lesson running as planned. */
+@Composable
+@ReadOnlyComposable
+fun lessonStatusLine(lesson: LessonEntity): String? {
+    val label = when (lesson.status) {
+        LessonStatus.Planned -> return null
+        LessonStatus.Cancelled -> R.string.lesson_cancelled
+        LessonStatus.Substituted -> R.string.lesson_substituted
+        LessonStatus.Moved -> R.string.lesson_moved
+        LessonStatus.MovedHere -> R.string.lesson_moved_here
+        LessonStatus.Changed -> R.string.lesson_changed
+    }
+    val otherDate = lesson.movedTo ?: lesson.movedFrom
+    return listOfNotNull(
+        stringResource(label),
+        otherDate?.let { shortDate(it) },
+        lesson.changeGroup,
+        lesson.note,
+    ).joinToString(" · ")
+}
 
 @Composable
 @ReadOnlyComposable

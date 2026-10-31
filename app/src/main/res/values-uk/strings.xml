@@ -89,6 +89,9 @@
     <string name="timetable_empty">Найближчі два тижні уроків немає.</string>
     <string name="lesson_cancelled">Скасовано</string>
     <string name="lesson_changed">Зміна</string>
+    <string name="lesson_substituted">Заміна</string>
+    <string name="lesson_moved">Перенесено</string>
+    <string name="lesson_moved_here">Перенесено сюди</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Записів про відвідування ще немає.</string>
@@ -99,5 +102,8 @@
     <string name="attendance_status_absent">Відсутність</string>
     <string name="attendance_status_excused">Поважна причина</string>
     <string name="attendance_status_late">Запізнення</string>
+    <string name="attendance_status_excused_late">Виправдане запізнення</string>
+    <string name="attendance_status_exempt">Звільнення</string>
+    <string name="attendance_status_school_reason">Шкільні причини</string>
     <string name="attendance_status_other">Інше</string>
 </resources>

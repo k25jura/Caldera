@@ -112,7 +112,16 @@ class HebeClient(
         path = HebeProtocol.TIMETABLE_PATH,
         serializer = RemoteLesson.serializer(),
         cursor = RemoteLesson::id,
-        rowKey = { it.id to it.date },
+        rowKey = { listOf(it.id, it.date, it.timeSlot?.position, it.change?.id ?: it.substitution?.id) },
+        query = dateRangeQuery(account, from, to),
+    )
+
+    suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate): List<RemoteScheduleChange> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TIMETABLE_CHANGES_PATH,
+        serializer = RemoteScheduleChange.serializer(),
+        cursor = RemoteScheduleChange::id,
+        rowKey = RemoteScheduleChange::id,
         query = dateRangeQuery(account, from, to),
     )
 
@@ -124,6 +133,83 @@ class HebeClient(
         rowKey = { it.id to it.date },
         query = dateRangeQuery(account, from, to),
     )
+
+    suspend fun termSummaries(account: Account, period: Period): List<RemoteTermSummary> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TERM_SUMMARY_PATH,
+        serializer = RemoteTermSummary.serializer(),
+        cursor = RemoteTermSummary::id,
+        rowKey = RemoteTermSummary::id,
+        query = gradesQuery(account, period),
+    )
+
+    suspend fun subjectAverages(account: Account, period: Period): List<RemoteSubjectAverage> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.SUBJECT_AVERAGE_PATH,
+        serializer = RemoteSubjectAverage.serializer(),
+        cursor = RemoteSubjectAverage::id,
+        rowKey = RemoteSubjectAverage::id,
+        query = gradesQuery(account, period),
+    )
+
+    suspend fun behaviour(account: Account, period: Period): List<RemoteBehaviourGrade> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.BEHAVIOUR_PATH,
+        serializer = RemoteBehaviourGrade.serializer(),
+        cursor = RemoteBehaviourGrade::id,
+        rowKey = RemoteBehaviourGrade::id,
+        query = gradesQuery(account, period),
+    )
+
+    suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.EXAMS_PATH,
+        serializer = RemoteExam.serializer(),
+        cursor = RemoteExam::id,
+        rowKey = RemoteExam::id,
+        query = dateRangeQuery(account, from, to),
+    )
+
+    suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation> {
+        val constituentId = constituentId(account)
+        return fetchAllPages(
+            account = account,
+            path = HebeProtocol.VACATION_PATH,
+            serializer = RemoteVacation.serializer(),
+            cursor = RemoteVacation::id,
+            rowKey = RemoteVacation::id,
+            query = {
+                dateRangeQuery(account, from, to)()
+                addQueryParameter("constituentId", constituentId)
+            },
+        )
+    }
+
+    /** Null when the school has drawn no number for [day], which the server says with an empty envelope. */
+    suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber? {
+        val constituentId = constituentId(account)
+        val body = execute(
+            pupilRequest(account, HebeProtocol.LUCKY_NUMBER_PATH, HebeProtocol.FIRST_ID) {
+                addQueryParameter("pupilId", account.pupil.id.toString())
+                addQueryParameter("constituentId", constituentId)
+                addQueryParameter("day", day.toString())
+            },
+        )
+        return decode(body, ApiEnvelope.serializer(RemoteLuckyNumber.serializer())).envelope
+    }
+
+    suspend fun presenceMonths(account: Account, period: Period): List<RemotePresenceMonth> {
+        val body = execute(
+            pupilRequest(account, HebeProtocol.PRESENCE_MONTHS_PATH, HebeProtocol.FIRST_ID) {
+                addQueryParameter("pupilId", account.pupil.id.toString())
+                addQueryParameter("periodId", period.id.toString())
+            },
+        )
+        return decodeEnvelope(body, ListSerializer(RemotePresenceMonth.serializer()))
+    }
+
+    private fun constituentId(account: Account): String =
+        requireNotNull(account.constituentUnit) { "Account has no constituent unit" }.id.toString()
 
     private fun gradesQuery(account: Account, period: Period): HttpUrl.Builder.() -> Unit = {
         addQueryParameter("unitId", account.unit.id.toString())
@@ -246,6 +332,7 @@ class HebeClient(
         val json = Json {
             ignoreUnknownKeys = true
             isLenient = true
+            coerceInputValues = true
         }
         val TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
     }

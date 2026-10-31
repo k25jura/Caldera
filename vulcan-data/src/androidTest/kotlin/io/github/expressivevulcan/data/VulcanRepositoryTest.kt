@@ -11,12 +11,23 @@ import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.hebe.HebeApiException
 import io.github.expressivevulcan.hebe.HebeHttpException
 import io.github.expressivevulcan.hebe.HebeMalformedResponseException
+import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteChange
+import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
 import io.github.expressivevulcan.hebe.RemoteLesson
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubject
+import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteSubstitution
+import io.github.expressivevulcan.hebe.RemoteTermSummary
+import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -36,6 +47,7 @@ import java.net.SocketTimeoutException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
@@ -168,12 +180,11 @@ class VulcanRepositoryTest {
 
     @Test
     fun aServerSideDeletionDisappearsButOtherPeriodsAreLeftAlone() = runBlocking {
-        remote.gradesAnswer = { listOf(grade(1), grade(2)) }
+        remote.gradesAnswer = { if (it.id == 41) listOf(grade(1), grade(2)) else listOf(grade(99, periodId = 40)) }
         paired()
-        db.gradeDao().replaceForPeriod(40, listOf(grade(99, periodId = 40)).toGradeEntities())
         repository.sync()
 
-        remote.gradesAnswer = { listOf(grade(1)) }
+        remote.gradesAnswer = { if (it.id == 41) listOf(grade(1)) else listOf(grade(99, periodId = 40)) }
         repository.sync()
 
         assertEquals(listOf(1), gradeIds())
@@ -206,10 +217,10 @@ class VulcanRepositoryTest {
     @Test
     fun transientFailuresBackOffAndThenSucceed() = runBlocking {
         var attempts = 0
-        remote.gradesAnswer = {
-            attempts++
-            if (attempts < 3) throw HebeHttpException(503)
-            listOf(grade(1))
+        remote.gradesAnswer = { term ->
+            if (term.id == 41) attempts++
+            if (term.id == 41 && attempts < 3) throw HebeHttpException(503)
+            if (term.id == 41) listOf(grade(1)) else emptyList()
         }
         paired()
 
@@ -294,7 +305,7 @@ class VulcanRepositoryTest {
         gate.complete(Unit)
         first.await()
 
-        assertEquals(1, remote.gradesCalls)
+        assertEquals("Each term once", listOf(41, 40), remote.gradeTerms)
         assertFalse(repository.isSyncing.value)
     }
 
@@ -383,5 +394,432 @@ class VulcanRepositoryTest {
 
         assertNull(repository.account.first())
         assertEquals(0, remote.forgetCalls)
+    }
+
+    private val maths = RemoteSubject(5, "Matematyka")
+    private val exam = RemoteExam(id = 1, deadline = today, subject = maths)
+    private val holiday = RemoteVacation(1, "Święto", today, today)
+
+    private fun newRepository(server: FakeRemote) = VulcanRepository(
+        database = db,
+        remote = server,
+        clock = Clock.fixed(now, warsaw),
+        backoff = emptyList(),
+        wait = {},
+    )
+
+    private fun tableCount(table: String): Int =
+        db.openHelper.readableDatabase.query("SELECT COUNT(*) FROM $table").use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+
+    private fun answerEverything() {
+        remote.gradesAnswer = { listOf(grade(it.id, it.id)) }
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1)) }
+        remote.timetableChangesAnswer = { emptyList() }
+        remote.attendanceAnswer = { _, _ -> listOf(presence(1)) }
+        remote.termSummariesAnswer = { listOf(RemoteTermSummary(it.id, it.id, maths, entry1 = "5")) }
+        remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
+        remote.behaviourAnswer = { listOf(RemoteBehaviourGrade(id = it.id, content = "wzorowe")) }
+        remote.examsAnswer = { listOf(exam) }
+        remote.vacationsAnswer = { listOf(holiday) }
+        remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
+        remote.presenceMonthsAnswer = { listOf(RemotePresenceMonth(it.id, 10, percentage = 96.5)) }
+    }
+
+    private val offline: suspend () -> Nothing = { throw IOException("offline") }
+
+    @Test
+    fun everyDomainRecordsSuccess() = runBlocking {
+        answerEverything()
+        paired()
+
+        repository.sync()
+
+        SyncDomain.entries.forEach { assertEquals(it.name, now, status(it).lastSuccessAt) }
+    }
+
+    @Test
+    fun aSyncFillsEveryNewTable() = runBlocking {
+        answerEverything()
+        paired()
+
+        repository.sync()
+
+        val first = repository.termSummaries(41).first().single()
+        assertEquals("5", first.proposed)
+        assertEquals(4.5, first.average!!, 0.0)
+        assertEquals("wzorowe", repository.behaviour(41).first().single().content)
+        assertEquals(1, repository.exams.first().size)
+        assertEquals("Święto", repository.daysOff.first().single().name)
+        assertEquals(8, repository.luckyNumber(today).first())
+        assertEquals(96.5, repository.presenceMonths(41).first().single().percentage!!, 0.0)
+    }
+
+    @Test
+    fun eachNewDomainFailsAlone() = runBlocking {
+        answerEverything()
+        paired()
+        val failures: Map<SyncDomain, Pair<String, FakeRemote.() -> Unit>> = mapOf(
+            SyncDomain.TermGrades to ("term_summary" to { termSummariesAnswer = { offline() } }),
+            SyncDomain.Behaviour to ("behaviour_grade" to { behaviourAnswer = { offline() } }),
+            SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
+            SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
+            SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
+            SyncDomain.DaysOff to ("day_off" to { vacationsAnswer = { offline() } }),
+        )
+
+        failures.forEach { (domain, failure) ->
+            val (table, fail) = failure
+            repository.sync()
+
+            newRepository(FakeRemote().apply(fail)).sync()
+
+            val failed = repository.syncStatus.first().filter { it.failure != null }.map { it.domain }
+            assertEquals(listOf(domain), failed)
+            assertTrue(table, tableCount(table) > 0)
+        }
+    }
+
+    @Test
+    fun aFailedExamSyncKeepsTheCachedExams() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.examsAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(1, repository.exams.first().size)
+        assertEquals(SyncFailure.Network, status(SyncDomain.Exams).failure)
+    }
+
+    @Test
+    fun aMalformedBehaviourResponseStaysInBehaviour() = runBlocking {
+        answerEverything()
+        paired()
+        remote.behaviourAnswer = { throw HebeMalformedResponseException("Field 'Id' is required") }
+
+        repository.sync()
+
+        assertEquals(SyncFailure.BadResponse, status(SyncDomain.Behaviour).failure)
+        assertNull(status(SyncDomain.Grades).failure)
+        assertNull(status(SyncDomain.TermGrades).failure)
+    }
+
+    @Test
+    fun anEmptyLuckyNumberClearsYesterdays() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+        assertEquals(8, repository.luckyNumber(today).first())
+
+        remote.luckyNumberAnswer = { null }
+        repository.sync()
+
+        assertNull(repository.luckyNumber(today).first())
+        assertNull(status(SyncDomain.LuckyNumber).failure)
+    }
+
+    @Test
+    fun aTermVulcanStopsListingKeepsItsGradesAndStopsBeingCurrent() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.account = remote.account.copy(periods = listOf(Period(id = 42, number = 1, current = true)))
+        remote.gradeTerms.clear()
+        repository.sync()
+
+        val terms = db.accountDao().periods()
+        assertEquals(listOf(40, 41, 42), terms.map { it.id })
+        assertEquals(listOf(42), terms.filter { it.isCurrent }.map { it.id })
+        assertEquals(1, repository.gradesFor(40).first().size)
+        assertEquals(1, repository.gradesFor(41).first().size)
+        assertEquals(listOf(42, 40, 41), remote.gradeTerms)
+    }
+
+    @Test
+    fun aFailureOnAnOlderTermKeepsItsRowsWithoutFailingTheDomain() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.gradesAnswer = { if (it.id == 40) offline() else listOf(grade(it.id, it.id)) }
+        repository.sync()
+
+        assertNull(status(SyncDomain.Grades).failure)
+        assertEquals(1, repository.gradesFor(40).first().size)
+    }
+
+    @Test
+    fun examsAndHolidaysUseTheSchoolYear() = runBlocking {
+        paired()
+
+        repository.sync()
+
+        val year = LocalDate.of(2026, 9, 1) to LocalDate.of(2027, 8, 31)
+        assertEquals(year, remote.lastExamRange)
+        assertEquals(year, remote.lastVacationRange)
+    }
+
+    @Test
+    fun withoutAConstituentIdItsTwoCallsAreSkipped() = runBlocking {
+        remote.account = remote.account.copy(constituentUnit = null)
+        paired()
+
+        repository.sync()
+
+        assertEquals(0, remote.luckyNumberCalls + remote.vacationsCalls)
+        val domains = repository.syncStatus.first().map { it.domain }
+        assertFalse(SyncDomain.LuckyNumber in domains)
+        assertFalse(SyncDomain.DaysOff in domains)
+    }
+
+    @Test
+    fun aFirstSyncOfflineKeepsTheAccountAndRecordsWhy() = runBlocking {
+        paired()
+        remote.accountsAnswer = { offline() }
+        remote.gradesAnswer = { offline() }
+        remote.timetableAnswer = { _, _ -> offline() }
+        remote.attendanceAnswer = { _, _ -> offline() }
+
+        repository.sync()
+
+        assertNotNull(repository.account.first())
+        assertEquals(SyncFailure.Network, status(SyncDomain.Grades).failure)
+    }
+
+    @Test
+    fun signingOutEmptiesEveryTable() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        repository.signOut()
+
+        ALL_TABLES.forEach { assertEquals(it, 0, tableCount(it)) }
+    }
+
+    @Test
+    fun pairingAgainEmptiesEveryCache() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        paired()
+
+        (ALL_TABLES - listOf("account", "period")).forEach { assertEquals(it, 0, tableCount(it)) }
+    }
+
+    @Test
+    fun sampleDataFillsEveryTable() = runBlocking {
+        repository.loadSampleData()
+
+        ALL_TABLES.forEach { assertTrue(it, tableCount(it) > 0) }
+    }
+
+    @Test
+    fun ensureMonthFillsThatMonth() = runBlocking {
+        paired()
+        val day = LocalDate.of(2026, 9, 15)
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1, day)) }
+        remote.attendanceAnswer = { _, _ -> listOf(presence(1, day)) }
+
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals(LocalDate.of(2026, 9, 1) to LocalDate.of(2026, 9, 30), remote.lastTimetableRange)
+        assertEquals(LocalDate.of(2026, 9, 1) to LocalDate.of(2026, 9, 30), remote.lastAttendanceRange)
+        assertEquals(1, repository.lessons(day, day).first().size)
+        assertEquals(1, repository.attendance.first().size)
+    }
+
+    @Test
+    fun ensureMonthKeepsTheCacheOnFailure() = runBlocking {
+        val day = LocalDate.of(2026, 9, 15)
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1, day)) }
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        remote.timetableAnswer = { _, _ -> offline() }
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals(1, repository.lessons(day, day).first().size)
+    }
+
+    @Test
+    fun ensureMonthDoesNothingForSampleData() = runBlocking {
+        repository.loadSampleData()
+
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals(0, remote.timetableCalls + remote.attendanceCalls)
+    }
+
+    private companion object {
+        val ALL_TABLES = listOf(
+            "account", "period", "grade", "lesson", "attendance", "sync_status",
+            "term_summary", "behaviour_grade", "exam", "lucky_number", "day_off", "presence_month",
+        )
+    }
+
+    @Test
+    fun aSplitLessonSharingAnIdKeepsBothRows() = runBlocking {
+        val substitution = RemoteSubstitution(id = 10, change = RemoteChange(id = 1, type = 1))
+        paired()
+        remote.timetableAnswer = { _, _ ->
+            listOf(
+                lesson(1).copy(change = RemoteChange(id = 1, type = 1), substitution = substitution),
+                lesson(1).copy(change = RemoteChange(id = 2, type = 2), substitution = substitution),
+            )
+        }
+        remote.timetableChangesAnswer = { listOf(RemoteScheduleChange(id = 2, subject = RemoteSubject(6, "Fizyka"))) }
+
+        repository.sync()
+
+        val rows = repository.lessons(today, today).first()
+        assertEquals(listOf("Matematyka", "Fizyka"), rows.sortedBy { it.changeId }.map { it.subjectName })
+    }
+
+    @Test
+    fun aFailedChangesFetchFailsTheTimetableAndKeepsItsRows() = runBlocking {
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1)) }
+        repository.sync()
+
+        remote.timetableChangesAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(SyncFailure.Network, status(SyncDomain.Timetable).failure)
+        assertEquals(1, repository.lessons(today, today).first().size)
+    }
+
+    @Test
+    fun ensureMonthAppliesChangesToo() = runBlocking {
+        val day = LocalDate.of(2026, 9, 15)
+        paired()
+        remote.timetableAnswer = { _, _ -> listOf(lesson(1, day).copy(change = RemoteChange(id = 2, type = 2))) }
+        remote.timetableChangesAnswer = { listOf(RemoteScheduleChange(id = 2, subject = RemoteSubject(6, "Fizyka"))) }
+
+        repository.ensureMonth(YearMonth.of(2026, 9))
+
+        assertEquals("Fizyka", repository.lessons(day, day).first().single().subjectName)
+    }
+
+    @Test
+    fun anEmptyAnswerForAnOlderTermKeepsItsRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.gradesAnswer = { if (it.id == 41) listOf(grade(41, 41)) else emptyList() }
+        remote.termSummariesAnswer = { emptyList() }
+        remote.subjectAveragesAnswer = { emptyList() }
+        remote.behaviourAnswer = { emptyList() }
+        remote.presenceMonthsAnswer = { emptyList() }
+        repository.sync()
+
+        assertEquals(1, repository.gradesFor(40).first().size)
+        assertEquals(1, repository.termSummaries(40).first().size)
+        assertEquals(1, repository.behaviour(40).first().size)
+        assertEquals(1, repository.presenceMonths(40).first().size)
+    }
+
+    @Test
+    fun anEmptyAnswerForTheCurrentTermStillDeletes() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.gradesAnswer = { emptyList() }
+        repository.sync()
+
+        assertTrue(repository.gradesFor(41).first().isEmpty())
+    }
+
+    @Test
+    fun aResponseWithNoTermsKeepsTheCurrentOne() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.account = remote.account.copy(periods = emptyList())
+        repository.sync()
+
+        assertEquals(listOf(41), db.accountDao().periods().filter { it.isCurrent }.map { it.id })
+        assertFalse(repository.grades.first().isEmpty())
+    }
+
+    @Test
+    fun aFailureWithNoTermMarkedCurrentIsStillAFailure() = runBlocking {
+        paired()
+        db.openHelper.writableDatabase.execSQL("UPDATE period SET isCurrent = 0")
+        remote.accountsAnswer = { offline() }
+        remote.gradesAnswer = { offline() }
+
+        repository.sync()
+
+        assertEquals(SyncFailure.Network, status(SyncDomain.Grades).failure)
+    }
+
+    @Test
+    fun aDatabaseWithNoTermsRecordsNoSuccessForTermDomains() = runBlocking {
+        remote.account = remote.account.copy(periods = emptyList())
+        paired()
+
+        repository.sync()
+
+        assertFalse(SyncDomain.Grades in repository.syncStatus.first().map { it.domain })
+    }
+
+    private fun FakeRemote.goOffline() {
+        accountsAnswer = { offline() }
+        gradesAnswer = { offline() }
+        timetableAnswer = { _, _ -> offline() }
+        timetableChangesAnswer = { offline() }
+        attendanceAnswer = { _, _ -> offline() }
+        termSummariesAnswer = { offline() }
+        subjectAveragesAnswer = { offline() }
+        behaviourAnswer = { offline() }
+        presenceMonthsAnswer = { offline() }
+        examsAnswer = { offline() }
+        vacationsAnswer = { offline() }
+        luckyNumberAnswer = { offline() }
+    }
+
+    @Test
+    fun anUpgradedAccountOfflineRecoversOnceOnline() = runBlocking {
+        paired()
+        val upgraded = db.accountDao().account()!!.copy(constituentId = null, journalStart = null, journalEnd = null)
+        db.accountDao().update(upgraded, db.accountDao().periods())
+        remote.goOffline()
+
+        repository.sync()
+
+        assertNotNull(repository.account.first())
+        val offlineDomains = listOf(
+            SyncDomain.Grades, SyncDomain.TermGrades, SyncDomain.Behaviour, SyncDomain.Timetable,
+            SyncDomain.Attendance, SyncDomain.AttendanceStats, SyncDomain.Exams,
+        )
+        offlineDomains.forEach { assertEquals(it.name, SyncFailure.Network, status(it).failure) }
+        assertEquals(0, remote.luckyNumberCalls + remote.vacationsCalls)
+
+        remote.accountsAnswer = { listOf(remote.account) }
+        answerEverything()
+        repository.sync()
+
+        SyncDomain.entries.forEach { assertNull(it.name, status(it).failure) }
+        assertEquals(99, repository.account.first()?.constituentId)
+    }
+
+    @Test
+    fun anOfflineSyncBacksOffOnlyOnce() = runBlocking {
+        paired()
+        remote.goOffline()
+
+        repository.sync()
+
+        assertEquals(listOf(10L, 20L), waited)
     }
 }

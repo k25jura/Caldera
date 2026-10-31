@@ -23,6 +23,9 @@ interface AccountDao {
     @Query("SELECT * FROM period ORDER BY id")
     suspend fun periods(): List<PeriodEntity>
 
+    @Query("SELECT * FROM period ORDER BY id")
+    fun observePeriods(): Flow<List<PeriodEntity>>
+
     @Upsert
     suspend fun upsertAccount(account: AccountEntity)
 
@@ -35,11 +38,18 @@ interface AccountDao {
     @Query("DELETE FROM period")
     suspend fun deletePeriods()
 
+    @Query("UPDATE period SET isCurrent = 0")
+    suspend fun clearCurrentPeriod()
+
+    /**
+     * Keeps terms VULCAN no longer lists: it may list only the current one, and their grades must
+     * stay. An answer listing none leaves the current term alone, or every kept grade would hide.
+     */
     @Transaction
-    suspend fun replace(account: AccountEntity, periods: List<PeriodEntity>) {
+    suspend fun update(account: AccountEntity, periods: List<PeriodEntity>) {
         deleteAccount()
-        deletePeriods()
         upsertAccount(account)
+        if (periods.isNotEmpty()) clearCurrentPeriod()
         upsertPeriods(periods)
     }
 }
@@ -102,7 +112,7 @@ interface LessonDao {
 @Dao
 interface AttendanceDao {
 
-    @Query("SELECT * FROM attendance ORDER BY date DESC, lessonNumber DESC")
+    @Query("SELECT * FROM attendance ORDER BY date DESC, position DESC")
     fun observeAll(): Flow<List<AttendanceEntity>>
 
     @Upsert
@@ -143,4 +153,127 @@ interface SyncStatusDao {
     @Transaction
     suspend fun recordFailure(domain: SyncDomain, failure: SyncFailure, detail: String?) =
         upsert(SyncStatusEntity(domain, get(domain)?.lastSuccessAt, failure, detail))
+}
+
+@Dao
+interface TermSummaryDao {
+
+    @Query("SELECT * FROM term_summary WHERE periodId = :periodId ORDER BY position, subjectName")
+    fun observeForPeriod(periodId: Int): Flow<List<TermSummaryEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<TermSummaryEntity>)
+
+    @Query("DELETE FROM term_summary WHERE periodId = :periodId")
+    suspend fun deleteForPeriod(periodId: Int)
+
+    @Query("DELETE FROM term_summary")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPeriod(periodId: Int, rows: List<TermSummaryEntity>) {
+        deleteForPeriod(periodId)
+        upsert(rows)
+    }
+}
+
+@Dao
+interface BehaviourGradeDao {
+
+    @Query("SELECT * FROM behaviour_grade WHERE periodId = :periodId ORDER BY createdAt DESC, id DESC")
+    fun observeForPeriod(periodId: Int): Flow<List<BehaviourGradeEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<BehaviourGradeEntity>)
+
+    @Query("DELETE FROM behaviour_grade WHERE periodId = :periodId")
+    suspend fun deleteForPeriod(periodId: Int)
+
+    @Query("DELETE FROM behaviour_grade")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPeriod(periodId: Int, rows: List<BehaviourGradeEntity>) {
+        deleteForPeriod(periodId)
+        upsert(rows)
+    }
+}
+
+@Dao
+interface PresenceMonthDao {
+
+    @Query("SELECT * FROM presence_month WHERE periodId = :periodId ORDER BY month")
+    fun observeForPeriod(periodId: Int): Flow<List<PresenceMonthEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<PresenceMonthEntity>)
+
+    @Query("DELETE FROM presence_month WHERE periodId = :periodId")
+    suspend fun deleteForPeriod(periodId: Int)
+
+    @Query("DELETE FROM presence_month")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceForPeriod(periodId: Int, rows: List<PresenceMonthEntity>) {
+        deleteForPeriod(periodId)
+        upsert(rows)
+    }
+}
+
+@Dao
+interface ExamDao {
+
+    @Query("SELECT * FROM exam ORDER BY deadline, id")
+    fun observeAll(): Flow<List<ExamEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<ExamEntity>)
+
+    @Query("DELETE FROM exam")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(rows: List<ExamEntity>) {
+        deleteAll()
+        upsert(rows)
+    }
+}
+
+@Dao
+interface DayOffDao {
+
+    @Query("SELECT * FROM day_off ORDER BY start, id")
+    fun observeAll(): Flow<List<DayOffEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<DayOffEntity>)
+
+    @Query("DELETE FROM day_off")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(rows: List<DayOffEntity>) {
+        deleteAll()
+        upsert(rows)
+    }
+}
+
+@Dao
+interface LuckyNumberDao {
+
+    @Query("SELECT number FROM lucky_number WHERE day = :day")
+    fun observe(day: LocalDate): Flow<Int?>
+
+    @Upsert
+    suspend fun upsert(rows: List<LuckyNumberEntity>)
+
+    @Query("DELETE FROM lucky_number")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(rows: List<LuckyNumberEntity>) {
+        deleteAll()
+        upsert(rows)
+    }
 }

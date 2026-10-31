@@ -19,6 +19,7 @@ import java.time.LocalTime
 data class RemoteSubject(
     @SerialName("Id") val id: Int,
     @SerialName("Name") val name: String,
+    @SerialName("Position") val position: Int = 0,
 )
 
 @Serializable
@@ -31,6 +32,7 @@ data class RemoteEmployee(
 data class RemoteGradeCategory(
     @SerialName("Id") val id: Int? = null,
     @SerialName("Name") val name: String? = null,
+    @SerialName("Code") val code: String? = null,
 )
 
 @Serializable
@@ -41,6 +43,7 @@ data class RemoteGradeColumn(
     @SerialName("Weight") val weight: Double,
     @SerialName("Subject") val subject: RemoteSubject,
     @SerialName("Category") val category: RemoteGradeCategory? = null,
+    @SerialName("Color") val color: Int = 0,
 )
 
 @Serializable
@@ -55,6 +58,11 @@ data class RemoteGrade(
     val createdAt: LocalDate? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
     @SerialName("Column") val column: RemoteGradeColumn,
+    @SerialName("ModifiedAt")
+    @JsonNames("DateModify")
+    @Serializable(with = HebeOptionalDateSerializer::class)
+    val modifiedAt: LocalDate? = null,
+    @SerialName("CorrectedGrade") val correctedGrade: RemoteGrade? = null,
 )
 
 @Serializable
@@ -75,6 +83,13 @@ data class RemoteDistribution(
 )
 
 @Serializable
+data class RemoteChange(
+    @SerialName("Type") val type: Int? = null,
+    @SerialName("Separation") val separation: Boolean = false,
+    @SerialName("Id") val id: Int? = null,
+)
+
+@Serializable
 data class RemoteSubstitution(
     @SerialName("PupilNote") val pupilNote: String? = null,
     @SerialName("Reason") val reason: String? = null,
@@ -82,6 +97,14 @@ data class RemoteSubstitution(
     @SerialName("Subject") val subject: RemoteSubject? = null,
     @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
     @SerialName("ClassAbsence") val classAbsence: Boolean = false,
+    @SerialName("Change") val change: RemoteChange? = null,
+    @SerialName("Distribution") val distribution: RemoteDistribution? = null,
+    @SerialName("TimeSlot") val timeSlot: RemoteTimeSlot? = null,
+    @SerialName("ChangeDateAt")
+    @Serializable(with = HebeOptionalDateSerializer::class)
+    val changeDate: LocalDate? = null,
+    @SerialName("TeacherAbsenceEffectName") val effect: String? = null,
+    @SerialName("Id") val id: Int? = null,
 )
 
 @Serializable
@@ -99,6 +122,7 @@ data class RemoteLesson(
     @SerialName("Distribution") val distribution: RemoteDistribution? = null,
     @SerialName("Substitution") val substitution: RemoteSubstitution? = null,
     @SerialName("Visible") val visible: Boolean = true,
+    @SerialName("Change") val change: RemoteChange? = null,
 )
 
 @Serializable
@@ -109,6 +133,7 @@ data class RemotePresenceType(
     @SerialName("Absence") val absence: Boolean = false,
     @SerialName("Late") val late: Boolean = false,
     @SerialName("AbsenceJustified") val absenceJustified: Boolean = false,
+    @SerialName("LegalAbsence") val legalAbsence: Boolean = false,
 )
 
 @Serializable
@@ -124,4 +149,107 @@ data class RemoteAttendance(
     @SerialName("Subject") val subject: RemoteSubject? = null,
     @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
     @SerialName("PresenceType") val presenceType: RemotePresenceType? = null,
+    @SerialName("Distribution") val distribution: RemoteDistribution? = null,
+)
+
+/**
+ * One change to the timetable, linked by [id] to a lesson's `Change.Id`. It is the only place a
+ * substitute's subject, teacher and group appear: a split lesson's rows all carry the same
+ * `Substitution`, so the lesson itself cannot describe them.
+ */
+@Serializable
+data class RemoteScheduleChange(
+    @SerialName("Id") val id: Int,
+    @SerialName("Subject") val subject: RemoteSubject? = null,
+    @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
+    @SerialName("Room") val room: RemoteRoom? = null,
+    @SerialName("Distribution") val distribution: RemoteDistribution? = null,
+    @SerialName("PupilNote") val pupilNote: String? = null,
+    @SerialName("Reason") val reason: String? = null,
+    @SerialName("TeacherAbsenceEffectName") val effect: String? = null,
+)
+
+@Serializable
+data class RemoteTermSummary(
+    @SerialName("Id") val id: Int,
+    @SerialName("PeriodId") val periodId: Int,
+    @SerialName("Subject") val subject: RemoteSubject,
+    @SerialName("Entry_1") val entry1: String? = null,
+    @SerialName("Entry_2") val entry2: String? = null,
+)
+
+@Serializable
+data class RemoteSubjectAverage(
+    @SerialName("Id") val id: Int,
+    @SerialName("PeriodId") val periodId: Int,
+    @SerialName("Subject") val subject: RemoteSubject,
+    @SerialName("Average") val average: String? = null,
+)
+
+@Serializable
+data class RemoteBehaviourColumn(
+    @SerialName("PeriodId") val periodId: Int? = null,
+    @SerialName("Name") val name: String? = null,
+)
+
+/** Every field but the id is optional: no real row has been seen, only that the request succeeds. */
+@Serializable
+data class RemoteBehaviourGrade(
+    @SerialName("Id") val id: Int,
+    @SerialName("Content") val content: String? = null,
+    @SerialName("Comment") val comment: String? = null,
+    @SerialName("CreatedAt")
+    @JsonNames("DateCreated")
+    @Serializable(with = HebeDateSerializer::class)
+    val createdAt: LocalDate? = null,
+    @SerialName("Creator") val creator: RemoteEmployee? = null,
+    @SerialName("Column") val column: RemoteBehaviourColumn? = null,
+)
+
+@Serializable
+data class RemoteExam(
+    @SerialName("Id") val id: Int,
+    @SerialName("Type") val type: String = "",
+    @SerialName("Content") val content: String = "",
+    @SerialName("DeadlineAt")
+    @JsonNames("Deadline")
+    @Serializable(with = HebeDateSerializer::class)
+    val deadline: LocalDate,
+    @SerialName("CreatedAt")
+    @JsonNames("DateCreated")
+    @Serializable(with = HebeOptionalDateSerializer::class)
+    val createdAt: LocalDate? = null,
+    @SerialName("ModifiedAt")
+    @JsonNames("DateModify")
+    @Serializable(with = HebeOptionalDateSerializer::class)
+    val modifiedAt: LocalDate? = null,
+    @SerialName("Creator") val creator: RemoteEmployee? = null,
+    @SerialName("Subject") val subject: RemoteSubject,
+)
+
+@Serializable
+data class RemoteLuckyNumber(
+    @SerialName("Day") @Serializable(with = HebeDateSerializer::class) val day: LocalDate,
+    @SerialName("Number") val number: Int,
+)
+
+@Serializable
+data class RemoteVacation(
+    @SerialName("Id") val id: Int,
+    @SerialName("Name") val name: String,
+    @SerialName("From") @Serializable(with = HebeDateSerializer::class) val from: LocalDate,
+    @SerialName("To") @Serializable(with = HebeDateSerializer::class) val to: LocalDate,
+)
+
+@Serializable
+data class RemotePresenceMonth(
+    @SerialName("PeriodId") val periodId: Int,
+    @SerialName("Month") val month: Int,
+    @SerialName("PresencePercentage") val percentage: Double? = null,
+    @SerialName("Absences") val absences: Int = 0,
+    @SerialName("AbsencesJustified") val absencesJustified: Int = 0,
+    @SerialName("LateArrivals") val lateArrivals: Int = 0,
+    @SerialName("LateArrivalsJustified") val lateArrivalsJustified: Int = 0,
+    @SerialName("Exemptions") val exemptions: Int = 0,
+    @SerialName("AbsencesDueToSchool") val absencesDueToSchool: Int = 0,
 )

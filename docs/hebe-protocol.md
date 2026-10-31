@@ -59,17 +59,83 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Domain | Path | Extra query |
 |---|---|---|
 | Grades | `mobile/grade/byPupil` | `unitId`, `pupilId`, `periodId` |
+| Term grades | `mobile/grade/summary/byPupil` | `unitId`, `pupilId`, `periodId` |
+| Subject averages | `mobile/grade/average/byPupil` | `unitId`, `pupilId`, `periodId` |
+| Behaviour | `mobile/grade/behaviour/byPupil` | `unitId`, `pupilId`, `periodId` |
 | Timetable | `mobile/schedule/withchanges/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| Timetable changes | `mobile/schedule/changes/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Attendance | `mobile/lesson/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| Monthly attendance | `mobile/presence/stats/perMonth` | `pupilId`, `periodId` |
+| Tests | `mobile/exam/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| Lucky number | `mobile/school/lucky` | `pupilId`, `constituentId`, `day` |
+| Holidays | `mobile/school/vacation` | `pupilId`, `constituentId`, `dateFrom`, `dateTo` |
 
-A substitution on a lesson overrides its subject, room and teacher field by field. `ClassAbsence`
-means the lesson is cancelled. Attendance with no `PresenceType` is unmarked, not attended.
+`constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
+`unitId`, which iris does not send either.
 
-**The parsers have not met real data for these three shapes.** Only the raw grades request has run
-against the live server, and its fields were never inspected. iris (2025) and wulkanowy/sdk (2024)
-spell several fields differently, so the models accept both: `CreatedAt` or `DateCreated`, `DateAt`
-or `Date`, `DayAt` or `Day`, `StartAt` or `Start`, with dates as a string or an object. A shape
-matching neither fails that domain visibly and leaves its cached rows alone.
+## Observed on a real account, 2026-10-30
+
+Recorded on a Pixel 8 Pro with a throwaway test inside the app, because the key belongs to the app's
+process. It logged field names, types and flags, plus values for a short list of non-personal
+fields. All of these endpoints answered status 0.
+
+**Account.** `Periods` listed one term in `mode` 1, 2, 3 and with no mode, so a school may list only
+the current term. `Journal.StartAt` and `EndAt` give the school year. `Unit.DisplayName` can contain
+a doubled "im. im." that `Unit.Name` and `Unit.Patron` do not. `Capabilities` here were `REGULAR`,
+`AVG_ENABLED`, `POINTS_ENABLED`, `LESSONS_VISIBLE`, `PLANNED_VISIBLE`, `LUCKY_NUMBERS`,
+`QUESTIONNAIRES`, `ANNOUNCEMENTS` and `SELF_HOSTED`.
+
+**Grades.** `Column.Color` is an RGB int, and 0 means none was set (21 of 33 here). `Value` is null
+for `nb`, `np` and `+`. `CorrectedGrade` is a whole grade nested inside the original, in the same
+column and created later. It is not a top-level row. Replacing the original with it matches
+`Average` on 14 of 14 subjects, against 13 of 14 without it. `Average` is text in the form `4,50`.
+
+**Term grades.** Summary rows exist for every subject with `Entry_1`, `Entry_2` and `Entry_3` all
+null. wulkanowy/sdk and szkolny-android read `Entry_1` as proposed and `Entry_2` as final. This has
+not been seen with values. Behaviour answered with no rows, so its shape is unknown.
+
+**Timetable.** `Change.Type` is 1 exempted, 2 substituted, 3 moved and 4 class absent. It appears at
+the top level and again under `Substitution.Change`, and the two can differ, so the top level is
+read first.
+
+- `Substitution.Subject`, `Room` and `TeacherPrimary` were null on all 14 rows, because the top-level
+  row already holds the replacement.
+- A moved lesson sets `Substitution.ChangeDateAt` and `Substitution.TimeSlot`, and can arrive with a
+  `DateAt` before the requested range.
+- `Change.Separation` marks a lesson split between groups. It arrives as two rows of one lesson, with
+  the same `Id`, `Substitution`, subject, teacher and room, differing only in `Change.Id` and
+  `Change.Type`. One group's lesson is off (type 1) and the other's is substituted (type 2), and the
+  two groups do not overlap.
+- `TeacherAbsenceEffectName` explains the change, for example "Czytelnia" or "Uczniowie przychodzą
+  później".
+- `Event` was null throughout, even on a day taken up by a trip. That day's lessons came as class
+  absences, and the trip itself is in `mobile/trips/byPupil`.
+
+`mobile/schedule/changes/byPupil` is the only source of a change's own subject, teacher, group and
+effect. Its `Id` equals the lesson's `Change.Id`, and `ScheduleId` the lesson's `Id`. On a type 2 row
+the subject and teacher differ from the plan. It also returned a row whose `ScheduleId` was not on
+the pupil's timetable, so it adds detail to `withchanges` rows rather than replacing them.
+
+**Attendance.** `TimeSlot.Position` is the lesson's number. `LessonNumber` never matched it in 29
+rows, so it means something else. Joining attendance to the timetable on date and `Position` matched
+28 of 29. Over a whole term, only `obecność` (`●`) and `nieob. uspraw.` (`u`) appeared. Lateness,
+exemptions and school reasons have not been seen.
+
+**Monthly attendance.** `perMonth` returns a row with `Month` 0 holding the term total, beside one
+row per real month, so summing the rows counts everything twice. The total's `PresencePercentage`
+equals present lessons over all marked lessons.
+
+**Unavailable here.** `mobile/announcements/byPupil` answers 404. `mobile/lesson/planned/byPupil`
+returned no rows despite `PLANNED_VISIBLE`.
+
+## Verified through the app, 2026-10-31
+
+A real account upgraded from schema 1 to 2 on a Pixel 8 Pro with its pairing intact, and all nine
+sync domains recorded success. Subject averages from corrected grades matched VULCAN on 14 of 14
+subjects, and term attendance matched its 74.42%. All 9 rows of a day with two split lessons were
+stored with the right subject, teacher and group. Behaviour, term entries and the lucky number had
+no real values to store: there were no behaviour rows, every `Entry_*` was null, and the check ran on
+a Saturday with no number.
 
 ## Bugs deliberately not ported
 

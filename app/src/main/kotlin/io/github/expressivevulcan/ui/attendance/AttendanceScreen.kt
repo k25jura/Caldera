@@ -126,6 +126,9 @@ private fun statusLabel(status: AttendanceStatus): String = stringResource(
         AttendanceStatus.Absent -> R.string.attendance_status_absent
         AttendanceStatus.Excused -> R.string.attendance_status_excused
         AttendanceStatus.Late -> R.string.attendance_status_late
+        AttendanceStatus.ExcusedLate -> R.string.attendance_status_excused_late
+        AttendanceStatus.Exempt -> R.string.attendance_status_exempt
+        AttendanceStatus.SchoolReason -> R.string.attendance_status_school_reason
         AttendanceStatus.Other -> R.string.attendance_status_other
         AttendanceStatus.Unmarked -> R.string.attendance_not_marked
     },

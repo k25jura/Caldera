@@ -119,4 +119,14 @@ class TodayUiStateTest {
     fun `grades with no date are not new`() {
         assertTrue(todayUiState(emptyList(), listOf(grade(1, createdAt = null)), at(9)).newGrades.isEmpty())
     }
+
+    @Test
+    fun `a moved lesson is not next`() {
+        val moved = lesson(1, status = LessonStatus.Moved, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
+        val after = lesson(2, start = LocalTime.of(9, 0), end = LocalTime.of(9, 45))
+
+        val state = todayUiState(listOf(moved, after), emptyList(), TODAY.atTime(7, 0))
+
+        assertEquals(2, state.next?.lesson?.id)
+    }
 }

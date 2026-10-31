@@ -89,6 +89,9 @@
     <string name="timetable_empty">Brak lekcji w ciągu najbliższych dwóch tygodni.</string>
     <string name="lesson_cancelled">Odwołana</string>
     <string name="lesson_changed">Zmiana</string>
+    <string name="lesson_substituted">Zastępstwo</string>
+    <string name="lesson_moved">Przeniesiona</string>
+    <string name="lesson_moved_here">Przeniesiona tutaj</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Nie ma jeszcze wpisów frekwencji.</string>
@@ -99,5 +102,8 @@
     <string name="attendance_status_absent">Nieobecność</string>
     <string name="attendance_status_excused">Usprawiedliwiona</string>
     <string name="attendance_status_late">Spóźnienie</string>
+    <string name="attendance_status_excused_late">Spóźnienie usprawiedliwione</string>
+    <string name="attendance_status_exempt">Zwolnienie</string>
+    <string name="attendance_status_school_reason">Przyczyny szkolne</string>
     <string name="attendance_status_other">Inne</string>
 </resources>

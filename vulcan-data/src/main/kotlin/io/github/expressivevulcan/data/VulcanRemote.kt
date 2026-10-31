@@ -5,8 +5,16 @@ import io.github.expressivevulcan.hebe.HebeClient
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Registration
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemotePresenceMonth
+import io.github.expressivevulcan.hebe.RemoteScheduleChange
+import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteTermSummary
+import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -22,7 +30,15 @@ interface VulcanRemote {
     suspend fun accounts(tenantUrl: String): List<Account>
     suspend fun grades(account: Account, period: Period): List<RemoteGrade>
     suspend fun timetable(account: Account, from: LocalDate, to: LocalDate): List<RemoteLesson>
+    suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate): List<RemoteScheduleChange>
     suspend fun attendance(account: Account, from: LocalDate, to: LocalDate): List<RemoteAttendance>
+    suspend fun termSummaries(account: Account, period: Period): List<RemoteTermSummary>
+    suspend fun subjectAverages(account: Account, period: Period): List<RemoteSubjectAverage>
+    suspend fun behaviour(account: Account, period: Period): List<RemoteBehaviourGrade>
+    suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam>
+    suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation>
+    suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber?
+    suspend fun presenceMonths(account: Account, period: Period): List<RemotePresenceMonth>
     suspend fun forgetDevice()
 }
 
@@ -51,8 +67,26 @@ class HebeRemote(
     override suspend fun timetable(account: Account, from: LocalDate, to: LocalDate) =
         client().timetable(account, from, to)
 
+    override suspend fun timetableChanges(account: Account, from: LocalDate, to: LocalDate) =
+        client().timetableChanges(account, from, to)
+
     override suspend fun attendance(account: Account, from: LocalDate, to: LocalDate) =
         client().attendance(account, from, to)
+
+    override suspend fun termSummaries(account: Account, period: Period) = client().termSummaries(account, period)
+
+    override suspend fun subjectAverages(account: Account, period: Period) = client().subjectAverages(account, period)
+
+    override suspend fun behaviour(account: Account, period: Period) = client().behaviour(account, period)
+
+    override suspend fun exams(account: Account, from: LocalDate, to: LocalDate) = client().exams(account, from, to)
+
+    override suspend fun vacations(account: Account, from: LocalDate, to: LocalDate) =
+        client().vacations(account, from, to)
+
+    override suspend fun luckyNumber(account: Account, day: LocalDate) = client().luckyNumber(account, day)
+
+    override suspend fun presenceMonths(account: Account, period: Period) = client().presenceMonths(account, period)
 
     override suspend fun forgetDevice() = clientLock.withLock {
         withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete() }
