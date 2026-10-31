@@ -28,7 +28,16 @@ private val FAILURE_PRIORITY = listOf(
 )
 
 // Only these have screens, so a failure elsewhere must not put a banner over tabs that work.
-private val SHOWN_DOMAINS = setOf(SyncDomain.Grades, SyncDomain.Timetable, SyncDomain.Attendance)
+private val SHOWN_DOMAINS = setOf(
+    SyncDomain.Grades,
+    SyncDomain.TermGrades,
+    SyncDomain.Behaviour,
+    SyncDomain.Timetable,
+    SyncDomain.Attendance,
+    SyncDomain.AttendanceStats,
+    SyncDomain.Exams,
+    SyncDomain.LuckyNumber,
+)
 
 fun shellUiState(account: AccountEntity, statuses: List<SyncStatusEntity>, isSyncing: Boolean): ShellUiState {
     val shown = statuses.filter { it.domain in SHOWN_DOMAINS }

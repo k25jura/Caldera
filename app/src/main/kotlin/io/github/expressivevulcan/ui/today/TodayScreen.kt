@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
-import io.github.expressivevulcan.ui.components.GradeGlyph
+import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.SectionLabel
@@ -55,7 +55,7 @@ fun TodayScreen(
                             title = grade.subjectName,
                             subtitle = listOfNotNull(grade.columnName, grade.createdAt?.let { shortDate(it) })
                                 .joinToString(" · "),
-                            leading = { GradeGlyph(grade.content, grade.color) },
+                            leading = { GradeText(grade.content, grade.color) },
                         )
                     }
                 }

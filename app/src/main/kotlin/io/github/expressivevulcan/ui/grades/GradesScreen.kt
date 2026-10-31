@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.components.CountUpNumber
-import io.github.expressivevulcan.ui.components.GradeGlyph
+import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.pressScale
@@ -205,17 +205,17 @@ private fun ChipRow(grades: List<GradeEntity>, modifier: Modifier = Modifier) {
         val gap = ChipGap.roundToPx()
         val free = Constraints()
         val chips = subcompose("chips") {
-            preview.shown.forEach { GradeGlyph(it.content, it.color, small = true) }
+            preview.shown.forEach { GradeText(it.content, it.color, small = true) }
         }.map { it.measure(free) }
         val widestCount = subcompose("widest count") {
-            GradeGlyph(stringResource(R.string.grades_more, grades.size), color = null, small = true)
+            GradeText(stringResource(R.string.grades_more, grades.size), color = null, small = true)
         }.first().measure(free)
 
         val count = visibleChipCount(chips.map { it.width }, gap, widestCount.width, constraints.maxWidth, grades.size)
         val hidden = grades.size - count
         val more = if (hidden > 0) {
             subcompose("count") {
-                GradeGlyph(stringResource(R.string.grades_more, hidden), color = null, small = true)
+                GradeText(stringResource(R.string.grades_more, hidden), color = null, small = true)
             }.first().measure(free)
         } else {
             null
@@ -240,7 +240,7 @@ private fun GradeDetail(grade: GradeEntity, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        GradeGlyph(grade.content, grade.color)
+        GradeText(grade.content, grade.color)
         Column(Modifier.weight(1f)) {
             Text(
                 text = grade.columnName.ifEmpty { grade.categoryName.orEmpty() },

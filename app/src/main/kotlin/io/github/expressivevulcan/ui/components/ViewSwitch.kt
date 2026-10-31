@@ -1,0 +1,110 @@
+package io.github.expressivevulcan.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+private val SwitchHeight = 44.dp
+private val SwitchInset = 3.dp
+
+/** Options share the width. The pill moves in the draw phase, so sliding it rebuilds nothing. */
+@Composable
+fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val motion = MaterialTheme.motionScheme
+    val scheme = MaterialTheme.colorScheme
+    val position by animateFloatAsState(selected.toFloat(), motion.defaultSpatialSpec())
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = SwitchHeight)
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHigh)
+            .padding(SwitchInset),
+    ) {
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(1f / options.size)
+                    .graphicsLayer { translationX = size.width * position }
+                    .clip(CircleShape)
+                    .background(scheme.primary),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            options.forEachIndexed { index, label ->
+                val color by animateColorAsState(
+                    targetValue = if (index == selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    animationSpec = motion.defaultEffectsSpec(),
+                )
+                Text(
+                    text = label,
+                    color = color,
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .testTag("view_switch_$index")
+                        .weight(1f)
+                        .selectable(
+                            selected = index == selected,
+                            interactionSource = null,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(index) },
+                        )
+                        .padding(horizontal = 8.dp, vertical = 9.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Views slide by the full width, the way the pill moved. Each keeps its state while it's away. */
+@Composable
+fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val views = rememberSaveableStateHolder()
+    AnimatedContent(
+        targetState = selected,
+        // Expressive springs overshoot, which would otherwise show the neighbouring view.
+        modifier = modifier.clipToBounds(),
+        transitionSpec = {
+            val direction = if (targetState > initialState) 1 else -1
+            slideInHorizontally(motion.defaultSpatialSpec()) { it * direction }
+                .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it * direction })
+        },
+        label = "view",
+    ) { view ->
+        views.SaveableStateProvider(view) { content(view) }
+    }
+}
