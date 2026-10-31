@@ -105,11 +105,26 @@ internal fun List<RemoteGrade>.toGradeEntities() = map { original ->
 
 // A change's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable. Its own row in
 // [changes] comes first, because a split lesson's rows all share one substitution.
+//
+// The timetable holds every group's changes for the pupil's lessons, so a change for a group outside
+// [ownGroups] is dropped and that lesson reads as planned. With no groups known nothing is dropped,
+// because hiding a real change is worse than showing another group's.
 internal fun List<RemoteLesson>.toLessonEntities(
     changes: List<RemoteScheduleChange> = emptyList(),
+    ownGroups: Set<String> = emptySet(),
 ): List<LessonEntity> {
     val changesById = changes.associateBy { it.id }
-    return filter { it.visible }.flatMap { lesson -> lesson.toEntities(changesById[lesson.change?.id]) }
+    fun RemoteLesson.detail() = changesById[change?.id]
+    fun RemoteLesson.isForAnotherGroup(): Boolean {
+        val group = (detail()?.distribution ?: substitution?.distribution)?.name
+        return ownGroups.isNotEmpty() && group != null && group !in ownGroups
+    }
+
+    return filter { it.visible }.groupBy { Triple(it.id, it.date, it.timeSlot?.position) }.values.flatMap { rows ->
+        val (others, mine) = rows.partition { it.isForAnotherGroup() }
+        mine.flatMap { it.toEntities(it.detail()) }
+            .ifEmpty { others.first().copy(change = null, substitution = null).toEntities(detail = null) }
+    }
 }
 
 private fun RemoteLesson.toEntities(detail: RemoteScheduleChange?): List<LessonEntity> {

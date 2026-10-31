@@ -21,7 +21,8 @@ Done means:
 
 - A real sync on the Pixel records success for every domain.
 - The existing pairing survives the upgrade, with no new token.
-- Lessons on 2 November 2026 read as cancelled or substituted, with their group, not as "changed".
+- Lessons on 2 November 2026 read as cancelled or substituted, not as "changed", and only for the
+  pupil's own group.
 - Attendance rows carry the lesson's real number.
 - Grades match VULCAN's average for all 14 subjects when corrections are applied.
 - All JVM and device tests pass.
@@ -38,7 +39,8 @@ the recording wins.
 | `Substitution.Subject` and `Room` were null on all 14 rows | The top-level row already holds the replacement, so field-by-field merging still works |
 | The nested `Change.Type` can differ from the top-level one (top 2, nested 1) | Read the top-level type first |
 | A split lesson is two rows of one lesson, identical except `Change.Id` and `Change.Type`, sharing one `Substitution` | The key includes `Change.Id`, and neither row can describe itself |
-| Each change's subject, teacher, group and effect are only in `schedule/changes`, whose `Id` is the lesson's `Change.Id` | Merge that row into its lesson. Keep both rows, labelled by group, because the group cannot decide which applies |
+| Each change's subject, teacher, group and effect are only in `schedule/changes`, whose `Id` is the lesson's `Change.Id` | Merge that row into its lesson |
+| A planned row's `Distribution` only ever named the pupil's own group, never the other one, across 346 rows | A pupil's groups come from their planned rows, and a change for any other group is dropped |
 | `TeacherAbsenceEffectName` holds text like "Czytelnia" | It explains cancellations, so it joins the note |
 | `CorrectedGrade` is the newer grade, nested inside the original | Applying it matched VULCAN's average on 14 of 14 subjects, against 13 of 14 without it |
 | `Column.Color` is an RGB int, and 0 on 21 of 33 grades | 0 means no colour |
@@ -70,7 +72,9 @@ are followed to the end of the chain.
   for a type this client does not know.
 - A moved lesson produces two rows. The original date gets `Moved` with `movedTo`, and the new date
   and slot get `MovedHere` with `movedFrom`.
-- `changeGroup` holds the group of the lesson's own change.
+- `changeGroup` holds the group of the lesson's own change. A change for a group outside the pupil's
+  own is dropped, so that lesson reads as planned, and only the pupil's row of a split lesson stays.
+  A change with no group applies to everyone. With no groups known yet, nothing is dropped.
 - `note` is the first non-blank of `PupilNote`, `TeacherAbsenceEffectName` and `Reason`, preferring
   the lesson's own change row over the substitution.
 
