@@ -118,10 +118,24 @@ the pupil's timetable, so it adds detail to `withchanges` rows rather than repla
 
 **Attendance.** `TimeSlot.Position` is the lesson's number. `LessonNumber` never matched it in 29
 rows, so it means something else. Joining attendance to the timetable on date and `Position` matched
-28 of 29. Only plain presence (`obecność`) appeared.
+28 of 29. Over a whole term, only `obecność` (`●`) and `nieob. uspraw.` (`u`) appeared. Lateness,
+exemptions and school reasons have not been seen.
+
+**Monthly attendance.** `perMonth` returns a row with `Month` 0 holding the term total, beside one
+row per real month, so summing the rows counts everything twice. The total's `PresencePercentage`
+equals present lessons over all marked lessons.
 
 **Unavailable here.** `mobile/announcements/byPupil` answers 404. `mobile/lesson/planned/byPupil`
 returned no rows despite `PLANNED_VISIBLE`.
+
+## Verified through the app, 2026-10-31
+
+A real account upgraded from schema 1 to 2 on a Pixel 8 Pro with its pairing intact, and all nine
+sync domains recorded success. Subject averages from corrected grades matched VULCAN on 14 of 14
+subjects, and term attendance matched its 74.42%. All 9 rows of a day with two split lessons were
+stored with the right subject, teacher and group. Behaviour, term entries and the lucky number had
+no real values to store: there were no behaviour rows, every `Entry_*` was null, and the check ran on
+a Saturday with no number.
 
 ## Bugs deliberately not ported
 
