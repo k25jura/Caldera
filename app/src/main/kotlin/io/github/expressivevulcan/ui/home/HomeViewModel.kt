@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
@@ -12,6 +13,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
 import io.github.expressivevulcan.ui.attendance.attendancePercent
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
@@ -29,6 +31,7 @@ import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -56,6 +59,7 @@ sealed interface HomeEvent {
     data object Refresh : HomeEvent
     data object SignOut : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
+    data class SelectTerm(val periodId: Int) : HomeEvent
 }
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -86,11 +90,29 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths)
     }
 
+    private val selectedTermId = MutableStateFlow<Int?>(null)
+
+    // A term that disappears can't strand the page: the current one takes over.
+    private val selectedTerm = combine(repository.periods, repository.currentPeriod, selectedTermId) { terms, current, id ->
+        terms.firstOrNull { it.id == id } ?: current
+    }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val termRows = selectedTerm.flatMapLatest { term ->
+        if (term == null) {
+            flowOf(TermRows())
+        } else {
+            combine(repository.gradesFor(term.id), repository.termSummaries(term.id), repository.behaviour(term.id)) { grades, summaries, behaviour ->
+                TermRows(term, grades, summaries, behaviour)
+            }
+        }
+    }
+
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     /** Null only before the first read from Room or just after signing out. */
     val state: StateFlow<HomeUiState?> =
-        combine(rows, repository.isSyncing, now, months.loads) { rows, isSyncing, now, loads ->
+        combine(rows, repository.isSyncing, now, months.loads, termRows) { rows, isSyncing, now, loads, term ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
                 val timetable = timetableUiState(
@@ -107,7 +129,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
                     today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
-                    grades = gradesUiState(rows.grades),
+                    grades = gradesUiState(term.grades, rows.terms, term.term, term.summaries, term.behaviour),
                     timetable = timetable,
                     attendance = attendanceUiState(
                         rows = rows.attendance,
@@ -148,6 +170,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 container.sync.signOut()
             }
             is HomeEvent.ShowMonth -> months.show(event.month)
+            is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
         }
     }
 
@@ -162,6 +185,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val attendance: List<AttendanceEntity>,
         val statuses: List<SyncStatusEntity>,
         val presenceMonths: List<PresenceMonthEntity>,
+    )
+
+    private data class TermRows(
+        val term: PeriodEntity? = null,
+        val grades: List<GradeEntity> = emptyList(),
+        val summaries: List<TermSummaryEntity> = emptyList(),
+        val behaviour: List<BehaviourGradeEntity> = emptyList(),
     )
 
     private companion object {

@@ -103,7 +103,13 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
         },
         entryProvider = entryProvider {
             entry<Route.Home> {
-                state?.let { HomeShell(it, home::onEvent, onOpenAccount = { backStack.pushIfNew(Route.Account) }) }
+                state?.let { HomeShell(
+                        state = it,
+                        onEvent = home::onEvent,
+                        onOpenAccount = { backStack.pushIfNew(Route.Account) },
+                        onOpenSubject = {},
+                        onOpenBehaviour = {},
+                    ) }
             }
             entry<Route.Account> {
                 state?.let {

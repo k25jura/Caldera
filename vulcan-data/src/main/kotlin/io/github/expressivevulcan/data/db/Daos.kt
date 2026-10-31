@@ -70,6 +70,9 @@ interface GradeDao {
     @Query("SELECT * FROM grade WHERE periodId = :periodId ORDER BY subjectName, createdAt DESC, id DESC")
     fun observeForPeriod(periodId: Int): Flow<List<GradeEntity>>
 
+    @Query("SELECT * FROM grade ORDER BY subjectName, createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<GradeEntity>>
+
     @Upsert
     suspend fun upsert(grades: List<GradeEntity>)
 

@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.navigation
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -74,22 +75,18 @@ class AppNavigationTest {
     }
 
     @Test
-    fun switchingTabsKeepsAnExpandedSubject() {
+    fun switchingTabsKeepsTheChosenView() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
-        compose.onNodeWithText("Matematyka").performClick()
-        compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
 
         compose.onNodeWithContentDescription(text(R.string.tab_today)).performClick()
         assertTitle(R.string.tab_today)
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
-        compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.onNodeWithTag("view_switch_1").assertIsSelected()
     }
 
     @Test

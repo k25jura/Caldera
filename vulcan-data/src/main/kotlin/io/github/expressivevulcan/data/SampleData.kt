@@ -46,6 +46,7 @@ internal class SampleData(private val today: LocalDate) {
 
     val periods = listOf(
         PeriodEntity(periodId, number = 1, isCurrent = true, start = today.minusDays(60), end = today.plusDays(60), level = 3),
+        PeriodEntity(periodId + 1, number = 2, isCurrent = false, start = today.plusDays(61), end = today.plusDays(240), level = 3),
     )
 
     val grades: List<GradeEntity> = listOf(
@@ -88,13 +89,15 @@ internal class SampleData(private val today: LocalDate) {
             subjectName = grade.subjectName,
             position = index,
             proposed = if (index == 0) "5" else null,
-            final = null,
+            final = if (index == 1) "4" else null,
             average = grades.filter { it.subjectId == grade.subjectId }.mapNotNull { it.value }.average(),
         )
     }
 
     val behaviour = listOf(
-        BehaviourGradeEntity(1, periodId, "bardzo dobre", "Zachowanie", null, "Anna Nowak", today.minusDays(3)),
+        BehaviourGradeEntity(1, periodId, "230p", "Inne", "Punkty na początek semestru", "Anna Nowak", today.minusDays(3)),
+        BehaviourGradeEntity(2, periodId, "10p", "Inne", "Pomoc nauczycielowi", "Anna Nowak", today.minusDays(12)),
+        BehaviourGradeEntity(3, periodId, "10p", "Zaangażowanie społeczne", "Pomoc w organizacji", "Anna Nowak", today.minusDays(30)),
     )
 
     val exams: List<ExamEntity> = listOf(

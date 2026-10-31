@@ -763,6 +763,7 @@ class VulcanRepositoryTest {
         assertEquals(1, repository.gradesFor(40).first().size)
         assertEquals(1, repository.termSummaries(40).first().size)
         assertEquals(listOf(40), repository.allPresenceMonths.first().map { it.periodId })
+        assertEquals(setOf(40, 41), repository.allGrades.first().map { it.periodId }.toSet())
         assertEquals(1, repository.presenceMonths(40).first().size)
     }
 
