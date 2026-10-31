@@ -119,4 +119,18 @@
     <string name="attendance_status_exempt">Звільнення</string>
     <string name="attendance_status_school_reason">Шкільні причини</string>
     <string name="attendance_status_other">Інше</string>
+    <string name="lesson_time_room">%1$s, кабінет %2$s</string>
+    <string name="lesson_number_time">Урок %1$d, %2$s</string>
+    <string name="lesson_planned">Заплановано</string>
+    <string name="lesson_took_place">Відбувся</string>
+    <string name="lesson_finished">Завершено</string>
+    <string name="detail_time">Час</string>
+    <string name="detail_status">Статус</string>
+    <string name="detail_reason">Причина</string>
+    <string name="detail_attendance">Відвідування</string>
+    <string name="detail_room">Кабінет</string>
+    <string name="detail_teacher">Вчитель</string>
+    <string name="timetable_view_lessons">Розклад</string>
+    <string name="timetable_view_changes">Заміни</string>
+    <string name="timetable_no_changes">Цього дня немає змін</string>
 </resources>

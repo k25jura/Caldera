@@ -124,4 +124,18 @@
     <string name="attendance_status_exempt">Exempt</string>
     <string name="attendance_status_school_reason">School reasons</string>
     <string name="attendance_status_other">Other</string>
+    <string name="lesson_time_room">%1$s, room %2$s</string>
+    <string name="lesson_number_time">Lesson %1$d, %2$s</string>
+    <string name="lesson_planned">Planned</string>
+    <string name="lesson_took_place">Took place</string>
+    <string name="lesson_finished">Finished</string>
+    <string name="detail_time">Time</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_reason">Reason</string>
+    <string name="detail_attendance">Attendance</string>
+    <string name="detail_room">Room</string>
+    <string name="detail_teacher">Teacher</string>
+    <string name="timetable_view_lessons">Timetable</string>
+    <string name="timetable_view_changes">Substitutions</string>
+    <string name="timetable_no_changes">No changes this day</string>
 </resources>

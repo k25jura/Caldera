@@ -30,6 +30,14 @@ private fun appLocale(): Locale = LocalConfiguration.current.locales[0]
 fun lessonTime(start: LocalTime?, end: LocalTime?): String? =
     if (start != null && end != null) stringResource(R.string.lesson_time, start.format(TIME), end.format(TIME)) else null
 
+@Composable
+@ReadOnlyComposable
+fun lessonTimeRoom(lesson: LessonEntity): String? {
+    val time = lessonTime(lesson.startTime, lesson.endTime)
+    val room = lesson.room?.takeIf { it.isNotBlank() }
+    return if (time != null && room != null) stringResource(R.string.lesson_time_room, time, room) else time ?: room
+}
+
 /** Null for a lesson running as planned. */
 @Composable
 @ReadOnlyComposable

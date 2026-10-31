@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
@@ -205,6 +208,47 @@ class TimetableScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("calendar_day_$nextMonday").assertIsSelected()
+    }
+
+    @Test
+    fun theSwitchShowsOnlyChanges() {
+        val cancelled = lesson(9, thursday, "Cancelled lesson").copy(status = LessonStatus.Cancelled)
+        show(timetableUiState(lessons + cancelled, emptyList(), emptyList(), year, thursday, setOf(YearMonth.of(2026, 10)), emptySet()))
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Cancelled lesson").assertIsDisplayed()
+        compose.onNodeWithText("Thursday lesson").assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangelessDaySaysSo() {
+        show(state())
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.timetable_no_changes)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCompletedLessonHasATick() {
+        val row = AttendanceEntity(1, thursday, 1, "Thursday lesson", null, null, null, null, AttendanceStatus.Present)
+        show(timetableUiState(lessons, emptyList(), emptyList(), year, thursday, setOf(YearMonth.of(2026, 10)), emptySet(), listOf(row)))
+
+        compose.onNodeWithContentDescription(text(R.string.lesson_finished)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingALessonOpensItsDetails() {
+        show(state())
+
+        compose.onNodeWithText("Thursday lesson").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("detail_sheet").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.lesson_planned)).assertIsDisplayed()
     }
 
     @Test

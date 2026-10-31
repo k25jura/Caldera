@@ -103,6 +103,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         today = date,
                         monthsLoaded = loads.loaded,
                         monthsFailed = loads.failed,
+                        attendance = rows.attendance,
                     ),
                     attendance = attendanceUiState(rows.attendance, rows.term),
                     tests = testsUiState(rows.exams, date),

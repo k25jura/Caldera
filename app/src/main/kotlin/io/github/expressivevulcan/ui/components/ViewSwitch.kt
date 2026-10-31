@@ -31,6 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/** What a page reserves for a switch at its top. */
+val ViewSwitchRoom = 52.dp
+
 private val SwitchHeight = 44.dp
 private val SwitchInset = 3.dp
 

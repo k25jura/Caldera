@@ -119,4 +119,18 @@
     <string name="attendance_status_exempt">Zwolnienie</string>
     <string name="attendance_status_school_reason">Przyczyny szkolne</string>
     <string name="attendance_status_other">Inne</string>
+    <string name="lesson_time_room">%1$s, sala %2$s</string>
+    <string name="lesson_number_time">Lekcja %1$d, %2$s</string>
+    <string name="lesson_planned">Zaplanowana</string>
+    <string name="lesson_took_place">Odbyła się</string>
+    <string name="lesson_finished">Zakończona</string>
+    <string name="detail_time">Czas</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_reason">Powód</string>
+    <string name="detail_attendance">Frekwencja</string>
+    <string name="detail_room">Sala</string>
+    <string name="detail_teacher">Nauczyciel</string>
+    <string name="timetable_view_lessons">Plan lekcji</string>
+    <string name="timetable_view_changes">Zastępstwa</string>
+    <string name="timetable_no_changes">Brak zmian tego dnia</string>
 </resources>
