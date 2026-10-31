@@ -69,6 +69,7 @@ class VulcanRepository(
     val periods: Flow<List<PeriodEntity>> = accountDao.observePeriods()
     val exams: Flow<List<ExamEntity>> = examDao.observeAll()
     val daysOff: Flow<List<DayOffEntity>> = dayOffDao.observeAll()
+    val allPresenceMonths: Flow<List<PresenceMonthEntity>> = presenceMonthDao.observeAll()
 
     fun lessons(from: LocalDate, to: LocalDate): Flow<List<LessonEntity>> = lessonDao.observeBetween(from, to)
 

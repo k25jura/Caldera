@@ -205,6 +205,9 @@ interface PresenceMonthDao {
     @Query("SELECT * FROM presence_month WHERE periodId = :periodId ORDER BY month")
     fun observeForPeriod(periodId: Int): Flow<List<PresenceMonthEntity>>
 
+    @Query("SELECT * FROM presence_month ORDER BY periodId, month")
+    fun observeAll(): Flow<List<PresenceMonthEntity>>
+
     @Upsert
     suspend fun upsert(rows: List<PresenceMonthEntity>)
 

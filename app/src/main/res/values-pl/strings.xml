@@ -140,4 +140,8 @@
     <string name="attendance_view_calendar">Kalendarz</string>
     <string name="attendance_view_year">Rok</string>
     <string name="attendance_nothing_marked">Brak wpisów</string>
+    <string name="attendance_all_absences">Wszystkie nieobecności</string>
+    <string name="attendance_excused">Usprawiedliwione</string>
+    <string name="attendance_unexcused">Nieusprawiedliwione</string>
+    <string name="attendance_late">Spóźnienia</string>
 </resources>

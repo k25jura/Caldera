@@ -116,7 +116,7 @@ fun AttendanceScreen(
                     }
                 }
             } else {
-                PageMessage(stringResource(R.string.attendance_empty), below)
+                YearView(state.year, below)
             }
         }
         ViewSwitch(

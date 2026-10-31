@@ -4,6 +4,7 @@ import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.lesson
 import io.github.expressivevulcan.ui.presence
@@ -128,6 +129,60 @@ class AttendanceUiStateTest {
         )
 
         assertEquals(listOf(AttendanceStatus.Absent, AttendanceStatus.Excused), state.legend(october))
+    }
+
+    private fun month(month: Int, term: Int = 1, percent: Double? = 80.0, absences: Int = 0, justified: Int = 0) =
+        PresenceMonthEntity(term, month, percent, absences, justified, 0, 0, 0, 0)
+
+    private val term = PeriodEntity(1, 1, true, null, null)
+
+    @Test
+    fun `the headline comes from month 0 of the current term`() =
+        assertEquals(74.42, attendanceYear(listOf(month(0, percent = 74.42), month(9)), term, 50.0).percent!!, 0.001)
+
+    @Test
+    fun `the calculation fills in when month 0 is missing`() =
+        assertEquals(50.0, attendanceYear(listOf(month(9)), term, 50.0).percent!!, 0.001)
+
+    @Test
+    fun `month 0 of another term is not the headline`() =
+        assertEquals(50.0, attendanceYear(listOf(month(0, term = 2, percent = 90.0)), term, 50.0).percent!!, 0.001)
+
+    @Test
+    fun `no figure at all stays unknown`() = assertNull(attendanceYear(emptyList(), term, null).percent)
+
+    @Test
+    fun `month 0 is not a month row`() =
+        assertEquals(listOf(9), attendanceYear(listOf(month(0), month(9)), term, null).months.map { it.month })
+
+    @Test
+    fun `months run newest first across New Year`() = assertEquals(
+        listOf(1, 12, 9),
+        attendanceYear(listOf(month(9), month(12), month(1)), term, null).months.map { it.month },
+    )
+
+    @Test
+    fun `a month in two terms adds up`() {
+        val row = attendanceYear(
+            listOf(month(1, term = 1, absences = 2, justified = 1), month(1, term = 2, absences = 1, justified = 3)),
+            term,
+            null,
+        ).months.single()
+
+        assertEquals(AttendanceMonth(1, allAbsences = 7, excused = 4, unexcused = 3, late = 0), row)
+    }
+
+    @Test
+    fun `all absences add excused and unexcused`() = assertEquals(
+        AttendanceMonth(9, allAbsences = 5, excused = 3, unexcused = 2, late = 0),
+        attendanceYear(listOf(month(9, absences = 2, justified = 3)), term, null).months.single(),
+    )
+
+    @Test
+    fun `late adds both kinds`() {
+        val row = PresenceMonthEntity(1, 9, null, 0, 0, 1, 2, 0, 0)
+
+        assertEquals(3, attendanceYear(listOf(row), term, null).months.single().late)
     }
 
     @Test

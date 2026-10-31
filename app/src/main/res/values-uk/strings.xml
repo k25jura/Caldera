@@ -140,4 +140,8 @@
     <string name="attendance_view_calendar">Календар</string>
     <string name="attendance_view_year">Рік</string>
     <string name="attendance_nothing_marked">Немає записів</string>
+    <string name="attendance_all_absences">Усі пропуски</string>
+    <string name="attendance_excused">Обґрунтовані</string>
+    <string name="attendance_unexcused">Необґрунтовані</string>
+    <string name="attendance_late">Запізнення</string>
 </resources>

@@ -29,6 +29,7 @@ data class AttendanceUiState(
     val lessons: Map<Pair<LocalDate, Int>, LessonEntity>,
     val monthsLoaded: Set<YearMonth>,
     val monthsFailed: Set<YearMonth>,
+    val year: AttendanceYear = AttendanceYear(null, emptyList()),
 )
 
 fun attendanceUiState(
@@ -39,6 +40,7 @@ fun attendanceUiState(
     today: LocalDate,
     monthsLoaded: Set<YearMonth>,
     monthsFailed: Set<YearMonth>,
+    year: AttendanceYear = AttendanceYear(null, emptyList()),
 ): AttendanceUiState = AttendanceUiState(
     range = range,
     initialDate = today.coerceIn(range.start, range.endInclusive),
@@ -48,6 +50,7 @@ fun attendanceUiState(
     lessons = lessons.associateBy { it.date to it.position },
     monthsLoaded = monthsLoaded,
     monthsFailed = monthsFailed,
+    year = year,
 )
 
 /** A weekend or a day to come never reads as failed: there is nothing to have failed to load. */

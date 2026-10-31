@@ -94,6 +94,9 @@ class AttendanceScreenTest {
         compose.onNodeWithTag("calendar_handle").performClick()
         compose.waitForIdle()
 
+        // The open month's scrim takes the first tap, as with every other floating sheet.
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("calendar").assertDoesNotExist()
@@ -114,6 +117,21 @@ class AttendanceScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("calendar").assertDoesNotExist()
+    }
+
+    @Test
+    fun theYearShowsThePercentAndMonths() {
+        val year = AttendanceYear(74.4, listOf(AttendanceMonth(10, 22, 22, 0, 0)))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    YearView(year, PaddingValues(top = 48.dp))
+                }
+            }
+        }
+
+        compose.onNodeWithText(text(R.string.attendance_all_absences)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.attendance_caption)).assertIsDisplayed()
     }
 
     @Test

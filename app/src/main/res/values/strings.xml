@@ -145,4 +145,8 @@
     <string name="attendance_view_calendar">Calendar</string>
     <string name="attendance_view_year">Year</string>
     <string name="attendance_nothing_marked">Nothing marked</string>
+    <string name="attendance_all_absences">All absences</string>
+    <string name="attendance_excused">Excused</string>
+    <string name="attendance_unexcused">Unexcused</string>
+    <string name="attendance_late">Late</string>
 </resources>

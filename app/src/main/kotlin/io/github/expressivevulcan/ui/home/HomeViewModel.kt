@@ -10,9 +10,12 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
+import io.github.expressivevulcan.ui.attendance.attendancePercent
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
+import io.github.expressivevulcan.ui.attendance.attendanceYear
 import io.github.expressivevulcan.ui.calendar.schoolYear
 import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
@@ -78,9 +81,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val calendarRows = combine(repository.periods, repository.exams, repository.daysOff, ::Triple)
     private val cached = combine(repository.grades, repository.attendance, repository.syncStatus, ::Triple)
 
-    private val rows = combine(accountAndTerm, calendarRows, cached, lessons) {
-            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons ->
-        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses)
+    private val rows = combine(accountAndTerm, calendarRows, cached, lessons, repository.allPresenceMonths) {
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, presenceMonths ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths)
     }
 
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
@@ -114,6 +117,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         today = date,
                         monthsLoaded = loads.loaded,
                         monthsFailed = loads.failed,
+                        year = attendanceYear(rows.presenceMonths, rows.term, attendancePercent(rows.attendance, rows.term)),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
                 )
@@ -157,6 +161,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val lessons: List<LessonEntity>,
         val attendance: List<AttendanceEntity>,
         val statuses: List<SyncStatusEntity>,
+        val presenceMonths: List<PresenceMonthEntity>,
     )
 
     private companion object {

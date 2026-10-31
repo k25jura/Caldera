@@ -111,7 +111,9 @@ internal class SampleData(private val today: LocalDate) {
     )
 
     val presenceMonths = listOf(
+        PresenceMonthEntity(periodId, 0, 94.2, 3, 3, 1, 1, 0, 0),
         PresenceMonthEntity(periodId, today.monthValue, 96.5, 2, 1, 1, 0, 0, 0),
+        PresenceMonthEntity(periodId, today.minusMonths(1).monthValue, 91.8, 1, 2, 0, 1, 0, 0),
     )
 
     val lessons: List<LessonEntity> = buildList {
