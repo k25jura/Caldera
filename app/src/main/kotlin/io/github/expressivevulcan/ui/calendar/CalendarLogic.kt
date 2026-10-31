@@ -1,6 +1,8 @@
 package io.github.expressivevulcan.ui.calendar
 
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.LessonEntity
@@ -14,7 +16,26 @@ import java.time.temporal.TemporalAdjusters
 private const val DAYS_IN_WEEK = 7L
 private const val YEAR_FALLBACK_MONTHS = 6L
 
-data class DayMarks(val hasChange: Boolean = false, val hasTest: Boolean = false, val holiday: String? = null)
+data class DayMarks(
+    val hasChange: Boolean = false,
+    val hasTest: Boolean = false,
+    val holiday: String? = null,
+    /** The day's worst status, or null when nothing needs colouring. */
+    val attendance: AttendanceStatus? = null,
+)
+
+/** Neighbouring days of one status in a week, as cell indexes. */
+data class AttendanceRun(val first: Int, val last: Int, val status: AttendanceStatus)
+
+// Worst first. VULCAN's colour for a partly absent day is unseen, so this order is the app's own.
+val AttendanceSeverity = listOf(
+    AttendanceStatus.Absent,
+    AttendanceStatus.Late,
+    AttendanceStatus.ExcusedLate,
+    AttendanceStatus.Excused,
+    AttendanceStatus.Exempt,
+    AttendanceStatus.SchoolReason,
+)
 
 /** Monday first in every language, because the app follows the Polish school week. */
 fun weekOf(date: LocalDate): List<LocalDate> {
@@ -40,6 +61,29 @@ fun dayMarks(lessons: List<LessonEntity>, exams: List<ExamEntity>, daysOff: List
         }
     }
     return marks
+}
+
+fun attendanceMarks(rows: List<AttendanceEntity>, daysOff: List<DayOffEntity>): Map<LocalDate, DayMarks> {
+    val marks = HashMap(dayMarks(emptyList(), emptyList(), daysOff))
+    rows.groupBy { it.date }.forEach { (date, day) ->
+        val worst = AttendanceSeverity.firstOrNull { status -> day.any { it.status == status } } ?: return@forEach
+        marks[date] = marks[date].orEmpty().copy(attendance = worst)
+    }
+    return marks
+}
+
+fun attendanceRuns(week: List<LocalDate>, marks: Map<LocalDate, DayMarks>): List<AttendanceRun> {
+    val runs = mutableListOf<AttendanceRun>()
+    week.forEachIndexed { index, date ->
+        val status = marks[date]?.attendance ?: return@forEachIndexed
+        val last = runs.lastOrNull()
+        if (last != null && last.status == status && last.last == index - 1) {
+            runs[runs.lastIndex] = last.copy(last = index)
+        } else {
+            runs += AttendanceRun(index, index, status)
+        }
+    }
+    return runs
 }
 
 private fun DayMarks?.orEmpty() = this ?: DayMarks()

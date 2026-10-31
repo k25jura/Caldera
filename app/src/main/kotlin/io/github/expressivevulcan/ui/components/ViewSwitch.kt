@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -97,6 +98,8 @@ fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
 fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit) {
     val motion = MaterialTheme.motionScheme
     val views = rememberSaveableStateHolder()
+    // The same spring as the slide, so overlay content leaves in step with its view.
+    val position by animateFloatAsState(selected.toFloat(), motion.defaultSpatialSpec())
     AnimatedContent(
         targetState = selected,
         // Expressive springs overshoot, which would otherwise show the neighbouring view.
@@ -108,6 +111,8 @@ fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Co
         },
         label = "view",
     ) { view ->
-        views.SaveableStateProvider(view) { content(view) }
+        views.SaveableStateProvider(view) {
+            CompositionLocalProvider(LocalPageOffset provides { view - position }) { content(view) }
+        }
     }
 }

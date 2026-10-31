@@ -137,4 +137,7 @@
     <string name="detail_description">Opis</string>
     <string name="detail_added_by">Dodał(a)</string>
     <string name="detail_added_on">Data dodania</string>
+    <string name="attendance_view_calendar">Kalendarz</string>
+    <string name="attendance_view_year">Rok</string>
+    <string name="attendance_nothing_marked">Brak wpisów</string>
 </resources>

@@ -1,12 +1,14 @@
 package io.github.expressivevulcan.ui.calendar
 
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.lesson
+import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +22,56 @@ class CalendarLogicTest {
 
     private val day = LocalDate.of(2026, 11, 2)
     private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+
+    private val week = weekOf(LocalDate.of(2026, 10, 12))
+
+    private fun marks(vararg days: Pair<Int, AttendanceStatus>) =
+        days.associate { (index, status) -> week[index] to DayMarks(attendance = status) }
+
+    private fun row(id: Int, status: AttendanceStatus) = presence(id, status, day)
+
+    @Test
+    fun `the worst status marks the day`() = assertEquals(
+        AttendanceStatus.Absent,
+        attendanceMarks(listOf(row(1, AttendanceStatus.Excused), row(2, AttendanceStatus.Absent)), emptyList())[day]?.attendance,
+    )
+
+    @Test
+    fun `a day of plain presence has no colour`() =
+        assertNull(attendanceMarks(listOf(row(1, AttendanceStatus.Present)), emptyList())[day]?.attendance)
+
+    @Test
+    fun `late outranks excused late`() = assertEquals(
+        AttendanceStatus.Late,
+        attendanceMarks(listOf(row(1, AttendanceStatus.ExcusedLate), row(2, AttendanceStatus.Late)), emptyList())[day]?.attendance,
+    )
+
+    @Test
+    fun `attendance marks keep holidays`() = assertEquals(
+        "Święto",
+        attendanceMarks(emptyList(), listOf(DayOffEntity(1, "Święto", day, day)))[day]?.holiday,
+    )
+
+    @Test
+    fun `neighbouring days of one status join`() = assertEquals(
+        listOf(AttendanceRun(0, 1, AttendanceStatus.Excused)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Excused, 1 to AttendanceStatus.Excused)),
+    )
+
+    @Test
+    fun `different statuses stay apart`() = assertEquals(
+        listOf(AttendanceRun(0, 0, AttendanceStatus.Excused), AttendanceRun(1, 1, AttendanceStatus.Absent)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Excused, 1 to AttendanceStatus.Absent)),
+    )
+
+    @Test
+    fun `a gap splits a run`() = assertEquals(
+        listOf(AttendanceRun(0, 0, AttendanceStatus.Late), AttendanceRun(2, 2, AttendanceStatus.Late)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Late, 2 to AttendanceStatus.Late)),
+    )
+
+    @Test
+    fun `a week with no marks has no runs`() = assertEquals(emptyList<AttendanceRun>(), attendanceRuns(week, emptyMap()))
 
     @Test
     fun `the next week lands on Monday`() =

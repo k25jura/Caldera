@@ -137,4 +137,7 @@
     <string name="detail_description">Опис</string>
     <string name="detail_added_by">Додав(ла)</string>
     <string name="detail_added_on">Дата додавання</string>
+    <string name="attendance_view_calendar">Календар</string>
+    <string name="attendance_view_year">Рік</string>
+    <string name="attendance_nothing_marked">Немає записів</string>
 </resources>

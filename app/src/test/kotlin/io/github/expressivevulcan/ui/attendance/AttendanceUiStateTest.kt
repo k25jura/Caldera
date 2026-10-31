@@ -1,18 +1,35 @@
 package io.github.expressivevulcan.ui.attendance
 
+import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.ui.TODAY
+import io.github.expressivevulcan.ui.lesson
 import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
 
 class AttendanceUiStateTest {
 
+    private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+    private val october = YearMonth.of(2026, 10)
+    private val saturday = LocalDate.of(2026, 10, 31)
+    private val monday = LocalDate.of(2026, 10, 26)
+
+    private fun state(
+        rows: List<AttendanceEntity> = emptyList(),
+        daysOff: List<DayOffEntity> = emptyList(),
+        loaded: Set<YearMonth> = emptySet(),
+        failed: Set<YearMonth> = emptySet(),
+    ) = attendanceUiState(rows, emptyList(), daysOff, year, TODAY, loaded, failed)
+
     @Test
     fun `percent counts lates as present and skips unmarked and unknown lessons`() {
-        val state = attendanceUiState(
+        val percent = attendancePercent(
             listOf(
                 presence(1, AttendanceStatus.Present),
                 presence(2, AttendanceStatus.Present),
@@ -24,61 +41,39 @@ class AttendanceUiStateTest {
             ),
         )
 
-        assertEquals(60.0, state.percent!!, 0.001)
-        assertEquals(2, state.present)
-        assertEquals(1, state.late)
-        assertEquals(1, state.absent)
-        assertEquals(1, state.excused)
+        assertEquals(60.0, percent!!, 0.001)
     }
 
     @Test
-    fun `percent is unknown rather than zero when nothing is marked`() {
-        assertNull(attendanceUiState(listOf(presence(1, AttendanceStatus.Unmarked))).percent)
-    }
+    fun `percent is unknown rather than zero when nothing is marked`() =
+        assertNull(attendancePercent(listOf(presence(1, AttendanceStatus.Unmarked))))
 
     @Test
     fun `only the current term counts`() {
-        val term = PeriodEntity(1, 2, isCurrent = true, start = TODAY.minusDays(10), end = TODAY.plusDays(10))
-        val rows = listOf(
-            presence(1, AttendanceStatus.Present, TODAY),
-            presence(2, AttendanceStatus.Absent, TODAY.minusDays(10)),
-            presence(3, AttendanceStatus.Absent, TODAY.minusDays(11)),
+        val term = PeriodEntity(1, 1, true, TODAY.minusDays(5), TODAY.plusDays(5))
+
+        val percent = attendancePercent(
+            listOf(presence(1, AttendanceStatus.Present), presence(2, AttendanceStatus.Absent, TODAY.minusDays(9))),
+            term,
         )
 
-        val state = attendanceUiState(rows, term)
-
-        assertEquals(50.0, state.percent!!, 0.001)
-        assertEquals(1, state.absent)
-        assertEquals(listOf(TODAY, TODAY.minusDays(10)), state.days.map { it.date })
+        assertEquals(100.0, percent!!, 0.001)
     }
 
     @Test
-    fun `a term with no dates shows everything rather than nothing`() {
-        val term = PeriodEntity(1, 1, isCurrent = true, start = null, end = null)
+    fun `a term with no dates counts everything`() {
+        val percent = attendancePercent(listOf(presence(1, AttendanceStatus.Present)), PeriodEntity(1, 1, true, null, null))
 
-        assertEquals(1, attendanceUiState(listOf(presence(1, AttendanceStatus.Present)), term).present)
+        assertEquals(100.0, percent!!, 0.001)
     }
 
     @Test
-    fun `days keep room's newest first order`() {
-        val days = attendanceUiState(
-            listOf(presence(1, AttendanceStatus.Present), presence(2, AttendanceStatus.Present, TODAY.minusDays(1))),
-        ).days
-
-        assertEquals(listOf(TODAY, TODAY.minusDays(1)), days.map { it.date })
-    }
-
-    @Test
-    fun `an excused late counts as late`() {
-        val state = attendanceUiState(listOf(presence(1, AttendanceStatus.ExcusedLate), presence(2, AttendanceStatus.Absent)))
-
-        assertEquals(1, state.late)
-        assertEquals(50.0, state.percent!!, 0.0)
-    }
+    fun `an excused late counts as late`() =
+        assertEquals(100.0, attendancePercent(listOf(presence(1, AttendanceStatus.ExcusedLate)))!!, 0.001)
 
     @Test
     fun `exempt and school reasons stay out of the percentage`() {
-        val state = attendanceUiState(
+        val percent = attendancePercent(
             listOf(
                 presence(1, AttendanceStatus.Present),
                 presence(2, AttendanceStatus.Exempt),
@@ -86,6 +81,61 @@ class AttendanceUiStateTest {
             ),
         )
 
-        assertEquals(100.0, state.percent!!, 0.0)
+        assertEquals(100.0, percent!!, 0.001)
+    }
+
+    @Test
+    fun `a day's entries run by lesson number`() {
+        val state = state(listOf(presence(2, AttendanceStatus.Present), presence(1, AttendanceStatus.Late)))
+
+        assertEquals(listOf(1, 2), (state.pageFor(TODAY) as AttendancePage.Entries).rows.map { it.position })
+    }
+
+    @Test
+    fun `a holiday shows its name`() {
+        val state = state(daysOff = listOf(DayOffEntity(1, "Święto", monday, monday)))
+
+        assertEquals(AttendancePage.Holiday("Święto"), state.pageFor(monday))
+    }
+
+    @Test
+    fun `a weekend reads as nothing marked, never as failed`() =
+        assertEquals(AttendancePage.NothingMarked, state(failed = setOf(october)).pageFor(saturday))
+
+    @Test
+    fun `a day to come reads as nothing marked`() =
+        assertEquals(AttendancePage.NothingMarked, state().pageFor(TODAY.plusDays(1)))
+
+    @Test
+    fun `a failed month says so`() = assertEquals(AttendancePage.NotLoaded, state(failed = setOf(october)).pageFor(monday))
+
+    @Test
+    fun `a month still loading says so`() = assertEquals(AttendancePage.Loading, state().pageFor(monday))
+
+    @Test
+    fun `a loaded month with nothing that day is nothing marked`() =
+        assertEquals(AttendancePage.NothingMarked, state(loaded = setOf(october)).pageFor(monday))
+
+    @Test
+    fun `the legend lists a month's statuses, worst first, without presence`() {
+        val state = state(
+            listOf(
+                presence(1, AttendanceStatus.Excused),
+                presence(2, AttendanceStatus.Present),
+                presence(3, AttendanceStatus.Absent),
+                presence(4, AttendanceStatus.Late, LocalDate.of(2026, 11, 2)),
+            ),
+        )
+
+        assertEquals(listOf(AttendanceStatus.Absent, AttendanceStatus.Excused), state.legend(october))
+    }
+
+    @Test
+    fun `a row finds its lesson by date and position`() {
+        val lesson = lesson(3)
+        val state = attendanceUiState(emptyList(), listOf(lesson), emptyList(), year, TODAY, emptySet(), emptySet())
+
+        assertEquals(lesson, state.lessonFor(presence(3, AttendanceStatus.Present)))
+        assertNull(state.lessonFor(presence(4, AttendanceStatus.Present)))
     }
 }

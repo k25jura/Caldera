@@ -18,6 +18,9 @@ import io.github.expressivevulcan.ui.format.shortDate
 import java.time.LocalDate
 import java.time.LocalTime
 
+/** A lesson whose sheet is showing, and the row it grew from. */
+data class OpenLesson(val details: LessonDetails, val anchor: Rect)
+
 enum class LessonState { Planned, TookPlace, Cancelled, Substituted, Moved }
 
 data class LessonDetails(

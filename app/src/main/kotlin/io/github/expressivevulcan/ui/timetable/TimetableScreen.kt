@@ -38,14 +38,12 @@ import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.ViewSwitchRoom
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
-import io.github.expressivevulcan.ui.details.LessonDetails
 import io.github.expressivevulcan.ui.details.LessonSheet
+import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import java.time.YearMonth
-
-private data class OpenLesson(val details: LessonDetails, val anchor: Rect)
 
 @Composable
 fun TimetableScreen(

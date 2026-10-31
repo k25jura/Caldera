@@ -4,7 +4,8 @@ set -euo pipefail
 base=https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android
 out=app/src/main/res/drawable
 for name in home star calendar_month task_alt arrow_back refresh tune info logout school sync \
-    smartphone palette blur_on language check_circle schedule event_busy expand_more book \n    more_horiz check assignment chevron_left chevron_right; do
+    smartphone palette blur_on language check_circle schedule event_busy expand_more book \n    more_horiz check assignment chevron_left chevron_right cancel more_time \
+    do_not_disturb_on help radio_button_unchecked; do
     curl -fsSL -o "$out/ic_$name.xml" "$base/$name/materialsymbolsrounded/${name}_24px.xml"
     curl -fsSL -o "$out/ic_${name}_fill.xml" "$base/$name/materialsymbolsrounded/${name}_fill1_24px.xml"
 done

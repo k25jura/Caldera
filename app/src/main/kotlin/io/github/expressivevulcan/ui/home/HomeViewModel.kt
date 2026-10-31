@@ -106,7 +106,15 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
                     grades = gradesUiState(rows.grades),
                     timetable = timetable,
-                    attendance = attendanceUiState(rows.attendance, rows.term),
+                    attendance = attendanceUiState(
+                        rows = rows.attendance,
+                        lessons = rows.lessons,
+                        daysOff = rows.daysOff,
+                        range = timetable.range,
+                        today = date,
+                        monthsLoaded = loads.loaded,
+                        monthsFailed = loads.failed,
+                    ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
                 )
             }
