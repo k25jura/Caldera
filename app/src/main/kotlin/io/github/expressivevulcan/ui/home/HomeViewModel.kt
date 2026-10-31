@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
@@ -15,6 +16,8 @@ import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.shellUiState
+import io.github.expressivevulcan.ui.tests.TestsUiState
+import io.github.expressivevulcan.ui.tests.testsUiState
 import io.github.expressivevulcan.ui.timetable.TimetableUiState
 import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.TodayUiState
@@ -40,6 +43,7 @@ data class HomeUiState(
     val grades: GradesUiState,
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
+    val tests: TestsUiState,
 )
 
 sealed interface HomeEvent {
@@ -61,16 +65,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         .distinctUntilChanged()
         .flatMapLatest { monday -> repository.lessons(monday, monday.plusDays(TIMETABLE_DAYS - 1)) }
 
-    private val accountAndTerm = combine(repository.account, repository.currentPeriod, ::Pair)
+    private val accountTermAndExams = combine(repository.account, repository.currentPeriod, repository.exams, ::Triple)
 
     private val rows = combine(
-        accountAndTerm,
+        accountTermAndExams,
         repository.grades,
         lessons,
         repository.attendance,
         repository.syncStatus,
-    ) { (account, term), grades, lessons, attendance, statuses ->
-        Rows(account, term, grades, lessons, attendance, statuses)
+    ) { (account, term, exams), grades, lessons, attendance, statuses ->
+        Rows(account, term, exams, grades, lessons, attendance, statuses)
     }
 
     /** Null only before the first read from Room or just after signing out. */
@@ -84,6 +88,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     grades = gradesUiState(rows.grades),
                     timetable = timetableUiState(rows.lessons, now.toLocalDate()),
                     attendance = attendanceUiState(rows.attendance, rows.term),
+                    tests = testsUiState(rows.exams, now.toLocalDate()),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -110,6 +115,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private data class Rows(
         val account: AccountEntity?,
         val term: PeriodEntity?,
+        val exams: List<ExamEntity>,
         val grades: List<GradeEntity>,
         val lessons: List<LessonEntity>,
         val attendance: List<AttendanceEntity>,

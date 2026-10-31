@@ -24,6 +24,10 @@
     <string name="tab_grades">Оцінки</string>
     <string name="tab_timetable">Розклад</string>
     <string name="tab_attendance">Відвідування</string>
+    <string name="tab_tests">Тести</string>
+    <string name="action_more_pages">Більше сторінок</string>
+    <string name="tests_empty">Поки немає тестів.</string>
+    <string name="tests_past">Минулі</string>
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>

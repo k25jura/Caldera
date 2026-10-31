@@ -114,6 +114,26 @@ class AppNavigationTest {
         }
     }
 
+    @Test
+    fun testsOpensFromTheMoreButton() {
+        openTests()
+    }
+
+    @Test
+    fun leavingTestsGivesThePillItsSelectionBack() {
+        openTests()
+
+        compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
+
+        assertTitle(R.string.tab_grades)
+    }
+
+    private fun openTests() {
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.tab_tests)).performClick()
+        assertTitle(R.string.tab_tests)
+    }
+
     private fun openSettings() {
         compose.onNodeWithText("JP").performClick()
         assertTitle(R.string.account_title)

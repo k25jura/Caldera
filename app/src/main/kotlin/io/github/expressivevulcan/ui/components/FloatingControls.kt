@@ -26,17 +26,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import io.github.expressivevulcan.R
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -58,21 +66,23 @@ private val PillHeight = 62.dp
 @Composable
 fun FloatingNavPill(
     items: List<NavPillItem>,
-    selectedIndex: Int,
+    selectedIndex: Int?,
     onSelect: (Int) -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    val position by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-    )
+    val motion = MaterialTheme.motionScheme
+    var lastSelected by remember { mutableIntStateOf(selectedIndex ?: 0) }
+    if (selectedIndex != null) lastSelected = selectedIndex
+    val position by animateFloatAsState(lastSelected.toFloat(), motion.defaultSpatialSpec())
+    // With a page from the more button open, no tab is selected: the stretch flattens out as this falls.
+    val selection by animateFloatAsState(if (selectedIndex != null) 1f else 0f, motion.defaultSpatialSpec())
     val indicator = MaterialTheme.colorScheme.primary
 
     GlassSurface(hazeState, CircleShape, modifier.fillMaxWidth().height(PillHeight)) {
         Layout(
             content = {
-                Box(Modifier.clip(CircleShape).background(indicator))
+                Box(Modifier.graphicsLayer { alpha = selection.coerceIn(0f, 1f) }.clip(CircleShape).background(indicator))
                 items.forEachIndexed { index, item ->
                     NavPillTab(item, selected = index == selectedIndex, onClick = { onSelect(index) })
                 }
@@ -83,11 +93,12 @@ fun FloatingNavPill(
             val height = constraints.maxHeight
             val count = items.size
             val settled = position.coerceIn(0f, count - 1f)
-            val unit = width / (count - 1 + SELECTED_WIDTH_FACTOR)
+            val stretch = (SELECTED_WIDTH_FACTOR - 1) * selection.coerceIn(0f, 1f)
+            val unit = width / (count + stretch)
 
             val widths = List(count) { index ->
                 val closeness = max(0f, 1f - abs(settled - index))
-                unit * (1 + (SELECTED_WIDTH_FACTOR - 1) * closeness)
+                unit * (1 + stretch * closeness)
             }
             val lefts = widths.runningFold(0f) { left, itemWidth -> left + itemWidth }
 
@@ -143,6 +154,42 @@ private fun NavPillTab(item: NavPillItem, selected: Boolean, onClick: () -> Unit
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+    }
+}
+
+/** Beside the pill, opens the pages that don't fit in it. It shows [selected] while one is open. */
+@Composable
+fun MoreNavButton(
+    selected: NavPillItem?,
+    contentDescription: String,
+    onClick: (Rect) -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+) {
+    val source = remember { MutableInteractionSource() }
+    val scheme = MaterialTheme.colorScheme
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    GlassSurface(
+        hazeState,
+        CircleShape,
+        modifier.pressScale(source).size(PillHeight).onGloballyPositioned { bounds = it.boundsInRoot() },
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(6.dp)
+                .clip(CircleShape)
+                .then(if (selected != null) Modifier.background(scheme.primary) else Modifier)
+                .clickable(source, null, role = Role.Button) { onClick(bounds) },
+        ) {
+            Icon(
+                painterResource(selected?.selectedIcon ?: R.drawable.ic_more_horiz),
+                contentDescription,
+                Modifier.size(24.dp),
+                if (selected != null) scheme.onPrimary else scheme.onSurfaceVariant,
             )
         }
     }

@@ -24,6 +24,10 @@
     <string name="tab_grades">Oceny</string>
     <string name="tab_timetable">Plan lekcji</string>
     <string name="tab_attendance">Frekwencja</string>
+    <string name="tab_tests">Sprawdziany</string>
+    <string name="action_more_pages">Więcej stron</string>
+    <string name="tests_empty">Brak sprawdzianów.</string>
+    <string name="tests_past">Minione</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>

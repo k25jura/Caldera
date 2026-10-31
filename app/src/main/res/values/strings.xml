@@ -26,6 +26,10 @@
     <string name="tab_grades">Grades</string>
     <string name="tab_timetable">Timetable</string>
     <string name="tab_attendance">Attendance</string>
+    <string name="tab_tests">Tests</string>
+    <string name="action_more_pages">More pages</string>
+    <string name="tests_empty">No tests yet.</string>
+    <string name="tests_past">Past</string>
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>
