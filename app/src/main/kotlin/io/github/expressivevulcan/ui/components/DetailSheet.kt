@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +62,7 @@ fun DetailSheet(anchor: Rect, title: String, subtitle: String?, rows: List<Detai
     val progress = remember { Animatable(0f) }
     var open by remember { mutableStateOf(true) }
     val dismiss by rememberUpdatedState(onDismiss)
+    val bars = WindowInsets.systemBars
 
     LaunchedEffect(open) {
         progress.animateTo(if (open) 1f else 0f, spec)
@@ -82,7 +87,16 @@ fun DetailSheet(anchor: Rect, title: String, subtitle: String?, rows: List<Detai
                 .layout { measurable, constraints ->
                     val margin = ScreenMargin.roundToPx()
                     val width = (constraints.maxWidth - margin * 2).coerceAtMost(SheetMaxWidth.roundToPx())
-                    val sheet = measurable.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
+                    val top = bars.getTop(this) + margin
+                    val bottom = bars.getBottom(this) + margin
+                    val sheet = measurable.measure(
+                        constraints.copy(
+                            minWidth = width,
+                            maxWidth = width,
+                            minHeight = 0,
+                            maxHeight = (constraints.maxHeight - top - bottom).coerceAtLeast(0),
+                        ),
+                    )
                     val position = menuPosition(
                         anchor = anchor.roundToIntRect(),
                         menu = IntSize(sheet.width, sheet.height),
@@ -91,14 +105,15 @@ fun DetailSheet(anchor: Rect, title: String, subtitle: String?, rows: List<Detai
                         margin = margin,
                     )
                     layout(constraints.maxWidth, constraints.maxHeight) {
-                        sheet.placeRelativeWithLayer(IntOffset(position.x, position.y)) {
+                        val y = position.y.coerceIn(top, (constraints.maxHeight - bottom - sheet.height).coerceAtLeast(top))
+                        sheet.placeRelativeWithLayer(IntOffset(position.x, y)) {
                             val scale = lerp(CLOSED_SCALE, 1f, progress.value)
                             scaleX = scale
                             scaleY = scale
                             alpha = progress.value.coerceIn(0f, 1f)
                             transformOrigin = TransformOrigin(
                                 pivotFractionX = ((anchor.center.x - position.x) / sheet.width).coerceIn(0f, 1f),
-                                pivotFractionY = if (position.y < anchor.top) 1f else 0f,
+                                pivotFractionY = if (y < anchor.top) 1f else 0f,
                             )
                         }
                     }
@@ -106,7 +121,10 @@ fun DetailSheet(anchor: Rect, title: String, subtitle: String?, rows: List<Detai
                 .testTag("detail_sheet")
                 .widthIn(max = SheetMaxWidth),
         ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            ) {
                 Column {
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     subtitle?.let {

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,6 +77,27 @@ class DetailSheetTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Matematyka").assertDoesNotExist()
+    }
+
+    @Test
+    fun aVeryLongSheetStillReachesItsLastRow() {
+        val height = compose.activity.resources.displayMetrics.heightPixels
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    DetailSheet(
+                        anchor = Rect(100f, 300f, 700f, 400f),
+                        title = "Matematyka",
+                        subtitle = null,
+                        rows = List(40) { DetailRow("Row $it", "Value") },
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Row 39").performScrollTo().assertIsDisplayed()
+        assertTrue(compose.onNodeWithTag("detail_sheet").fetchSemanticsNode().boundsInRoot.bottom <= height)
     }
 
     @Test

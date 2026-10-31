@@ -76,9 +76,10 @@ fun CalendarPage(
     // A count, because a tap during a slide starts the new jump before the old one's finally runs.
     var jumps by remember { mutableIntStateOf(0) }
 
+    // Waits for every scroll to end, because a finger can stop a jump on the page it started from.
     LaunchedEffect(pager, first) {
-        snapshotFlow { pager.settledPage }.collect { settled ->
-            if (jumps > 0) return@collect
+        snapshotFlow { Triple(pager.isScrollInProgress, jumps, pager.settledPage) }.collect { (scrolling, active, settled) ->
+            if (scrolling || active > 0) return@collect
             when {
                 paging == CalendarPaging.Day -> calendar.select(dateOf(settled))
                 pageOf(calendar.selected) != settled -> weekLanding(dateOf(settled), today, range)?.let(calendar::select)
@@ -87,10 +88,11 @@ fun CalendarPage(
     }
     LaunchedEffect(pager, calendar.selected) {
         val target = pageOf(calendar.selected)
-        if (target == pager.currentPage) return@LaunchedEffect
+        // The offset counts too: a slide cut short in its first half is still on the page it left.
+        if (target == pager.currentPage && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
         jumps++
         try {
-            pager.scrollToPage(pageJump(pager.currentPage, target))
+            if (target != pager.currentPage) pager.scrollToPage(pageJump(pager.currentPage, target))
             pager.animateScrollToPage(target, animationSpec = spec)
         } finally {
             jumps--

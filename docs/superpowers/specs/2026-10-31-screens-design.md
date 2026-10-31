@@ -155,8 +155,8 @@ in the top bar.
 - A corrected grade adds "was 3-" under the grade, from `replacedContent`.
 - Proposed and final for that subject follow the list, and the row is hidden when both are empty.
 
-The year average uses `subjectAverage` over the subject's grades in every cached term, which needs a
-query for all terms' grades. A subject with no grade that counts shows no number.
+The year average uses `subjectAverage` over the subject's grades in this school year's terms, which needs
+a query for all terms' grades. A subject with no grade that counts shows no number.
 
 **Behaviour.** Its own group below the subjects, reading the points total and the latest points.
 `Route.Behaviour` opens a page with the total on top, then the rows: points, category, comment, date. The
@@ -225,8 +225,8 @@ marks, so they don't change. VULCAN's colours for a partly absent day haven't be
 is the app's own rule.
 
 **Year view.** The overall percentage on top, from the current term's `presence_month` month 0, or the
-existing calculation if that row is missing, and hidden when neither exists. Below it, months from every
-cached term, newest first, each as a section with four icon rows:
+existing calculation if that row is missing, and hidden when neither exists. Below it, months from this
+school year's terms, newest first, each as a section with four icon rows:
 
 | Row | Value |
 |---|---|

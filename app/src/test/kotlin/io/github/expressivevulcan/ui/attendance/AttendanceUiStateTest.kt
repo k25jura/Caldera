@@ -186,6 +186,10 @@ class AttendanceUiStateTest {
     }
 
     @Test
+    fun `a month number the calendar doesn't have is left out`() =
+        assertEquals(listOf(9), attendanceYear(listOf(month(9), month(13)), term, null).months.map { it.month })
+
+    @Test
     fun `a row finds its lesson by date and position`() {
         val lesson = lesson(3)
         val state = attendanceUiState(emptyList(), listOf(lesson), emptyList(), year, TODAY, emptySet(), emptySet())

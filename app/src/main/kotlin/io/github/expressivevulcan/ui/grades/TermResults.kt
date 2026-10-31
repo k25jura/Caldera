@@ -29,7 +29,8 @@ fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Mod
         verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = modifier.fillMaxSize(),
     ) {
-        itemsIndexed(results, key = { _, result -> result.subject }) { index, result ->
+        // No key: names can repeat, since a subject's real identity is its id.
+        itemsIndexed(results) { index, result ->
             GroupRow(
                 position = rowPosition(index, results.size),
                 onClick = null,

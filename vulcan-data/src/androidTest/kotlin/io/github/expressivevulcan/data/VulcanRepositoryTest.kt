@@ -47,10 +47,12 @@ import org.junit.runner.RunWith
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
 @RunWith(AndroidJUnit4::class)
 class VulcanRepositoryTest {
@@ -746,6 +748,22 @@ class VulcanRepositoryTest {
         repository.ensureMonth(YearMonth.of(2026, 9))
 
         assertEquals("Fizyka", repository.lessons(day, day).first().single().subjectName)
+    }
+
+    @Test
+    fun syncReachesFourWeeksAheadSoALongBreakStillFindsTheNextLesson() = runBlocking {
+        answerEverything()
+        paired()
+        var asked: LocalDate? = null
+        remote.timetableAnswer = { _, to ->
+            asked = to
+            emptyList()
+        }
+
+        repository.sync()
+
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        assertEquals(monday.plusDays(27), asked)
     }
 
     @Test

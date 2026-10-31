@@ -32,7 +32,7 @@ class TodayScreenTest {
 
     private val today = LocalDate.of(2026, 10, 29)
     private val now = LocalDateTime.of(today, LocalTime.of(10, 20))
-    private var opened = emptyList<String>()
+    private var opened = emptyList<GradeEntity>()
 
     private fun lesson(id: Int, subject: String, hour: Int) = LessonEntity(
         id = id,
@@ -126,6 +126,6 @@ class TodayScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Fizyka").performClick()
 
-        assertEquals(listOf("Fizyka"), opened)
+        assertEquals(listOf(grade), opened)
     }
 }

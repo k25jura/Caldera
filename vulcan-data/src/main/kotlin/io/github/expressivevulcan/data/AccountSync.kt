@@ -234,7 +234,8 @@ internal class AccountSync(
     }
 
     private companion object {
-        const val TIMETABLE_DAYS = 14L
+        // Four weeks, so Today can still find the next lesson from inside a two-week break.
+        const val TIMETABLE_DAYS = 28L
         const val ATTENDANCE_FALLBACK_DAYS = 60L
         const val YEAR_FALLBACK_MONTHS = 6L
         const val HTTP_SERVER_ERROR = 500

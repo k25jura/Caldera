@@ -69,7 +69,7 @@ private data class OpenTest(val exam: ExamEntity, val anchor: Rect)
 @Composable
 fun TodayScreen(
     state: TodayUiState,
-    onOpenSubject: (String) -> Unit,
+    onOpenGrade: (GradeEntity) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -100,7 +100,7 @@ fun TodayScreen(
                         TestRow(exam, index, state.tests.size) { anchor -> openTest = OpenTest(exam, anchor) }
                     }
                     TodayChip.NewGrades -> state.newGrades.forEachIndexed { index, grade ->
-                        GradeRow(grade, index, state.newGrades.size, onClick = { onOpenSubject(grade.subjectName) })
+                        GradeRow(grade, index, state.newGrades.size, onClick = { onOpenGrade(grade) })
                     }
                     TodayChip.Attendance -> state.attendance.forEachIndexed { index, row ->
                         AttendanceRow(row, index, state.attendance.size) { anchor ->

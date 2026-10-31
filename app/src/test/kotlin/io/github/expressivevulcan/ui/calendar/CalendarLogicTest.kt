@@ -74,6 +74,15 @@ class CalendarLogicTest {
     fun `a week with no marks has no runs`() = assertEquals(emptyList<AttendanceRun>(), attendanceRuns(week, emptyMap()))
 
     @Test
+    fun `only this school year's terms count`() {
+        val lastYear = PeriodEntity(1, 1, false, LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 31))
+        val thisYear = PeriodEntity(2, 1, true, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 31))
+        val undated = PeriodEntity(3, 2, false, null, null)
+
+        assertEquals(listOf(thisYear, undated), termsOfYear(listOf(lastYear, thisYear, undated), year))
+    }
+
+    @Test
     fun `the next week lands on Monday`() =
         assertEquals(LocalDate.of(2026, 11, 9), weekTarget(LocalDate.of(2026, 11, 4), 1, TODAY, year))
 

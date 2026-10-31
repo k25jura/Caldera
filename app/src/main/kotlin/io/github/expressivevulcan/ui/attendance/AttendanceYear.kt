@@ -47,7 +47,7 @@ fun attendanceYear(months: List<PresenceMonthEntity>, term: PeriodEntity?, calcu
     return AttendanceYear(
         percent = total ?: calculated,
         months = months
-            .filter { it.month != TOTAL_MONTH }
+            .filter { it.month in Month.JANUARY.value..Month.DECEMBER.value }
             .groupBy { it.month }
             .map { (month, rows) ->
                 val excused = rows.sumOf { it.absencesJustified }

@@ -19,6 +19,7 @@ import io.github.expressivevulcan.ui.attendance.attendancePercent
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
 import io.github.expressivevulcan.ui.attendance.attendanceYear
 import io.github.expressivevulcan.ui.calendar.schoolYear
+import io.github.expressivevulcan.ui.calendar.termsOfYear
 import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
@@ -131,11 +132,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     monthsFailed = loads.failed,
                     attendance = rows.attendance,
                 )
+                val yearTerms = termsOfYear(rows.terms, timetable.range)
+                val yearTermIds = yearTerms.map { it.id }.toSet()
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
                     today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now),
-                    grades = gradesUiState(term.grades, rows.terms, term.term, term.summaries, term.behaviour),
+                    grades = gradesUiState(term.grades, yearTerms, term.term, term.summaries, term.behaviour),
                     timetable = timetable,
                     attendance = attendanceUiState(
                         rows = rows.attendance,
@@ -145,10 +148,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         today = date,
                         monthsLoaded = loads.loaded,
                         monthsFailed = loads.failed,
-                        year = attendanceYear(rows.presenceMonths, rows.term, attendancePercent(rows.attendance, rows.term)),
+                        year = attendanceYear(
+                            months = rows.presenceMonths.filter { it.periodId in yearTermIds },
+                            term = rows.term,
+                            calculated = attendancePercent(rows.attendance, rows.term),
+                        ),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
-                    allGrades = rows.allGrades,
+                    allGrades = rows.allGrades.filter { it.periodId in yearTermIds },
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)

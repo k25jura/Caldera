@@ -139,6 +139,17 @@ class GradesScreenTest {
     }
 
     @Test
+    fun twoSubjectsWithOneNameBothShowInTermResults() {
+        val summaries = listOf(TermSummaryEntity(1, 1, "Fizyka", 0, "5", null, null), TermSummaryEntity(1, 2, "Fizyka", 1, "4", null, null))
+        show(gradesUiState(emptyList(), listOf(first), first, summaries))
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.grades_result_line).format("4", "–", "–")).assertIsDisplayed()
+    }
+
+    @Test
     fun oneTermShowsAsText() {
         show(gradesUiState(listOf(grade(1)), listOf(first), first))
 

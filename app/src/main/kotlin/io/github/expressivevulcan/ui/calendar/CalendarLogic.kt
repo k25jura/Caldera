@@ -113,6 +113,10 @@ fun pageJump(from: Int, to: Int): Int = when {
 fun morphRowY(row: Int, selectedRow: Int, rowHeight: Float, fraction: Float): Float =
     (row - (1 - fraction) * selectedRow) * rowHeight
 
+/** Kept terms from past years stay cached, but must not read as this year's. Undated terms stay. */
+fun termsOfYear(terms: List<PeriodEntity>, range: ClosedRange<LocalDate>): List<PeriodEntity> =
+    terms.filter { term -> term.start?.let { it in range } != false }
+
 fun schoolYear(account: AccountEntity, terms: List<PeriodEntity>, today: LocalDate): ClosedRange<LocalDate> {
     val start = account.journalStart ?: terms.mapNotNull { it.start }.minOrNull() ?: today.minusMonths(YEAR_FALLBACK_MONTHS)
     val end = account.journalEnd ?: terms.mapNotNull { it.end }.maxOrNull() ?: today.plusMonths(YEAR_FALLBACK_MONTHS)

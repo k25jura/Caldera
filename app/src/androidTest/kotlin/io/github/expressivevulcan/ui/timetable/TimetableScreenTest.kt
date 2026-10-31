@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +29,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +38,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 private const val FRAMES_INTO_THE_SLIDE = 120L
+private const val EARLY_IN_THE_SLIDE = 48L
 
 @RunWith(AndroidJUnit4::class)
 class TimetableScreenTest {
@@ -157,6 +161,36 @@ class TimetableScreenTest {
         compose.waitForIdle()
 
         assertNotEquals(left(text), during, 1f)
+    }
+
+    @Test
+    fun tappingBackDuringASlideLeavesNoHalfPage() {
+        show(state())
+        val settled = left("Thursday lesson")
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(EARLY_IN_THE_SLIDE)
+        compose.onNodeWithTag("calendar_day_$thursday").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(settled, left("Thursday lesson"), 1f)
+    }
+
+    @Test
+    fun aSwipeBackDuringASlideKeepsCalendarAndListTogether() {
+        show(state())
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+
+        val shown = compose.onAllNodesWithText("Thursday lesson").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag("calendar_day_${if (shown) thursday else friday}").assertIsSelected()
     }
 
     @Test

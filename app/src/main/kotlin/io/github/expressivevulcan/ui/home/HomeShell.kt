@@ -174,7 +174,15 @@ fun HomeShell(
                 tabStates.SaveableStateProvider(shown.name) {
                     CompositionLocalProvider(LocalTabAlpha provides { alpha }) {
                         when (shown) {
-                            HomeTab.Today -> TodayScreen(state.today, onOpenSubject, padding)
+                            HomeTab.Today -> TodayScreen(
+                                state = state.today,
+                                // Today lists the current term, so the page must not open on another.
+                                onOpenGrade = { grade ->
+                                    onEvent(HomeEvent.SelectTerm(grade.periodId))
+                                    onOpenSubject(grade.subjectName)
+                                },
+                                contentPadding = padding,
+                            )
                             HomeTab.Grades -> GradesScreen(state.grades, padding, onEvent, onOpenSubject, onOpenBehaviour)
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) })
