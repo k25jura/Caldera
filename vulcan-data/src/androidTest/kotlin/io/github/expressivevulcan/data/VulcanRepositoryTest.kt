@@ -47,12 +47,10 @@ import org.junit.runner.RunWith
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Clock
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 
 @RunWith(AndroidJUnit4::class)
 class VulcanRepositoryTest {
@@ -196,7 +194,7 @@ class VulcanRepositoryTest {
     }
 
     @Test
-    fun timetableReplacesOnlyTheRequestedWindowFromMondayForTwoWeeks() = runBlocking {
+    fun timetableReplacesOnlyTheRequestedWindowFromMondayForFourWeeks() = runBlocking {
         val before = LocalDate.of(2026, 10, 20)
         remote.timetableAnswer = { _, _ -> listOf(lesson(10)) }
         paired()
@@ -204,7 +202,7 @@ class VulcanRepositoryTest {
 
         repository.sync()
 
-        assertEquals(LocalDate.of(2026, 10, 26) to LocalDate.of(2026, 11, 8), remote.lastTimetableRange)
+        assertEquals(LocalDate.of(2026, 10, 26) to LocalDate.of(2026, 11, 22), remote.lastTimetableRange)
         assertEquals(listOf(1), repository.lessons(before, before).first().map { it.id })
         assertEquals(listOf(10), repository.lessons(today, today).first().map { it.id })
     }
@@ -748,22 +746,6 @@ class VulcanRepositoryTest {
         repository.ensureMonth(YearMonth.of(2026, 9))
 
         assertEquals("Fizyka", repository.lessons(day, day).first().single().subjectName)
-    }
-
-    @Test
-    fun syncReachesFourWeeksAheadSoALongBreakStillFindsTheNextLesson() = runBlocking {
-        answerEverything()
-        paired()
-        var asked: LocalDate? = null
-        remote.timetableAnswer = { _, to ->
-            asked = to
-            emptyList()
-        }
-
-        repository.sync()
-
-        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        assertEquals(monday.plusDays(27), asked)
     }
 
     @Test
