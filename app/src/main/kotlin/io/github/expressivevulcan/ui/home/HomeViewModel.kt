@@ -90,23 +90,24 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         combine(rows, repository.isSyncing, now, months.loads) { rows, isSyncing, now, loads ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
+                val timetable = timetableUiState(
+                    lessons = rows.lessons,
+                    exams = rows.exams,
+                    daysOff = rows.daysOff,
+                    range = schoolYear(account, rows.terms, date),
+                    today = date,
+                    monthsLoaded = loads.loaded,
+                    monthsFailed = loads.failed,
+                    attendance = rows.attendance,
+                )
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
                     today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
                     grades = gradesUiState(rows.grades),
-                    timetable = timetableUiState(
-                        lessons = rows.lessons,
-                        exams = rows.exams,
-                        daysOff = rows.daysOff,
-                        range = schoolYear(account, rows.terms, date),
-                        today = date,
-                        monthsLoaded = loads.loaded,
-                        monthsFailed = loads.failed,
-                        attendance = rows.attendance,
-                    ),
+                    timetable = timetable,
                     attendance = attendanceUiState(rows.attendance, rows.term),
-                    tests = testsUiState(rows.exams, date),
+                    tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)

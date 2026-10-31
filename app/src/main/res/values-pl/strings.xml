@@ -26,8 +26,6 @@
     <string name="tab_attendance">Frekwencja</string>
     <string name="tab_tests">Sprawdziany</string>
     <string name="action_more_pages">Więcej stron</string>
-    <string name="tests_empty">Brak sprawdzianów.</string>
-    <string name="tests_past">Minione</string>
     <string name="calendar_today">Dziś</string>
     <string name="calendar_previous_month">Poprzedni miesiąc</string>
     <string name="calendar_next_month">Następny miesiąc</string>
@@ -133,4 +131,10 @@
     <string name="timetable_view_lessons">Plan lekcji</string>
     <string name="timetable_view_changes">Zastępstwa</string>
     <string name="timetable_no_changes">Brak zmian tego dnia</string>
+    <string name="tests_empty_week">Brak sprawdzianów w tym tygodniu</string>
+    <string name="detail_category">Kategoria</string>
+    <string name="detail_test_date">Data</string>
+    <string name="detail_description">Opis</string>
+    <string name="detail_added_by">Dodał(a)</string>
+    <string name="detail_added_on">Data dodania</string>
 </resources>

@@ -1,19 +1,15 @@
 package io.github.expressivevulcan.ui.timetable
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,12 +24,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
+import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
@@ -125,26 +121,13 @@ private fun DayPage(
                 }
             }
         }
-        is TimetablePage.Holiday -> DayMessage(content.name, padding)
-        TimetablePage.NoLessons -> DayMessage(stringResource(R.string.timetable_no_lessons), padding)
-        TimetablePage.NoChanges -> DayMessage(stringResource(R.string.timetable_no_changes), padding)
-        TimetablePage.NotLoaded -> DayMessage(stringResource(R.string.timetable_month_failed), padding)
+        is TimetablePage.Holiday -> PageMessage(content.name, padding)
+        TimetablePage.NoLessons -> PageMessage(stringResource(R.string.timetable_no_lessons), padding)
+        TimetablePage.NoChanges -> PageMessage(stringResource(R.string.timetable_no_changes), padding)
+        TimetablePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
         TimetablePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             LoadingIndicator()
         }
-    }
-}
-
-/** Scrollable although it is short, so pull to refresh still reaches it. */
-@Composable
-private fun DayMessage(text: String, padding: PaddingValues, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 26.dp, start = 10.dp),
-        )
     }
 }
 

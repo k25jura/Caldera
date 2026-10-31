@@ -26,8 +26,6 @@
     <string name="tab_attendance">Відвідування</string>
     <string name="tab_tests">Тести</string>
     <string name="action_more_pages">Більше сторінок</string>
-    <string name="tests_empty">Поки немає тестів.</string>
-    <string name="tests_past">Минулі</string>
     <string name="calendar_today">Сьогодні</string>
     <string name="calendar_previous_month">Попередній місяць</string>
     <string name="calendar_next_month">Наступний місяць</string>
@@ -133,4 +131,10 @@
     <string name="timetable_view_lessons">Розклад</string>
     <string name="timetable_view_changes">Заміни</string>
     <string name="timetable_no_changes">Цього дня немає змін</string>
+    <string name="tests_empty_week">Цього тижня немає тестів</string>
+    <string name="detail_category">Категорія</string>
+    <string name="detail_test_date">Дата</string>
+    <string name="detail_description">Опис</string>
+    <string name="detail_added_by">Додав(ла)</string>
+    <string name="detail_added_on">Дата додавання</string>
 </resources>

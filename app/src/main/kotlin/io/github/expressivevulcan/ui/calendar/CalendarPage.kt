@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.calendar
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -7,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +31,19 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 enum class CalendarPaging { Day, Week }
+
+/** A page with no list. Scrollable although it is short, so pull to refresh still reaches it. */
+@Composable
+fun PageMessage(text: String, padding: PaddingValues, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 26.dp, start = 10.dp),
+        )
+    }
+}
 
 /**
  * The calendar over a pager of days or weeks, which Timetable, Tests and Attendance share. With

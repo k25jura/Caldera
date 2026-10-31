@@ -28,8 +28,6 @@
     <string name="tab_attendance">Attendance</string>
     <string name="tab_tests">Tests</string>
     <string name="action_more_pages">More pages</string>
-    <string name="tests_empty">No tests yet.</string>
-    <string name="tests_past">Past</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
@@ -138,4 +136,10 @@
     <string name="timetable_view_lessons">Timetable</string>
     <string name="timetable_view_changes">Substitutions</string>
     <string name="timetable_no_changes">No changes this day</string>
+    <string name="tests_empty_week">No tests this week</string>
+    <string name="detail_category">Category</string>
+    <string name="detail_test_date">Date</string>
+    <string name="detail_description">Description</string>
+    <string name="detail_added_by">Added by</string>
+    <string name="detail_added_on">Added on</string>
 </resources>
