@@ -51,6 +51,7 @@ Chosen from mock-ups on 2026-10-31.
 | Lesson and test details | A frosted sheet that grows from the row |
 | Attendance | The same pull-down calendar, with a switch between Calendar and Year |
 | Attendance year | Overall percentage on top, then VULCAN-style icon rows per month, in numbers |
+| Test and grade rows | Nothing on the left. A grade is plain text at the end of the row, in the teacher's colour |
 
 ## Shared pieces
 
@@ -124,7 +125,8 @@ An empty chip is hidden. The first chip with anything in it starts selected, and
 leaving the tab. If the selected chip empties, the first remaining one takes over.
 
 Rows open what they'd open elsewhere: a lesson or change opens its details sheet, a test opens its sheet,
-a grade opens the subject page, and an attendance row opens its lesson's sheet.
+a grade opens the subject page, and an attendance row opens its lesson's sheet. Test and grade rows have
+nothing on the left, as on their own pages.
 
 ## Grades
 
@@ -136,7 +138,10 @@ listed appear, because a term the app hasn't seen has nothing to show.
 `repository.gradesFor`.
 
 **Grades view.** Subjects in Polish alphabetical order, each with its average and grades, tapping through
-to the subject page. It replaces the row that expands in place, and its expansion code goes with it.
+to the subject page. The book icon is removed. It replaces the row that expands in place, and its
+expansion code goes with it.
+
+`GradeGlyph` becomes `GradeText`, which sits at the end of a row and keeps the teacher's colour.
 
 **Term results view.** One row per subject from `term_summary`, in VULCAN's `position` order, showing
 proposed, final and VULCAN's average, with a dash for a missing value.
@@ -145,9 +150,9 @@ proposed, final and VULCAN's average, with a dash for a missing value.
 in the top bar.
 
 - Term average and year average at the top, in the large number style.
-- Each grade shows its glyph, then its column name, then its category and weight, then its date. A
-  comment follows when there is one.
-- A corrected grade adds "was 3-" under the glyph, from `replacedContent`.
+- Each row shows the column name, then the category and weight, then the date, with the grade as
+  `GradeText` at the end. A comment follows when there is one.
+- A corrected grade adds "was 3-" under the grade, from `replacedContent`.
 - Proposed and final for that subject follow the list, and the row is hidden when both are empty.
 
 The year average uses `subjectAverage` over the subject's grades in every cached term, which needs a
@@ -185,8 +190,9 @@ excused day during the build. The pairing happens in `timetableUiState`, joining
 
 ## Tests
 
-The page uses `CalendarPage`, paged by week. Each week lists its tests under day headers, oldest first,
-with the test type's first letter as the glyph. An empty week reads "No tests this week".
+The page uses `CalendarPage`, paged by week. Each week lists its tests under day headers, oldest first.
+Rows show the subject, then the type and description, with nothing on the left. An empty week reads "No
+tests this week".
 
 Picking a day in the open calendar moves to its week and scrolls that day's header to the top. A day with
 no tests lands on the nearest later header in the week. The existing dots mark test days.
