@@ -152,7 +152,7 @@ class MorphingCalendarTest {
         compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
-        assertEquals(today.plusWeeks(1), state.selected)
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
     }
 
     @Test
