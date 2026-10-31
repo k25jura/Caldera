@@ -22,22 +22,76 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import io.github.expressivevulcan.data.ThemeMode
 
+// Dzienniczek VULCAN's blue, which is also the dark scheme's primaryContainer.
+private val VulcanBlue = Color(0xFF0026CA)
+private val VulcanBlueLight = Color(0xFFB9C3FF)
+
+// Every surface is set, because Material's defaults are tinted purple. Tertiary stays amber so test
+// dots can't be mistaken for the blue change dots.
 private val LightFallback = lightColorScheme(
-    primary = Color(0xFF4A2F8A),
+    primary = VulcanBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6DEFF),
-    onPrimaryContainer = Color(0xFF1F0B4F),
-    secondary = Color(0xFF9A3412),
+    primaryContainer = Color(0xFFDEE1FF),
+    onPrimaryContainer = Color(0xFF000F5C),
+    inversePrimary = VulcanBlueLight,
+    secondary = Color(0xFF595E72),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFDEE1F9),
+    onSecondaryContainer = Color(0xFF161B2C),
     tertiary = Color(0xFF7A4B00),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFDDB8),
+    onTertiaryContainer = Color(0xFF2A1700),
+    background = Color(0xFFFBF8FF),
+    onBackground = Color(0xFF1B1B21),
+    surface = Color(0xFFFBF8FF),
+    onSurface = Color(0xFF1B1B21),
+    surfaceVariant = Color(0xFFE2E1EF),
+    onSurfaceVariant = Color(0xFF454652),
+    surfaceBright = Color(0xFFFBF8FF),
+    surfaceDim = Color(0xFFDBD9E0),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF5F2FA),
+    surfaceContainer = Color(0xFFEFEDF4),
+    surfaceContainerHigh = Color(0xFFE9E7EF),
+    surfaceContainerHighest = Color(0xFFE3E1E9),
+    inverseSurface = Color(0xFF303036),
+    inverseOnSurface = Color(0xFFF2EFF7),
+    outline = Color(0xFF767684),
+    outlineVariant = Color(0xFFC5C5D4),
 )
 
 private val DarkFallback = darkColorScheme(
-    primary = Color(0xFFD0BCFF),
-    onPrimary = Color(0xFF2A1466),
-    primaryContainer = Color(0xFF4A2F8A),
-    onPrimaryContainer = Color(0xFFE6DEFF),
-    secondary = Color(0xFFFFB59A),
+    primary = VulcanBlueLight,
+    onPrimary = Color(0xFF001F8F),
+    primaryContainer = VulcanBlue,
+    onPrimaryContainer = Color(0xFFDEE1FF),
+    inversePrimary = VulcanBlue,
+    secondary = Color(0xFFC2C5DD),
+    onSecondary = Color(0xFF2B3042),
+    secondaryContainer = Color(0xFF424659),
+    onSecondaryContainer = Color(0xFFDEE1F9),
     tertiary = Color(0xFFFFB866),
+    onTertiary = Color(0xFF4A2800),
+    tertiaryContainer = Color(0xFF693C00),
+    onTertiaryContainer = Color(0xFFFFDDB8),
+    background = Color(0xFF121318),
+    onBackground = Color(0xFFE3E1E9),
+    surface = Color(0xFF121318),
+    onSurface = Color(0xFFE3E1E9),
+    surfaceVariant = Color(0xFF454652),
+    onSurfaceVariant = Color(0xFFC5C5D4),
+    surfaceBright = Color(0xFF38393F),
+    surfaceDim = Color(0xFF121318),
+    surfaceContainerLowest = Color(0xFF0D0E13),
+    surfaceContainerLow = Color(0xFF1B1B21),
+    surfaceContainer = Color(0xFF1F1F25),
+    surfaceContainerHigh = Color(0xFF292A2F),
+    surfaceContainerHighest = Color(0xFF34343A),
+    inverseSurface = Color(0xFFE3E1E9),
+    inverseOnSurface = Color(0xFF303036),
+    outline = Color(0xFF8F8F9E),
+    outlineVariant = Color(0xFF454652),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

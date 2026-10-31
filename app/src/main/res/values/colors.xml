@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launch_background">#FFFBFF</color>
+    <color name="launch_background">#FBF8FF</color>
     <color name="logo_background">#2A1B4D</color>
     <color name="logo_mountain">#F4EFFF</color>
     <color name="logo_lava">#FF7A45</color>
