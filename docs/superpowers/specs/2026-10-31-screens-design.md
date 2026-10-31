@@ -23,8 +23,8 @@ permission.
 
 | Finding | Consequence |
 |---|---|
-| Поведінка is the last row of VULCAN's Grades list, as points like `10p` | Behaviour is part of Grades. Notes (Зауваження) are a separate page and stay out of scope |
-| `behaviour_grade` has 0 rows while `Behaviour` reports success, and VULCAN shows 4 rows | The request is wrong or incomplete, so this needs a live check |
+| Поведінка is the last row of VULCAN's Grades list, as points like `10p` | Behaviour is part of Grades |
+| Those rows come from `mobile/note/byPupil`, confirmed live: four rows, same points and dates | They're stored as behaviour rows, each in the term its date falls in. `mobile/grade/behaviour/byPupil` returns nothing |
 | VULCAN's Behaviour rows hold points, category, comment and date | `BehaviourGradeEntity` already has the fields |
 | Proposed and final grades read "none" in the official app too | Empty term results are normal for now, and their values are still unseen |
 | VULCAN ticks finished lessons, and not cancelled ones | The app needs a completion rule |
@@ -239,20 +239,10 @@ The old attendance hero and count rows are removed.
 
 ## Behaviour data
 
-This comes first, because it may change the request.
-
-1. A throwaway test tries `mobile/grade/behaviour/byPupil` with other period and paging values, then
-   checks whether the rows sit in other endpoints already in `docs/hebe-protocol.md`. It records field
-   names and row counts. It must run in the real package, because the key belongs to that process and
-   the `.qa` build has no pairing. It's installed with `adb install -r` and run with `am instrument`,
-   never a `connected*AndroidTest` task, and it's deleted afterwards.
-2. If nothing returns them, the work stops and the user is asked before the official app's code is
-   searched for the path.
-3. If the rows still can't be found, the Behaviour group stays hidden and the user is told.
-
-The check must not touch the real pairing, so the app is installed over, never uninstalled. Any new field goes through a Room migration with a test, as in
-part 1. `docs/hebe-protocol.md` records what's found, and the unused `Behaviour` path is corrected or
-removed.
+Done first, because it could have changed the request. A read-only live check found the rows in
+`mobile/note/byPupil`, so sync now fetches that list and stores each row in the term its date falls
+in, or the current term if none. A row without points stays, with empty content. No schema change was
+needed, and `docs/hebe-protocol.md` records the fields.
 
 ## Code structure
 
@@ -270,7 +260,7 @@ screen, including all seven statuses, behaviour rows, term results and a lucky n
 
 ## Build order
 
-1. Behaviour data check.
+1. Behaviour data.
 2. Shared pieces and the Timetable bug fixes.
 3. Timetable.
 4. Tests.
@@ -304,7 +294,6 @@ one PR, so `main` never holds half-changed screens.
 
 | Risk | Plan |
 |---|---|
-| Behaviour rows can't be found | The group stays hidden and the user is told |
 | Proposed, final, lucky number and rare statuses have no real values yet | Built on sample data, and each hides or shows a dash when empty |
 | The completion rule differs from VULCAN's | Checked against the official app, and it's one function to change |
 | Month 0 may cover one term rather than the year | Only one term exists so far, so this is rechecked when term 2 starts |

@@ -5,7 +5,7 @@ import io.github.expressivevulcan.hebe.HebeClient
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Registration
 import io.github.expressivevulcan.hebe.RemoteAttendance
-import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -34,7 +34,7 @@ interface VulcanRemote {
     suspend fun attendance(account: Account, from: LocalDate, to: LocalDate): List<RemoteAttendance>
     suspend fun termSummaries(account: Account, period: Period): List<RemoteTermSummary>
     suspend fun subjectAverages(account: Account, period: Period): List<RemoteSubjectAverage>
-    suspend fun behaviour(account: Account, period: Period): List<RemoteBehaviourGrade>
+    suspend fun notes(account: Account): List<RemoteNote>
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam>
     suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation>
     suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber?
@@ -77,7 +77,7 @@ class HebeRemote(
 
     override suspend fun subjectAverages(account: Account, period: Period) = client().subjectAverages(account, period)
 
-    override suspend fun behaviour(account: Account, period: Period) = client().behaviour(account, period)
+    override suspend fun notes(account: Account) = client().notes(account)
 
     override suspend fun exams(account: Account, from: LocalDate, to: LocalDate) = client().exams(account, from, to)
 

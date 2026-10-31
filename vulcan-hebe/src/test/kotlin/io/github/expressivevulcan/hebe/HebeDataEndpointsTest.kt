@@ -304,16 +304,23 @@ class HebeDataEndpointsTest {
 
     @Test
     fun `term endpoints send the unit, pupil and period`() = runTest {
-        repeat(3) { enqueueEnvelope("[]") }
+        repeat(2) { enqueueEnvelope("[]") }
 
         client.termSummaries(account, term)
         client.subjectAverages(account, term)
-        client.behaviour(account, term)
 
         val query = "unitId=12&pupilId=777&periodId=41&$firstPage"
         assertEquals("$root/grade/summary/byPupil?$query", server.takeRequest().target)
         assertEquals("$root/grade/average/byPupil?$query", server.takeRequest().target)
-        assertEquals("$root/grade/behaviour/byPupil?$query", server.takeRequest().target)
+    }
+
+    @Test
+    fun `notes send only the pupil`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.notes(account)
+
+        assertEquals("$root/note/byPupil?pupilId=777&$firstPage", server.takeRequest().target)
     }
 
     @Test
@@ -491,13 +498,30 @@ class HebeDataEndpointsTest {
     }
 
     @Test
-    fun `behaviour tolerates missing fields`() = runTest {
+    fun `notes tolerate missing fields`() = runTest {
         enqueueEnvelope("""[{"Id":1}]""")
 
-        val row = client.behaviour(account, term).single()
+        val row = client.notes(account).single()
 
         assertEquals(1, row.id)
-        assertNull(row.content)
+        assertNull(row.points)
+    }
+
+    @Test
+    fun `a note reads its points, category and date`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":1,"Key":"k","IdPupil":777,"Positive":false,"ValidAt":"2026-09-18","ModifiedAt":"2026-09-18 10:00:00",
+            "Points":10,"Content":"pomoc","Category":{"Id":2,"Name":"Inne","Type":null,"DefaultPoints":10,"Kind":1},
+            "Creator":{"Id":3,"DisplayName":"Anna Nowak","Name":"Anna","Surname":"Nowak"}}]""",
+        )
+
+        val row = client.notes(account).single()
+
+        assertEquals(10, row.points)
+        assertEquals("pomoc", row.content)
+        assertEquals("Inne", row.category?.name)
+        assertEquals("Anna Nowak", row.creator?.displayName)
+        assertEquals(LocalDate.of(2026, 9, 18), row.validAt)
     }
 
     @Test

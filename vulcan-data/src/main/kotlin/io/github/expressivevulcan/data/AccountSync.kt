@@ -76,11 +76,11 @@ internal class AccountSync(
             { toTermSummaryEntities(it.id, remote.termSummaries(account, it), remote.subjectAverages(account, it)) },
             termSummaryDao::replaceForPeriod,
         )
-        syncTerms(
-            SyncDomain.Behaviour,
-            { remote.behaviour(account, it).toBehaviourEntities(it.id) },
-            behaviourGradeDao::replaceForPeriod,
-        )
+        if (current != null) {
+            syncDomain(SyncDomain.Behaviour) {
+                behaviourGradeDao.replaceAll(remote.notes(account).toBehaviourEntities(terms, current))
+            }
+        }
         syncDomain(SyncDomain.Timetable) {
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val sunday = monday.plusDays(TIMETABLE_DAYS - 1)

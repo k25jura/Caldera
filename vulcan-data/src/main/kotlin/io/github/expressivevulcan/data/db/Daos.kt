@@ -189,15 +189,12 @@ interface BehaviourGradeDao {
     @Upsert
     suspend fun upsert(rows: List<BehaviourGradeEntity>)
 
-    @Query("DELETE FROM behaviour_grade WHERE periodId = :periodId")
-    suspend fun deleteForPeriod(periodId: Int)
-
     @Query("DELETE FROM behaviour_grade")
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun replaceForPeriod(periodId: Int, rows: List<BehaviourGradeEntity>) {
-        deleteForPeriod(periodId)
+    suspend fun replaceAll(rows: List<BehaviourGradeEntity>) {
+        deleteAll()
         upsert(rows)
     }
 }
