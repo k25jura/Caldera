@@ -33,6 +33,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.calendar.PageMessage
@@ -53,6 +61,7 @@ import io.github.expressivevulcan.ui.home.HomeEvent
 
 private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
+private const val FOLLOW_MILLIS = 1_000L
 
 /** The key of the Behaviour row among the open rows, kept apart from any subject's name. */
 const val BEHAVIOUR_KEY = "behaviour"
@@ -154,6 +163,7 @@ private fun SubjectList(
         if (openIndex >= 0 && scrolledTo != openSubject) {
             scrolledTo = openSubject
             if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
+            listState.followExpansion(openIndex)
         }
     }
     fun toggle(key: String) = onOpenSubject(if (openSubject == key) null else key)
@@ -181,6 +191,32 @@ private fun SubjectList(
             }
         }
     }
+}
+
+/**
+ * While the item at [index] grows open, scrolls the least that keeps its end in view, or its header at
+ * the top when it is taller than the list. Stops once the expansion has had time to settle, or on a drag.
+ */
+private suspend fun LazyListState.followExpansion(index: Int) = coroutineScope {
+    val follow = launch {
+        withTimeoutOrNull(FOLLOW_MILLIS) {
+            snapshotFlow { layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } }
+                .filterNotNull()
+                .collect { item ->
+                    val info = layoutInfo
+                    val overflow = item.offset + item.size - info.viewportEndOffset
+                    if (overflow <= 0) return@collect
+                    val toHeader = item.offset - info.viewportStartOffset
+                    scrollBy(minOf(overflow, toHeader).toFloat())
+                }
+        }
+    }
+    val drag = launch {
+        interactionSource.interactions.first { it is DragInteraction.Start }
+        follow.cancel()
+    }
+    follow.join()
+    drag.cancel()
 }
 
 private fun LazyListState.isFullyVisible(index: Int): Boolean {

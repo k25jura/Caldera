@@ -7,7 +7,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performScrollToNode
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import java.time.LocalDate
 import androidx.compose.ui.Modifier
@@ -218,6 +221,21 @@ class GradesScreenTest {
 
         compose.onNodeWithText("Fizyka").assertIsDisplayed()
         compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun expandingALastSubjectRevealsItsGrades() {
+        allGrades = List(14) { dated(it + 1, "Przedmiot " + ('A' + it)) } + List(4) { dated(90 + it, "Zoologia") }
+        show(withRead(emptySet()))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Zoologia"))
+        compose.onNodeWithText("Zoologia").assertIsDisplayed()
+
+        compose.onNodeWithText("Zoologia").performClick()
+
+        // No scrolling from the test, so the list itself has to follow the expansion.
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithText("Zadanie 93").assertIsDisplayed() }.isSuccess
+        }
     }
 
     @Test
