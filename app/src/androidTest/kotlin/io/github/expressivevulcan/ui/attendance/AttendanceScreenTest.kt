@@ -21,12 +21,16 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class AttendanceScreenTest {
@@ -52,13 +56,13 @@ class AttendanceScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(vararg rows: AttendanceEntity) {
+    private fun show(vararg rows: AttendanceEntity, lessons: List<LessonEntity> = emptyList()) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
                     if (showing) {
                         AttendanceScreen(
-                            attendanceUiState(rows.toList(), emptyList(), emptyList(), year, today, emptySet(), emptySet()),
+                            attendanceUiState(rows.toList(), lessons, emptyList(), year, today, emptySet(), emptySet()),
                             PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
                             onMonthShown = {},
                         )
@@ -143,5 +147,44 @@ class AttendanceScreenTest {
 
         compose.onNodeWithTag("detail_sheet").assertIsDisplayed()
         compose.onNodeWithText("Anna Nowak").assertIsDisplayed()
+    }
+
+    @Test
+    fun yearHeadingShowsCaptionAboveTheFigure() {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    YearView(AttendanceYear(74.4, listOf(AttendanceMonth(10, 22, 22, 0, 0))), PaddingValues(top = 48.dp))
+                }
+            }
+        }
+
+        val caption = compose.onNodeWithText(text(R.string.attendance_caption)).fetchSemanticsNode().boundsInRoot.top
+        val figure = compose.onNodeWithText("74.4", substring = true).fetchSemanticsNode().boundsInRoot.top
+
+        assertTrue("caption $caption should sit above the figure $figure", caption < figure)
+    }
+
+    @Test
+    fun tripRowShowsItsName() {
+        val trip = LessonEntity(
+            id = 9,
+            date = today,
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(8, 45),
+            position = 1,
+            subjectName = null,
+            teacherName = null,
+            room = null,
+            groupName = null,
+            status = LessonStatus.Cancelled,
+            note = null,
+            tripName = "Wycieczka do Krakowa",
+        )
+
+        show(lessons = listOf(trip))
+
+        compose.onNodeWithText("Wycieczka do Krakowa").assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.attendance_status_present)).assertIsDisplayed()
     }
 }

@@ -1,7 +1,9 @@
 package io.github.expressivevulcan.ui.tests
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -92,5 +94,13 @@ class TestsScreenTest {
         show()
 
         compose.onNodeWithText(text(R.string.tests_empty_week)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTestRowShowsItsDescriptionNotItsType() {
+        show(exam(1, monday, "Fizyka"))
+
+        compose.onNodeWithText("ruch drgający").assertIsDisplayed()
+        compose.onAllNodesWithText("Sprawdzian", substring = true).assertCountEquals(0)
     }
 }

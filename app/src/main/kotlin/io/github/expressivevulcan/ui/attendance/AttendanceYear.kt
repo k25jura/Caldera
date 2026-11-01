@@ -21,8 +21,8 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.ui.calendar.PageMessage
-import io.github.expressivevulcan.ui.components.CountUpNumber
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.PageHeading
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
@@ -83,19 +83,11 @@ fun YearView(year: AttendanceYear, padding: PaddingValues, modifier: Modifier = 
 @Composable
 private fun YearHero(percent: Double) {
     val locale = rememberLocale()
-    val percentLabel = stringResource(R.string.percent_value)
-    Column(Modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp)) {
-        CountUpNumber(
-            value = percent,
-            formatted = { percentLabel.format(decimal(it, locale, digits = 1)) },
-            style = MaterialTheme.typography.displayLarge,
-        )
-        Text(
-            text = stringResource(R.string.attendance_caption),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    PageHeading(
+        title = stringResource(R.string.attendance_caption),
+        value = stringResource(R.string.percent_value, decimal(percent, locale, digits = 1)),
+        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp),
+    )
 }
 
 @Composable

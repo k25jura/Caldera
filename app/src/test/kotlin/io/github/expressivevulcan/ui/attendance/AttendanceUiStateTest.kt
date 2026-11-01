@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.attendance
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.ui.TODAY
@@ -196,5 +197,46 @@ class AttendanceUiStateTest {
 
         assertEquals(lesson, state.lessonFor(presence(3, AttendanceStatus.Present)))
         assertNull(state.lessonFor(presence(4, AttendanceStatus.Present)))
+    }
+
+    private val trip = lesson(5, status = LessonStatus.Cancelled, tripName = "Wycieczka")
+
+    private fun withTrip(rows: List<AttendanceEntity> = emptyList()) =
+        attendanceUiState(rows, listOf(trip), emptyList(), year, TODAY, emptySet(), emptySet())
+
+    @Test
+    fun `a trip shows as a present row named after the trip`() {
+        val row = (withTrip().pageFor(TODAY) as AttendancePage.Entries).rows.single()
+
+        assertEquals("Wycieczka", row.subjectName)
+        assertEquals(AttendanceStatus.Present, row.status)
+        assertEquals(5, row.position)
+    }
+
+    @Test
+    fun `trip rows don't count towards totals`() {
+        val state = withTrip(listOf(presence(1, AttendanceStatus.Absent)))
+        val rows = (state.pageFor(TODAY) as AttendancePage.Entries).rows
+
+        assertEquals(listOf(1, 5), rows.map { it.position })
+        assertEquals(AttendanceStatus.Absent, state.marks.getValue(TODAY).attendance)
+        assertEquals(listOf(AttendanceStatus.Absent), state.legend(YearMonth.from(TODAY)))
+        assertEquals(0.0, attendancePercent(listOf(presence(1, AttendanceStatus.Absent), presence(2, AttendanceStatus.Absent)))!!, 0.001)
+        assertNull(withTrip().marks[TODAY]?.attendance)
+    }
+
+    @Test
+    fun `a real attendance row wins over a trip in the same slot`() {
+        val rows = (withTrip(listOf(presence(5, AttendanceStatus.Late))).pageFor(TODAY) as AttendancePage.Entries).rows
+
+        assertEquals(listOf(AttendanceStatus.Late), rows.map { it.status })
+    }
+
+    @Test
+    fun `a trip row opens its lesson`() {
+        val state = withTrip()
+        val row = (state.pageFor(TODAY) as AttendancePage.Entries).rows.single()
+
+        assertEquals(trip, state.lessonFor(row))
     }
 }

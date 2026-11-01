@@ -109,7 +109,7 @@
     <string name="attendance_not_marked">Ще не відмічено</string>
     <string name="attendance_status_present">Присутність</string>
     <string name="attendance_status_absent">Відсутність</string>
-    <string name="attendance_status_excused">Поважна причина</string>
+    <string name="attendance_status_excused">Виправдано</string>
     <string name="attendance_status_late">Запізнення</string>
     <string name="attendance_status_excused_late">Виправдане запізнення</string>
     <string name="attendance_status_exempt">Звільнення</string>
