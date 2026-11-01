@@ -906,6 +906,11 @@ class VulcanRepositoryTest {
         repository.sync()
 
         repository.markGradesRead(listOf(1))
+        remote.gradesAnswer = { listOf(grade(2)) }
+        repository.sync()
+        assertEquals(listOf(2), gradeIds())
+
+        remote.gradesAnswer = { listOf(grade(1), grade(2)) }
         repository.sync()
 
         assertEquals(setOf(1), repository.readGrades.first())

@@ -56,7 +56,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
         helper.closeWhenFinished(database)
 
