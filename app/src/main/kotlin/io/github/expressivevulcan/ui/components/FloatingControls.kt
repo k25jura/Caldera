@@ -101,6 +101,7 @@ fun FloatingNavPill(
             val width = constraints.maxWidth
             val height = constraints.maxHeight
             val count = items.size
+            // nav() is critically damped, so position never leaves 0..count-1; this is only a guard.
             val settled = position.coerceIn(0f, count - 1f)
             val stretch = (SELECTED_WIDTH_FACTOR - 1) * selection.coerceIn(0f, 1f)
             val unit = width / (count + stretch)
@@ -155,7 +156,7 @@ private fun NavPillTab(item: NavPillItem, selected: Boolean, onClick: () -> Unit
         AnimatedVisibility(
             visible = selected,
             enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(AppSpring.nav()),
-            exit = fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(AppSpring.nav()),
+            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(AppSpring.nav()),
         ) {
             Text(
                 text = item.label,

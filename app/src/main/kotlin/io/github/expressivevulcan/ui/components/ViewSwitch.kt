@@ -97,7 +97,6 @@ fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
 /** Views slide by the full width, the way the pill moved. Each keeps its state while it's away. */
 @Composable
 fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit) {
-    val motion = MaterialTheme.motionScheme
     val views = rememberSaveableStateHolder()
     // The same spring as the slide, so overlay content leaves in step with its view.
     val position by animateFloatAsState(selected.toFloat(), AppSpring.view())
