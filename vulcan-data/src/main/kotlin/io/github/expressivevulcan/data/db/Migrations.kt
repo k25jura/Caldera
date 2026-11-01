@@ -44,3 +44,14 @@ private val STATEMENTS_1_2 = listOf(
     "DELETE FROM `account` WHERE `isSample` = 1",
     "DELETE FROM `period` WHERE NOT EXISTS (SELECT 1 FROM `account`)",
 )
+
+/** Adds columns and a table only, so no cache is dropped and nothing needs to sync again. */
+internal val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_2_3.forEach(db::execSQL)
+}
+
+private val STATEMENTS_2_3 = listOf(
+    "ALTER TABLE `lesson` ADD COLUMN `plannedSubject` TEXT",
+    "ALTER TABLE `lesson` ADD COLUMN `tripName` TEXT",
+    "CREATE TABLE IF NOT EXISTS `grade_read` (`gradeId` INTEGER NOT NULL, PRIMARY KEY(`gradeId`))",
+)

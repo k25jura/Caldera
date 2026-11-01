@@ -94,6 +94,49 @@ class RemoteMappersTest {
         assertEquals("Wycieczka", lesson.note)
     }
 
+    private fun absence(type: Int, reason: String?) = listOf(
+        plannedLesson.copy(
+            change = RemoteChange(type = type),
+            substitution = RemoteSubstitution(reason = reason),
+        ),
+    ).toLessonEntities().single()
+
+    @Test
+    fun `a substituted lesson keeps its planned subject`() {
+        val lesson = listOf(
+            plannedLesson.copy(
+                subject = RemoteSubject(7, "Geografia"),
+                change = RemoteChange(type = 2, id = 9),
+            ),
+        ).toLessonEntities(changes = listOf(RemoteScheduleChange(id = 9, subject = maths))).single()
+
+        assertEquals("Matematyka", lesson.subjectName)
+        assertEquals("Geografia", lesson.plannedSubject)
+    }
+
+    @Test
+    fun `a plain lesson has no planned subject`() {
+        assertNull(listOf(plannedLesson).toLessonEntities().single().plannedSubject)
+    }
+
+    @Test
+    fun `a class absence with a reason is a trip`() {
+        val lesson = absence(type = 4, reason = "Wycieczka")
+
+        assertEquals("Wycieczka", lesson.tripName)
+        assertEquals(LessonStatus.Cancelled, lesson.status)
+    }
+
+    @Test
+    fun `a class absence without a reason has no trip`() {
+        assertNull(absence(type = 4, reason = null).tripName)
+    }
+
+    @Test
+    fun `an exempted lesson with a reason has no trip`() {
+        assertNull(absence(type = 1, reason = "Wycieczka").tripName)
+    }
+
     @Test
     fun `an event stands in for the subject of a lesson without one`() {
         val lesson = listOf(plannedLesson.copy(subject = null, event = "Apel")).toLessonEntities().single()

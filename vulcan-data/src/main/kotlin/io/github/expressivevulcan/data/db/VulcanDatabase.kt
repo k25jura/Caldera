@@ -56,8 +56,9 @@ internal class Converters {
         LuckyNumberEntity::class,
         DayOffEntity::class,
         PresenceMonthEntity::class,
+        GradeReadEntity::class,
     ],
-    version = 2,
+    version = 3,
 )
 @TypeConverters(Converters::class)
 abstract class VulcanDatabase : RoomDatabase() {
@@ -73,11 +74,12 @@ abstract class VulcanDatabase : RoomDatabase() {
     abstract fun luckyNumberDao(): LuckyNumberDao
     abstract fun dayOffDao(): DayOffDao
     abstract fun presenceMonthDao(): PresenceMonthDao
+    abstract fun gradeReadDao(): GradeReadDao
 
     companion object {
         fun create(context: Context): VulcanDatabase =
             Room.databaseBuilder(context, VulcanDatabase::class.java, "vulcan.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

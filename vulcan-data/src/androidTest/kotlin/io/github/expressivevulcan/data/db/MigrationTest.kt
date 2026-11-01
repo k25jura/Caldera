@@ -86,6 +86,24 @@ class MigrationTest {
         assertEquals(0, database.count("period"))
     }
 
+    @Test
+    fun migrates2To3KeepsLessonsAndAddsGradeRead() {
+        helper.createDatabase(NAME, 2).apply {
+            execSQL("INSERT INTO lesson (id, date, position, status, changeId) VALUES (1, '2026-10-30', 1, 'Changed', 0)")
+            close()
+        }
+
+        val database = helper.runMigrationsAndValidate(NAME, 3, true, MIGRATION_2_3)
+
+        assertEquals(1, database.count("lesson"))
+        database.query("SELECT plannedSubject, tripName FROM lesson").use { cursor ->
+            cursor.moveToFirst()
+            assertNull(cursor.getString(0))
+            assertNull(cursor.getString(1))
+        }
+        assertEquals(0, database.count("grade_read"))
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
     }

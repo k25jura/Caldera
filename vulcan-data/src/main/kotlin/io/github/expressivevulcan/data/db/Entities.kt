@@ -88,7 +88,15 @@ data class LessonEntity(
     val movedFrom: LocalDate? = null,
     /** 0 for a lesson with no change. */
     @ColumnInfo(defaultValue = "0") val changeId: Int = 0,
+    /** The subject on the plan, kept only when a substitute replaces it. */
+    val plannedSubject: String? = null,
+    /** The name of a school trip, from the reason a class is absent. */
+    val tripName: String? = null,
 )
+
+/** Grade ids the pupil has seen. Survives syncs, which replace the grades themselves. */
+@Entity(tableName = "grade_read")
+data class GradeReadEntity(@PrimaryKey val gradeId: Int)
 
 /** False when the pupil should not expect this lesson in this slot. */
 val LessonEntity.takesPlace: Boolean
