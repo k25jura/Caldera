@@ -18,13 +18,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.rowPosition
 
-private val GradeColumn = 72.dp
+private val GradeColumn = 92.dp
 
 @Composable
 fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Modifier = Modifier) {
@@ -76,6 +78,9 @@ private fun HeaderCell(text: String, modifier: Modifier, align: TextAlign) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = align,
+        // One line that shrinks to fit, so a long header never splits mid-word.
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp),
         modifier = modifier,
     )
 }

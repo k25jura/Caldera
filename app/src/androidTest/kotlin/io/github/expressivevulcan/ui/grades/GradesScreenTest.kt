@@ -30,6 +30,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import java.util.Locale
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -320,7 +326,49 @@ class GradesScreenTest {
         val final = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         compose.onNodeWithText(subject, useUnmergedTree = true).assertIsDisplayed()
         assertTrue("Grades ran past the page", final.right <= page.right && proposed.right <= final.left)
+        assertFalse("The proposed grade was cut off", overflows("5 [3-]"))
     }
+
+    private fun overflows(text: String): Boolean {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single().hasVisualOverflow
+    }
+
+    private fun headersFit(language: String) {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val localized = base.createConfigurationContext(
+            Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) },
+        )
+        val summary = TermSummaryEntity(1, 1, "Fizyka", 0, "5", "5", null)
+        val state = gradesUiState(emptyList(), listOf(first), first, listOf(summary))
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides localized) {
+                ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = language) {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                        Box(Modifier.width(380.dp)) {
+                            GradesScreen(state, null, {}, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), {})
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        for (header in listOf(R.string.grades_subject, R.string.grades_proposed, R.string.grades_final)) {
+            val label = localized.getString(header)
+            compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+            assertFalse("$label overflows in $language", overflows(label))
+        }
+    }
+
+    @Test
+    fun polishHeadersFitTheirColumns() = headersFit("pl")
+
+    @Test
+    fun ukrainianHeadersFitTheirColumns() = headersFit("uk")
 
     @Test
     fun oneTermShowsAsText() {
