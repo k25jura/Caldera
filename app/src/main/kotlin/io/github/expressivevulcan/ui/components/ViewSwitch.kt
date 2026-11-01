@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.ui.theme.AppSpring
 
 /** What a page reserves for a switch at its top. */
 val ViewSwitchRoom = 52.dp
@@ -43,7 +44,7 @@ private val SwitchInset = 3.dp
 fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
-    val position by animateFloatAsState(selected.toFloat(), motion.defaultSpatialSpec())
+    val position by animateFloatAsState(selected.toFloat(), AppSpring.view())
 
     Box(
         modifier
@@ -99,15 +100,15 @@ fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Co
     val motion = MaterialTheme.motionScheme
     val views = rememberSaveableStateHolder()
     // The same spring as the slide, so overlay content leaves in step with its view.
-    val position by animateFloatAsState(selected.toFloat(), motion.defaultSpatialSpec())
+    val position by animateFloatAsState(selected.toFloat(), AppSpring.view())
     AnimatedContent(
         targetState = selected,
-        // Expressive springs overshoot, which would otherwise show the neighbouring view.
+        // The view spring is critically damped, so nothing overshoots into the neighbouring view.
         modifier = modifier.clipToBounds(),
         transitionSpec = {
             val direction = if (targetState > initialState) 1 else -1
-            slideInHorizontally(motion.defaultSpatialSpec()) { it * direction }
-                .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it * direction })
+            slideInHorizontally(AppSpring.view()) { it * direction }
+                .togetherWith(slideOutHorizontally(AppSpring.view()) { -it * direction })
         },
         label = "view",
     ) { view ->

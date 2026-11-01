@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.theme.AppSpring
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
@@ -57,6 +58,15 @@ data class NavPillItem(
 )
 
 private const val SELECTED_WIDTH_FACTOR = 2.6f
+
+/**
+ * How open a tab is when the indicator sits at [position]: 1 on it, 0 a step away, eased in between
+ * so the width settles gently instead of closing at a constant rate.
+ */
+internal fun tabCloseness(position: Float, index: Int): Float {
+    val linear = max(0f, 1f - abs(position - index))
+    return linear * linear * (3f - 2f * linear)
+}
 private val PillHeight = 62.dp
 
 /**
@@ -71,12 +81,11 @@ fun FloatingNavPill(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    val motion = MaterialTheme.motionScheme
     var lastSelected by remember { mutableIntStateOf(selectedIndex ?: 0) }
     if (selectedIndex != null) lastSelected = selectedIndex
-    val position by animateFloatAsState(lastSelected.toFloat(), motion.defaultSpatialSpec())
+    val position by animateFloatAsState(lastSelected.toFloat(), AppSpring.nav())
     // With a page from the more button open, no tab is selected: the stretch flattens out as this falls.
-    val selection by animateFloatAsState(if (selectedIndex != null) 1f else 0f, motion.defaultSpatialSpec())
+    val selection by animateFloatAsState(if (selectedIndex != null) 1f else 0f, AppSpring.nav())
     val indicator = MaterialTheme.colorScheme.primary
 
     GlassSurface(hazeState, CircleShape, modifier.fillMaxWidth().height(PillHeight)) {
@@ -97,7 +106,7 @@ fun FloatingNavPill(
             val unit = width / (count + stretch)
 
             val widths = List(count) { index ->
-                val closeness = max(0f, 1f - abs(settled - index))
+                val closeness = tabCloseness(settled, index)
                 unit * (1 + stretch * closeness)
             }
             val lefts = widths.runningFold(0f) { left, itemWidth -> left + itemWidth }
@@ -145,8 +154,8 @@ private fun NavPillTab(item: NavPillItem, selected: Boolean, onClick: () -> Unit
         )
         AnimatedVisibility(
             visible = selected,
-            enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.fastSpatialSpec()),
+            enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(AppSpring.nav()),
+            exit = fadeOut(motion.defaultEffectsSpec()) + shrinkHorizontally(AppSpring.nav()),
         ) {
             Text(
                 text = item.label,
