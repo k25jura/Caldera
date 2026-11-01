@@ -42,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
@@ -50,7 +49,6 @@ import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
-import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
@@ -69,9 +67,8 @@ import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.testTypeColor
-import io.github.expressivevulcan.ui.timetable.LessonGlyph
-import io.github.expressivevulcan.ui.timetable.lessonColors
-import io.github.expressivevulcan.ui.timetable.lessonTint
+import io.github.expressivevulcan.ui.timetable.LessonRow
+import io.github.expressivevulcan.ui.timetable.isFinished
 import java.time.LocalDate
 
 private val LuckyWidth = 72.dp
@@ -120,9 +117,9 @@ fun TodayScreen(
             ) {
                 when (TodayChip.entries.getOrNull(shown)) {
                     TodayChip.Lessons -> itemsIndexed(state.lessons) { index, lesson ->
-                        LessonRow(lesson, index, state.lessons.size, showDate = false) { anchor ->
+                        LessonRow(lesson, lesson.isFinished(state.now), index, state.lessons.size, onOpen = { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
-                        }
+                        })
                     }
                     TodayChip.Tests -> itemsIndexed(state.tests) { index, exam ->
                         TestRow(exam, index, state.tests.size) { anchor -> openTest = OpenTest(exam, anchor) }
@@ -144,9 +141,9 @@ fun TodayScreen(
                         }
                     }
                     TodayChip.Changes -> itemsIndexed(state.changes) { index, lesson ->
-                        LessonRow(lesson, index, state.changes.size, showDate = true) { anchor ->
+                        LessonRow(lesson, lesson.isFinished(state.now), index, state.changes.size, showDate = true, onOpen = { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
-                        }
+                        })
                     }
                     null -> Unit
                 }
@@ -280,25 +277,6 @@ private fun TodayChip.label(): Int = when (this) {
 }
 
 @Composable
-private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, showDate: Boolean, onOpen: (Rect) -> Unit) {
-    val bounds = remember { mutableStateOf(Rect.Zero) }
-    val colors = lessonColors(lessonTint(lesson, isComplete = false))
-    GroupRow(
-        position = rowPosition(index, count),
-        onClick = { onOpen(bounds.value) },
-        title = lesson.tripName ?: lesson.subjectName.orEmpty(),
-        subtitle = listOfNotNull(shortDate(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
-        statusLine = lessonStatusLine(lesson, isComplete = false),
-        titleDecoration = if (lesson.takesPlace || lesson.tripName != null) null else TextDecoration.LineThrough,
-        containerColor = colors.container,
-        titleColor = colors.title,
-        statusColor = colors.status,
-        leading = { LessonGlyph(lesson) },
-        modifier = Modifier.trackBounds(bounds),
-    )
-}
-
-@Composable
 private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val date = dayMonth(exam.deadline)
@@ -318,7 +296,10 @@ private fun GradeRow(grade: GradeEntity, index: Int, count: Int, onClick: () -> 
         position = rowPosition(index, count),
         onClick = onClick,
         title = grade.subjectName,
-        subtitle = listOfNotNull(grade.createdAt?.let { dayMonth(it) }, grade.columnName).joinToString(" - "),
+        subtitle = listOfNotNull(
+            grade.createdAt?.let { dayMonth(it) },
+            grade.columnName.ifEmpty { grade.categoryName.orEmpty() }.ifEmpty { null },
+        ).joinToString(" - "),
         trailing = { GradeText(grade.content, grade.color) },
     )
 }

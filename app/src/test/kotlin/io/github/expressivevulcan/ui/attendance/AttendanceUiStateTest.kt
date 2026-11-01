@@ -214,6 +214,22 @@ class AttendanceUiStateTest {
     }
 
     @Test
+    fun `a trip on a day to come shows nothing`() {
+        val future = lesson(5, TODAY.plusDays(1), status = LessonStatus.Cancelled, tripName = "Wycieczka")
+        val state = attendanceUiState(emptyList(), listOf(future), emptyList(), year, TODAY, emptySet(), emptySet())
+
+        assertEquals(AttendancePage.NothingMarked, state.pageFor(TODAY.plusDays(1)))
+    }
+
+    @Test
+    fun `a holiday shows its name over a trip on the same day`() {
+        val holiday = DayOffEntity(1, "Wszystkich Świętych", TODAY, TODAY)
+        val state = attendanceUiState(emptyList(), listOf(trip), listOf(holiday), year, TODAY, emptySet(), emptySet())
+
+        assertEquals(AttendancePage.Holiday("Wszystkich Świętych"), state.pageFor(TODAY))
+    }
+
+    @Test
     fun `trip rows don't count towards totals`() {
         val state = withTrip(listOf(presence(1, AttendanceStatus.Absent)))
         val rows = (state.pageFor(TODAY) as AttendancePage.Entries).rows

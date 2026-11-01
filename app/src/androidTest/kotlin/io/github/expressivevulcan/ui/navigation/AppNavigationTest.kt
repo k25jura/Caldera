@@ -20,7 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.ui.format.dayDescription
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -49,7 +49,7 @@ class AppNavigationTest {
         val locale = compose.activity.resources.configuration.locales[0]
         compose.waitUntil(WAIT_MILLIS) {
             // Read the date on every try, so a midnight during the wait can't strand the test on yesterday.
-            val date = dayDescription(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
+            val date = weekdayDayMonth(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
             runCatching { compose.onNodeWithTag("page_title").assertTextEquals(date) }.isSuccess
         }
     }

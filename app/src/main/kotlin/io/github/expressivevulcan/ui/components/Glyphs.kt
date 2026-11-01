@@ -76,7 +76,11 @@ fun GradeText(content: String, color: Int?, modifier: Modifier = Modifier, small
 
 private val UnreadDotSize = 6.dp
 
-/** A small red dot at the top end of a row, drawn over the content and outside the text. */
+/**
+ * A small red dot at the top end of a full row, one dot-size in from the corner and drawn over the content.
+ * It sits on the row's padding, not outside it, so it is for content that fills a row. For short text such as
+ * a grade chip use [unreadDotBeyondEnd], which keeps clear of the characters.
+ */
 @Composable
 fun Modifier.unreadDot(visible: Boolean): Modifier {
     if (!visible) return this
@@ -86,5 +90,21 @@ fun Modifier.unreadDot(visible: Boolean): Modifier {
         drawContent()
         val inset = UnreadDotSize.toPx()
         drawCircle(color, radius = inset / 2, center = Offset(if (rtl) inset else size.width - inset, inset))
+    }
+}
+
+/**
+ * A small red dot just past the end edge of short text, level with its top, so it never covers a character.
+ * It draws outside the modifier's bounds, so the neighbour on that side needs a gap of a dot-size or more.
+ */
+@Composable
+fun Modifier.unreadDotBeyondEnd(visible: Boolean): Modifier {
+    if (!visible) return this
+    val color = LocalAppTokens.current.unreadDot
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return drawWithContent {
+        drawContent()
+        val radius = UnreadDotSize.toPx() / 2
+        drawCircle(color, radius = radius, center = Offset(if (rtl) -radius else size.width + radius, radius))
     }
 }

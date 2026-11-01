@@ -39,18 +39,18 @@ fun lessonTimeRoom(lesson: LessonEntity): String? {
 }
 
 /**
- * Null for a lesson running as planned, for a trip, and for a substitution that is already [isComplete],
+ * Null for a lesson running as planned, for a trip, and for a substitution that is already [isFinished],
  * which VULCAN shows like any other lesson.
  */
 @Composable
 @ReadOnlyComposable
-fun lessonStatusLine(lesson: LessonEntity, isComplete: Boolean = false): String? {
+fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String? {
     if (lesson.tripName != null) return null
     val label = when (lesson.status) {
         LessonStatus.Planned -> return null
         LessonStatus.Cancelled -> stringResource(R.string.lesson_cancelled)
         LessonStatus.Substituted -> when {
-            isComplete -> return null
+            isFinished -> return null
             lesson.plannedSubject != null -> stringResource(R.string.lesson_substituted_for, lesson.plannedSubject.orEmpty())
             else -> stringResource(R.string.lesson_substituted)
         }
@@ -82,6 +82,10 @@ fun monthTitle(month: YearMonth, locale: Locale): String =
 
 fun dayDescription(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+
+/** Weekday, day and month with no year, as `Sunday 1 November`, short enough for the top bar at large text. */
+fun weekdayDayMonth(date: LocalDate, locale: Locale): String =
+    date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
 
 @Composable
 @ReadOnlyComposable

@@ -8,6 +8,7 @@ import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.components.DetailRow
 import io.github.expressivevulcan.ui.components.DetailSheet
 import io.github.expressivevulcan.ui.format.attendanceLabel
@@ -36,12 +37,12 @@ data class LessonDetails(
     val presenceName: String?,
     val room: String?,
     val teacher: String?,
-    /** The planned lesson a substitute stands in for, once it is over. */
+    /** The planned lesson a substitute stands in for, shown after its status. */
     val replaced: String? = null,
 )
 
 fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonDetails(
-    subject = lesson.tripName ?: lesson.subjectName,
+    subject = lesson.title,
     date = lesson.date,
     position = lesson.position.takeIf { it > 0 },
     start = lesson.startTime,
@@ -53,7 +54,8 @@ fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonD
         LessonStatus.Planned, LessonStatus.Changed -> if (attendance != null) LessonState.TookPlace else LessonState.Planned
     },
     movedDate = lesson.movedTo ?: lesson.movedFrom,
-    reason = lesson.note,
+    // A trip says its own name and nothing more, so its note would only repeat it.
+    reason = lesson.note.takeIf { lesson.tripName == null },
     attendance = attendance?.status,
     presenceName = attendance?.presenceName,
     room = lesson.room,

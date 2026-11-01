@@ -54,7 +54,7 @@ import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.rowPosition
-import io.github.expressivevulcan.ui.components.unreadDot
+import io.github.expressivevulcan.ui.components.unreadDotBeyondEnd
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -66,7 +66,11 @@ private const val FOLLOW_MILLIS = 1_000L
 /** The key of the Behaviour row among the open rows, kept apart from any subject's name. */
 const val BEHAVIOUR_KEY = "behaviour"
 
-/** [openSubject] is a subject's name or [BEHAVIOUR_KEY], and the screen's owner keeps it so Today can set it. */
+/**
+ * [openSubject] is a subject's name or [BEHAVIOUR_KEY], and the screen's owner keeps it so Today can set it.
+ * [revealRequest] is a counter the owner raises each time Today asks to show that subject: the screen then
+ * leaves Term results and scrolls to the subject again, even if it was already open.
+ */
 @Composable
 fun GradesScreen(
     state: GradesUiState,
@@ -75,8 +79,17 @@ fun GradesScreen(
     contentPadding: PaddingValues,
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    revealRequest: Int = 0,
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
+    // A request is answered once, so coming back to this tab later keeps the view the pupil left it on.
+    var answered by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(revealRequest) {
+        if (revealRequest != answered) {
+            answered = revealRequest
+            view = 0
+        }
+    }
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
@@ -94,7 +107,7 @@ fun GradesScreen(
         }
         ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f)) { shown ->
             if (shown == 0) {
-                SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent)
+                SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent, revealRequest)
             } else {
                 TermResults(state.results, listPadding)
             }
@@ -141,6 +154,7 @@ private fun SubjectList(
     onOpenSubject: (String?) -> Unit,
     padding: PaddingValues,
     onEvent: (HomeEvent) -> Unit,
+    revealRequest: Int,
 ) {
     if (state.subjects.isEmpty() && state.behaviour == null) {
         PageMessage(stringResource(R.string.grades_empty), padding)
@@ -156,10 +170,13 @@ private fun SubjectList(
     // It lives as long as the subject stays open, so a rotation or another tab does not drop them.
     var held by rememberSaveable(openSubject) { mutableStateOf(emptyList<Int>()) }
     var scrolledTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var revealSeen by rememberSaveable { mutableIntStateOf(revealRequest) }
     // Waits for the row to exist, because Today can ask for a subject before the term's grades have loaded.
     // Once per opening, so coming back to the list keeps the position the pupil scrolled to.
-    LaunchedEffect(openSubject, openIndex >= 0) {
-        if (openSubject == null) scrolledTo = null
+    // A new reveal request counts as a new opening, so a subject that is already open scrolls into view again.
+    LaunchedEffect(openSubject, openIndex >= 0, revealRequest) {
+        if (openSubject == null || revealRequest != revealSeen) scrolledTo = null
+        revealSeen = revealRequest
         if (openIndex >= 0 && scrolledTo != openSubject) {
             scrolledTo = openSubject
             if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
@@ -332,7 +349,7 @@ private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modif
                     it.content,
                     it.color,
                     small = true,
-                    modifier = Modifier.unreadDot(dot).then(if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
+                    modifier = Modifier.unreadDotBeyondEnd(dot).then(if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
                 )
             }
         }.map { it.measure(free) }

@@ -16,7 +16,7 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
-import io.github.expressivevulcan.ui.format.dayDescription
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.tests.testsUiState
@@ -67,7 +67,7 @@ class HomeShellTest {
     fun topBarShowsDateAndHoliday() {
         show(listOf(DayOffEntity(1, "Wszystkich Świętych", today, today)))
 
-        compose.onNodeWithTag("page_title").assertTextEquals(dayDescription(today, locale).replaceFirstChar { it.titlecase(locale) })
+        compose.onNodeWithTag("page_title").assertTextEquals(weekdayDayMonth(today, locale).replaceFirstChar { it.titlecase(locale) })
         compose.onNodeWithTag("page_subtitle").assertTextEquals("Wszystkich Świętych")
     }
 

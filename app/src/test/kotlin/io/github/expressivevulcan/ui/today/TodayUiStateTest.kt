@@ -109,7 +109,7 @@ class TodayUiStateTest {
     fun `a holiday gives its name`() {
         val holiday = DayOffEntity(1, "Wszystkich Świętych", TODAY, TODAY)
 
-        assertEquals(TodayHero.Holiday("Wszystkich Świętych", tomorrow), state(listOf(tomorrow), daysOff = listOf(holiday)).hero)
+        assertEquals(TodayHero.Holiday(tomorrow), state(listOf(tomorrow), daysOff = listOf(holiday)).hero)
     }
 
     @Test
@@ -146,6 +146,12 @@ class TodayUiStateTest {
     }
 
     @Test
+    fun `the window ends this Sunday from a Tuesday and a Friday`() {
+        assertEquals(date(11, 3)..date(11, 8), todayWindow(date(11, 3)))
+        assertEquals(date(11, 6)..date(11, 8), todayWindow(date(11, 6)))
+    }
+
+    @Test
     fun `the window is next week on a weekend`() {
         assertEquals(date(11, 9)..date(11, 15), todayWindow(date(11, 8)))
         assertEquals(date(11, 9)..date(11, 15), todayWindow(date(11, 7)))
@@ -175,7 +181,7 @@ class TodayUiStateTest {
     fun `new grades leave out read ones, newest first`() {
         val grades = listOf(
             grade(1, createdAt = TODAY.minusDays(8)),
-            grade(2, createdAt = TODAY.minusDays(7)),
+            grade(2, createdAt = TODAY.minusDays(6)),
             grade(3, createdAt = TODAY.minusDays(2)),
             grade(4, createdAt = TODAY),
             grade(5, createdAt = TODAY.minusDays(1)),

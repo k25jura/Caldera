@@ -101,7 +101,7 @@
     <string name="timetable_month_failed">Couldn\'t load this month</string>
     <string name="lesson_cancelled">Cancelled</string>
     <string name="lesson_changed">Changed</string>
-    <string name="lesson_substituted">Substituted</string>
+    <string name="lesson_substituted">Substitution</string>
     <string name="lesson_substituted_for">Substitution for %1$s</string>
     <string name="lesson_replaced">Replaced %1$s</string>
     <string name="lesson_moved">Moved</string>

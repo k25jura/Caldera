@@ -39,13 +39,13 @@ data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)
 private operator fun PeriodEntity.contains(date: LocalDate) =
     (start == null || date >= start) && (end == null || date <= end)
 
-/** How long a grade stays new, counted from the day it was given. */
+/** How long a grade stays new, counted from the day it was given: younger than this many days. */
 const val UNREAD_DAYS = 7L
 
 /** A grade with no date can't be called new, so it counts as read. */
 fun GradeEntity.isUnread(read: Set<Int>, today: LocalDate): Boolean {
     val given = createdAt ?: return false
-    return id !in read && ChronoUnit.DAYS.between(given, today) in 0..UNREAD_DAYS
+    return id !in read && ChronoUnit.DAYS.between(given, today) in 0 until UNREAD_DAYS
 }
 private val LEADING_NUMBER = Regex("^[+-]?\\d+")
 
@@ -80,7 +80,7 @@ fun gradesUiState(
     // A plain mean of subjects, so one with many grades does not dominate the overall figure.
     val averages = subjects.mapNotNull { it.average }
     // VULCAN lists every subject, so one with no summary yet still gets a row, from its grades or its plan.
-    // Only planned lessons count: a cancelled one can carry a trip name in the subject.
+    // Only planned lessons count, so a cancelled lesson, which is how a trip arrives, adds no subject.
     val summaryNames = summaries.map { it.subjectName }.toSet()
     val planned = lessons
         .filter { it.status == LessonStatus.Planned && selectedTerm != null && it.date in selectedTerm }

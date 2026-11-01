@@ -219,12 +219,12 @@ class GradesUiStateTest {
     }
 
     @Test
-    fun `grade from seven days ago is unread`() =
-        assertTrue(grade(1, createdAt = TODAY.minusDays(7)).isUnread(emptySet(), TODAY))
+    fun `grade from six days ago is unread`() =
+        assertTrue(grade(1, createdAt = TODAY.minusDays(6)).isUnread(emptySet(), TODAY))
 
     @Test
-    fun `grade from eight days ago counts as read`() =
-        assertFalse(grade(1, createdAt = TODAY.minusDays(8)).isUnread(emptySet(), TODAY))
+    fun `grade from seven days ago counts as read`() =
+        assertFalse(grade(1, createdAt = TODAY.minusDays(7)).isUnread(emptySet(), TODAY))
 
     @Test
     fun `grade in the read set is not unread`() =

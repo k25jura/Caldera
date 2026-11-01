@@ -10,12 +10,12 @@ import io.github.expressivevulcan.ui.theme.LocalAppTokens
 enum class LessonTint { None, Cancelled, Changed }
 
 /** Cancelled lessons are red, upcoming changes amber, and a finished change looks like any lesson. A trip is neither. */
-fun lessonTint(lesson: LessonEntity, isComplete: Boolean): LessonTint = when {
+fun lessonTint(lesson: LessonEntity, isFinished: Boolean): LessonTint = when {
     lesson.tripName != null -> LessonTint.None
     else -> when (lesson.status) {
         LessonStatus.Cancelled, LessonStatus.Moved -> LessonTint.Cancelled
         LessonStatus.Substituted, LessonStatus.MovedHere, LessonStatus.Changed ->
-            if (isComplete) LessonTint.None else LessonTint.Changed
+            if (isFinished) LessonTint.None else LessonTint.Changed
         LessonStatus.Planned -> LessonTint.None
     }
 }

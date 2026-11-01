@@ -9,6 +9,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.grades.isUnread
+import io.github.expressivevulcan.ui.timetable.isOver
 import java.time.LocalDate
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -19,7 +20,7 @@ sealed interface TodayHero {
     data class Next(val lesson: LessonEntity) : TodayHero
     data class Finished(val next: LessonEntity?) : TodayHero
     data class NoLessons(val next: LessonEntity?) : TodayHero
-    data class Holiday(val name: String, val next: LessonEntity?) : TodayHero
+    data class Holiday(val next: LessonEntity?) : TodayHero
     data object Empty : TodayHero
 }
 
@@ -27,6 +28,7 @@ enum class TodayChip { Lessons, Tests, NewGrades, Attendance, Changes }
 
 data class TodayUiState(
     val date: LocalDate,
+    val now: LocalDateTime,
     val hero: TodayHero,
     val luckyNumber: Int?,
     val lessons: List<LessonEntity>,
@@ -80,6 +82,7 @@ fun todayUiState(
 
     return TodayUiState(
         date = today,
+        now = now,
         hero = hero,
         luckyNumber = luckyNumber,
         lessons = upcoming.filter { it.date == today && it != heroLesson },
@@ -109,7 +112,7 @@ private fun hero(
     val hadLessons = lessons.any { it.date == today && it.takesPlace }
     val holiday = daysOff.firstOrNull { today in it.start..it.end }
     return when {
-        holiday != null && !hadLessons -> TodayHero.Holiday(holiday.name, next)
+        holiday != null && !hadLessons -> TodayHero.Holiday(next)
         next?.date == today && next.startTime?.let { it <= now.toLocalTime() } == true -> TodayHero.Current(next)
         next?.date == today -> TodayHero.Next(next)
         hadLessons -> TodayHero.Finished(next)
@@ -119,12 +122,3 @@ private fun hero(
 }
 
 fun shownChip(saved: TodayChip?, chips: List<TodayChip>): TodayChip? = saved?.takeIf { it in chips } ?: chips.firstOrNull()
-
-/** A lesson with no end time has no moment to finish at, so it lasts its whole day. */
-private fun LessonEntity.isOver(now: LocalDateTime): Boolean {
-    val today = now.toLocalDate()
-    return when {
-        date != today -> date < today
-        else -> endTime?.let { it <= now.toLocalTime() } == true
-    }
-}

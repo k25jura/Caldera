@@ -27,6 +27,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,7 +57,7 @@ import io.github.expressivevulcan.ui.components.NavPillItem
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.pageContentPadding
-import io.github.expressivevulcan.ui.format.dayDescription
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.grades.GradesScreen
 import io.github.expressivevulcan.ui.shell.ShellUiState
@@ -89,6 +90,8 @@ fun HomeShell(
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
+    // Raised on each tap of a Today grade, so Grades shows the subject even when it is already open.
+    var revealRequest by rememberSaveable { mutableIntStateOf(0) }
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
@@ -100,7 +103,7 @@ fun HomeShell(
     val locale = rememberLocale()
     // Today is headed by the date, with the name of a day off under it.
     val onToday = tab == HomeTab.Today
-    val title = if (onToday) dayDescription(state.today.date, locale).replaceFirstChar { it.titlecase(locale) } else stringResource(tab.title)
+    val title = if (onToday) weekdayDayMonth(state.today.date, locale).replaceFirstChar { it.titlecase(locale) } else stringResource(tab.title)
     val subtitle = state.today.holiday.takeIf { onToday }
 
     PageScaffold(
@@ -188,13 +191,15 @@ fun HomeShell(
                                 // Today lists the current term, so the page must not open on another.
                                 onOpenGrade = { grade ->
                                     onEvent(HomeEvent.SelectTerm(grade.periodId))
+                                    onEvent(HomeEvent.MarkGradesRead(state.today.newGrades.filter { it.subjectName == grade.subjectName }.map { it.id }))
                                     openSubject = grade.subjectName
+                                    revealRequest++
                                     tab = HomeTab.Grades
                                 },
                                 onMarkAllRead = { onEvent(HomeEvent.MarkGradesRead(state.today.newGrades.map { it.id })) },
                                 contentPadding = padding,
                             )
-                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent)
+                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent, revealRequest = revealRequest)
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })

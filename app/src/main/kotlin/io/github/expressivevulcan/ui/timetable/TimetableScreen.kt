@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,28 +19,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDecoration
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.LessonEntity
-import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
-import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.ViewSwitchRoom
-import io.github.expressivevulcan.ui.components.rowPosition
-import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
 import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
-import io.github.expressivevulcan.ui.format.lessonStatusLine
-import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import java.time.YearMonth
 
 @Composable
@@ -108,12 +98,14 @@ private fun DayPage(
             item {
                 RowGroup {
                     content.lessons.forEachIndexed { index, lesson ->
+                        val attendance = state.attendanceFor(lesson)
                         LessonRow(
                             lesson = lesson,
-                            isComplete = lesson.isComplete(state.attendanceFor(lesson)),
+                            isFinished = lesson.isFinished(state.now, attendance),
                             index = index,
                             count = content.lessons.size,
-                            onOpen = onOpen,
+                            onOpen = { anchor -> onOpen(lesson, anchor) },
+                            showCheck = lesson.isComplete(attendance),
                         )
                     }
                 }
@@ -127,43 +119,4 @@ private fun DayPage(
             LoadingIndicator()
         }
     }
-}
-
-@Composable
-private fun LessonRow(
-    lesson: LessonEntity,
-    isComplete: Boolean,
-    index: Int,
-    count: Int,
-    onOpen: (LessonEntity, Rect) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val bounds = remember { mutableStateOf(Rect.Zero) }
-    val colors = lessonColors(lessonTint(lesson, isComplete))
-    GroupRow(
-        position = rowPosition(index, count),
-        onClick = { onOpen(lesson, bounds.value) },
-        title = lesson.tripName ?: lesson.subjectName.orEmpty(),
-        subtitle = lessonTimeRoom(lesson),
-        statusLine = lessonStatusLine(lesson, isComplete),
-        titleDecoration = if (lesson.takesPlace || lesson.tripName != null) null else TextDecoration.LineThrough,
-        containerColor = colors.container,
-        titleColor = colors.title,
-        statusColor = colors.status,
-        leading = {
-            LessonGlyph(lesson)
-        },
-        trailing = if (isComplete) {
-            {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check_circle),
-                    contentDescription = stringResource(R.string.lesson_finished),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        } else {
-            null
-        },
-        modifier = modifier.trackBounds(bounds),
-    )
 }

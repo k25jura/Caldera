@@ -10,6 +10,7 @@ import io.github.expressivevulcan.ui.calendar.DayMarks
 import io.github.expressivevulcan.ui.calendar.dayMarks
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 sealed interface TimetablePage {
@@ -25,6 +26,7 @@ data class TimetableUiState(
     val range: ClosedRange<LocalDate>,
     val initialDate: LocalDate,
     val today: LocalDate,
+    val now: LocalDateTime,
     val marks: Map<LocalDate, DayMarks>,
     val days: Map<LocalDate, List<LessonEntity>>,
     val monthsLoaded: Set<YearMonth>,
@@ -41,12 +43,14 @@ fun timetableUiState(
     monthsLoaded: Set<YearMonth>,
     monthsFailed: Set<YearMonth>,
     attendance: List<AttendanceEntity> = emptyList(),
+    now: LocalDateTime = today.atStartOfDay(),
 ): TimetableUiState {
     val days = lessons.groupBy { it.date }
     return TimetableUiState(
         range = range,
         initialDate = (days.keys.filter { it >= today }.minOrNull() ?: today).coerceIn(range.start, range.endInclusive),
         today = today,
+        now = now,
         marks = dayMarks(lessons, exams, daysOff),
         days = days,
         monthsLoaded = monthsLoaded,
@@ -59,6 +63,22 @@ fun TimetableUiState.attendanceFor(lesson: LessonEntity): AttendanceEntity? = at
 
 /** VULCAN's own rule isn't known. Attendance is entered once a lesson has happened, whatever its status. */
 fun LessonEntity.isComplete(attendance: AttendanceEntity?): Boolean = takesPlace && attendance != null
+
+/** A lesson with no end time has no moment to finish at, so it lasts its whole day. */
+fun LessonEntity.isOver(now: LocalDateTime): Boolean {
+    val today = now.toLocalDate()
+    return when {
+        date != today -> date < today
+        else -> endTime?.let { it <= now.toLocalTime() } == true
+    }
+}
+
+/**
+ * A lesson that takes place is finished once its time has passed, and an [attendance] row says so too,
+ * whatever the clock. This drives the tint and the status line; the check icon follows [isComplete].
+ */
+fun LessonEntity.isFinished(now: LocalDateTime, attendance: AttendanceEntity? = null): Boolean =
+    takesPlace && (isOver(now) || attendance != null)
 
 fun TimetableUiState.changesFor(date: LocalDate): TimetablePage = when (val page = pageFor(date)) {
     is TimetablePage.Lessons -> page.lessons.filter { it.status != LessonStatus.Planned }

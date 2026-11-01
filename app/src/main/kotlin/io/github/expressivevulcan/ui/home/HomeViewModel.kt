@@ -133,6 +133,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     monthsLoaded = loads.loaded,
                     monthsFailed = loads.failed,
                     attendance = rows.attendance,
+                    now = now,
                 )
                 val yearTerms = termsOfYear(rows.terms, timetable.range)
                 val yearTermIds = yearTerms.map { it.id }.toSet()

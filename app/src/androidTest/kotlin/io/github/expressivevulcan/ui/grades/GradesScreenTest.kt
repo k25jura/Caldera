@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -102,6 +103,7 @@ class GradesScreenTest {
     private var events = emptyList<HomeEvent>()
     private var current by mutableStateOf(gradesUiState(emptyList()))
     private var openKey by mutableStateOf<String?>(null)
+    private var reveal by mutableIntStateOf(0)
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
@@ -115,6 +117,7 @@ class GradesScreenTest {
                         state = current,
                         openSubject = openKey,
                         onOpenSubject = { openKey = it },
+                        revealRequest = reveal,
                         contentPadding = PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
                         onEvent = {
                             events = events + it
@@ -254,6 +257,43 @@ class GradesScreenTest {
 
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 99").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Zadanie 99").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRevealRequestLeavesTermResultsAndOpensTheSubject() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertIsDisplayed()
+
+        // What the shell does when Today's grade is tapped.
+        compose.runOnIdle {
+            openKey = "Fizyka"
+            reveal++
+        }
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertDoesNotExist()
+        assertEquals(listOf(setOf(1)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
+    }
+
+    @Test
+    fun aRevealRequestScrollsToASubjectThatIsAlreadyOpen() {
+        allGrades = List(14) { dated(it + 1, "Przedmiot " + ('A' + it)) } + List(4) { dated(90 + it, "Zoologia") }
+        show(withRead(emptySet()), open = "Zoologia")
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 93").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Przedmiot A"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Zadanie 93").assertDoesNotExist()
+
+        compose.runOnIdle { reveal++ }
+
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithText("Zoologia").assertIsDisplayed() }.isSuccess
+        }
+        assertEquals("Zoologia", openKey)
     }
 
     @Test
