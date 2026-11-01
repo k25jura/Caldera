@@ -261,6 +261,23 @@ class CalendarLogicTest {
     }
 
     @Test
+    fun `a day pager moves the week only across its edges`() {
+        assertEquals(0f, pagerDayOffset(12, 0.5f, 10, 16), 0f)
+        assertEquals(0.25f, pagerDayOffset(16, 0.25f, 10, 16), 0f)
+        assertEquals(-0.25f, pagerDayOffset(9, 0.75f, 10, 16), 0f)
+        assertEquals(1f, pagerDayOffset(17, 0f, 10, 16), 0f)
+    }
+
+    @Test
+    fun `a scroll steps the selection only past a whole page`() {
+        assertNull(pagerStep(5.5f, 5))
+        assertNull(pagerStep(4.5f, 5))
+        assertEquals(6, pagerStep(6f, 5))
+        assertEquals(7, pagerStep(7.2f, 5))
+        assertEquals(3, pagerStep(2.6f, 5))
+    }
+
+    @Test
     fun `the week offset carries across the page flip`() =
         assertEquals(pagerWeekOffset(5, 0.5f, 5), pagerWeekOffset(6, -0.5f, 5), 0f)
 }

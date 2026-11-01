@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.calendar
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -12,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,6 +53,8 @@ import java.time.YearMonth
 
 private const val MID_FOLD_MILLIS = 120L
 private const val MAX_FOLD_DRIFT = 12f
+private const val MID_SWIPE_MILLIS = 100L
+private val MAX_RELEASE_DRIFT = 8.dp
 
 @RunWith(AndroidJUnit4::class)
 class MorphingCalendarTest {
@@ -435,6 +439,69 @@ class MorphingCalendarTest {
         assertEquals(left, cell(LocalDate.of(2026, 9, 2)).getBoundsInRoot().left)
         cell(LocalDate.of(2026, 8, 26)).assertDoesNotExist()
         release()
+    }
+
+    @Test
+    fun aReleaseCarriesOnFromWhereTheFingerLeft() {
+        show()
+        val next = weekOf(today).first().plusWeeks(1)
+        holdDrag(-1f)
+        val held = cell(next).getBoundsInRoot().left
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar").performTouchInput { up() }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        val released = cell(next).getBoundsInRoot().left
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val landed = cell(next).getBoundsInRoot().left
+
+        assertTrue("It jumped back from $held to $released", released <= held + MAX_RELEASE_DRIFT)
+        assertTrue("It jumped past $landed to $released", released >= landed - MAX_RELEASE_DRIFT)
+    }
+
+    private fun showPage(paging: CalendarPaging) {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today)
+                    CalendarPage(
+                        calendar = state, paging = paging, range = range, initialDate = today, today = today,
+                        marks = marks, contentPadding = PaddingValues(), onMonthShown = {}, pickDays = false,
+                    ) { date, _ -> Text("page $date", Modifier.fillMaxSize().testTag("page")) }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun draggingTheCalendarMovesThePage() {
+        showPage(CalendarPaging.Week)
+        val monday = weekOf(today).first()
+
+        holdDrag(-1f)
+
+        compose.onNodeWithText("page $monday").assertIsDisplayed()
+        compose.onNodeWithText("page ${monday.plusWeeks(1)}").assertIsDisplayed()
+        release()
+        assertEquals(monday.plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun twoQuickSwipesOfThePageBothCount() {
+        showPage(CalendarPaging.Week)
+        val monday = weekOf(today).first()
+        val page = compose.onNodeWithText("page $monday")
+        compose.mainClock.autoAdvance = false
+
+        page.performTouchInput { swipeLeft(durationMillis = 100) }
+        compose.mainClock.advanceTimeBy(MID_SWIPE_MILLIS)
+        compose.onRoot().performTouchInput { swipeLeft(durationMillis = 100) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(monday.plusWeeks(2), state.selected)
     }
 
     @Test

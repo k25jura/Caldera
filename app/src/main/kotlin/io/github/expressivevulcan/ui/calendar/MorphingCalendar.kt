@@ -106,13 +106,14 @@ private val RunInset = 3.dp
 private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
 private val HolidaysRoom = 120.dp
-private val SwipeThreshold = 48.dp
+internal val SwipeThreshold = 48.dp
 private val MonthInset = 16.dp
 private const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
 private const val OUTSIDE_MONTH_ALPHA = 0.38f
 private const val CIRCLE_START_SCALE = 0.6f
 private const val MAX_ROWS = 6
+private const val MAX_SLIDE = 2f
 private const val MAX_HOLIDAYS = 4
 
 /** What a page reserves for the closed calendar, which floats over it. */
@@ -123,7 +124,9 @@ val CalendarClosedHeight: Dp = HeaderHeight + WeekdaysHeight + RowHeight + Handl
  * the sheet has to sit above the list it blurs. Closed, it draws no glass at all.
  *
  * Sideways motion is an offset in panels, positive towards the next one. [weekOffset] is the page
- * under a closed calendar, so the two move as one.
+ * under a closed calendar, so the two move as one. [weekCarried] says whether it can show the
+ * current week change; when not, the calendar slides by itself. With [pageDrag], dragging the closed
+ * calendar moves that page and the week follows it.
  */
 @Composable
 fun MorphingCalendar(
@@ -135,6 +138,8 @@ fun MorphingCalendar(
     modifier: Modifier = Modifier,
     pickDays: Boolean = true,
     weekOffset: (() -> Float)? = null,
+    weekCarried: () -> Boolean = { true },
+    pageDrag: PageDrag? = null,
 ) {
     val scope = rememberCoroutineScope()
     val handleSpec = AppSpring.handle<Float>()
@@ -151,7 +156,8 @@ fun MorphingCalendar(
     // Kept apart from slide, whose own value lags while a running slide lets go of it.
     var sideways by remember { mutableFloatStateOf(0f) }
     var swipeStart by remember { mutableFloatStateOf(0f) }
-    var panelWidth by remember { mutableFloatStateOf(1f) }
+    var pageHeld by remember { mutableStateOf(false) }
+    var gridWidth by remember { mutableFloatStateOf(1f) }
     var shownWeek by remember { mutableStateOf(weekOf(state.selected).first()) }
     // The finger's own pull, which the sheet follows through handleResponse rather than one to one.
     var pull by remember { mutableFloatStateOf(0f) }
@@ -162,6 +168,9 @@ fun MorphingCalendar(
         scope.launch { state.settle(open = false, handleSpec) }
     }
 
+    // Closed, panels run the page's full width, so a week arrives from the screen's edge like a page does.
+    val bleed = { lerp(ScreenMargin, 0.dp, state.expansion.value.coerceIn(0f, 1f)) }
+
     fun canMove(direction: Int): Boolean =
         if (state.isOpen) {
             monthTarget(state.shownMonth, direction, range) != null
@@ -169,10 +178,19 @@ fun MorphingCalendar(
             weekTarget(state.selected, direction, today, range) != null
         }
 
+    fun reach(direction: Int): Float = when {
+        canMove(direction * 2) -> direction * 2f
+        canMove(direction) -> direction.toFloat()
+        else -> 0f
+    }
+
+    fun panelWidth() = gridWidth + with(density) { bleed().toPx() } * 2
+
+    fun carried() = weekOffset != null && !lifted && weekCarried()
+
     // The neighbour is already on screen, so stepping onto it and back by one panel changes nothing.
     fun move(direction: Int, velocity: Float = 0f) {
         scope.launch {
-            val paged = weekOffset != null && !lifted
             val moved = if (state.isOpen) {
                 // Applied first, because the next tap's slide cancels this one.
                 monthTarget(state.shownMonth, direction, range)?.also(state::showMonth)
@@ -183,7 +201,7 @@ fun MorphingCalendar(
                 }
             }
             // The page starts a panel away by itself once the week changes.
-            if (moved != null && !paged) slide.snapTo((slide.value - direction).coerceIn(-1f, 1f))
+            if (moved != null && !carried()) slide.snapTo((slide.value - direction).coerceIn(-MAX_SLIDE, MAX_SLIDE))
             slide.animateTo(0f, slideSpec, velocity)
         }
     }
@@ -194,8 +212,8 @@ fun MorphingCalendar(
         snapshotFlow { weekOf(state.selected).first() }.collectLatest { week ->
             val direction = week.compareTo(shownWeek).coerceIn(-1, 1)
             shownWeek = week
-            if (direction != 0 && weekOffset == null && !lifted) {
-                slide.snapTo(-direction.toFloat())
+            if (direction != 0 && !lifted && !carried()) {
+                slide.snapTo((slide.value - direction).coerceIn(-MAX_SLIDE, MAX_SLIDE))
                 slide.animateTo(0f, slideSpec)
             }
         }
@@ -203,7 +221,7 @@ fun MorphingCalendar(
 
     // Added together, so a release carries on while the page takes over the step.
     val offset = remember(weekOffset) {
-        { (slide.value + if (lifted) 0f else weekOffset?.invoke() ?: 0f).coerceIn(-1f, 1f) }
+        { (slide.value + if (lifted) 0f else weekOffset?.invoke() ?: 0f).coerceIn(-MAX_SLIDE, MAX_SLIDE) }
     }
 
     PageOverlaySlot {
@@ -247,7 +265,7 @@ fun MorphingCalendar(
                 Modifier
                     .testTag("calendar")
                     .fillMaxWidth()
-                    .onSizeChanged { panelWidth = it.width.toFloat() }
+                    .onSizeChanged { gridWidth = it.width.toFloat() }
                     .draggable(
                         state = rememberDraggableState { delta ->
                             // Undispatched, or a move queued behind a lift would cancel the settle.
@@ -266,19 +284,27 @@ fun MorphingCalendar(
                     )
                     .draggable(
                         state = rememberDraggableState { delta ->
-                            val low = if (canMove(-1)) -1f else 0f
-                            val high = if (canMove(1)) 1f else 0f
-                            sideways = (sideways - delta / panelWidth).coerceIn(low, high)
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.snapTo(sideways) }
+                            if (pageHeld) {
+                                pageDrag?.move(delta)
+                            } else {
+                                sideways = (sideways - delta / panelWidth()).coerceIn(reach(-1), reach(1))
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.snapTo(sideways) }
+                            }
                         },
                         orientation = Orientation.Horizontal,
                         onDragStarted = {
+                            pageHeld = pageDrag != null && !lifted
+                            if (pageHeld) pageDrag?.start?.invoke()
                             sideways = slide.value
                             swipeStart = slide.value
                         },
-                        onDragStopped = { velocity ->
-                            val travel = (sideways - swipeStart) * panelWidth
-                            val speed = -velocity / panelWidth
+                        onDragStopped = onDragStopped@{ velocity ->
+                            if (pageHeld) {
+                                pageDrag?.stop(velocity)
+                                return@onDragStopped
+                            }
+                            val travel = (sideways - swipeStart) * panelWidth()
+                            val speed = -velocity / panelWidth()
                             if (abs(travel) > with(density) { SwipeThreshold.toPx() }) {
                                 move(if (travel > 0) 1 else -1, speed)
                             } else {
@@ -298,6 +324,7 @@ fun MorphingCalendar(
                     today = today,
                     pickDays = pickDays,
                     offset = offset,
+                    bleed = bleed,
                     onPick = { date ->
                         state.select(date)
                         if (state.isOpen) close()
@@ -377,6 +404,9 @@ private fun Weekdays() {
     }
 }
 
+/** The calendar's drag handed over to the pager under it. */
+class PageDrag(val start: suspend () -> Unit, val move: (Float) -> Unit, val stop: (Float) -> Unit)
+
 /** One line of the grid, [side] panels from the one on show. [anchor] is the row that stays put through the morph. */
 private class GridRow(
     val key: Any,
@@ -392,7 +422,7 @@ private fun gridRows(
     weeks: List<List<LocalDate>>,
     selectedRow: Int,
     allRows: Boolean,
-    neighbours: Boolean,
+    sides: List<Int>,
     today: LocalDate,
     range: ClosedRange<LocalDate>,
 ): List<GridRow> {
@@ -404,8 +434,7 @@ private fun gridRows(
         (if (allRows) weeks.indices else selectedRow..selectedRow).forEach { row ->
             add(line(0, state.shownMonth, row, selectedRow, weeks[row]))
         }
-        if (!neighbours) return@buildList
-        listOf(-1, 1).forEach { side ->
+        sides.forEach { side ->
             if (state.isOpen) {
                 monthTarget(state.shownMonth, side, range)?.let { month ->
                     monthGrid(month).forEachIndexed { row, days -> add(line(side, month, row, 0, days)) }
@@ -422,6 +451,7 @@ private fun gridRows(
 /**
  * Rows sit at [morphRowY], so the selected week stays under the finger as the month opens around it.
  * While [offset] isn't 0 the neighbouring panels sit one width to each side, and only then are they composed.
+ * [bleed] widens the grid past the calendar's margins while its cells stay under the weekdays.
  */
 @Composable
 private fun Grid(
@@ -433,12 +463,19 @@ private fun Grid(
     today: LocalDate,
     pickDays: Boolean,
     offset: () -> Float,
+    bleed: () -> Dp,
     onPick: (LocalDate) -> Unit,
 ) {
     val fraction = { state.expansion.value.coerceIn(0f, 1f) }
     val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
     val sliding by remember(offset) { derivedStateOf { offset() != 0f } }
-    val rows = gridRows(state, weeks, selectedRow, allRows = lifted, neighbours = sliding, today, range)
+    val stacked by remember(offset) { derivedStateOf { abs(offset()) > 1f } }
+    val sides = when {
+        stacked -> listOf(-2, -1, 1, 2)
+        sliding -> listOf(-1, 1)
+        else -> emptyList()
+    }
+    val rows = gridRows(state, weeks, selectedRow, allRows = lifted, sides, today, range)
     Layout(
         content = {
             rows.forEach { line ->
@@ -454,29 +491,43 @@ private fun Grid(
                     fraction = fraction,
                     onPick = onPick,
                     modifier = Modifier.graphicsLayer {
-                        translationX = (line.side - offset()) * size.width
+                        translationX = (line.side - offset()) * (size.width + bleed().toPx() * 2)
                         if (line.row != line.anchor) alpha = fraction()
                     },
                 )
                 }
             }
         },
-        modifier = Modifier.clipToBounds(),
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val margin = bleed().roundToPx()
+                val width = constraints.maxWidth + margin * 2
+                val wide = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, wide.height) { wide.place(-margin, 0) }
+            }
+            .clipToBounds(),
     ) { measurables, constraints ->
         val rowHeight = RowHeight.roundToPx()
         // A month of another length grows into place as it slides in.
         var rowCount = weeks.size.toFloat()
         if (sliding && state.isOpen) {
             val shift = offset()
-            val beside = rows.count { it.side == (if (shift > 0) 1 else -1) }
-            if (beside > 0) rowCount = lerp(rowCount, beside.toFloat(), abs(shift))
+            val direction = if (shift > 0) 1 else -1
+            val beside = rows.count { it.side == direction }.takeIf { it > 0 } ?: weeks.size
+            val further = rows.count { it.side == direction * 2 }.takeIf { it > 0 } ?: beside
+            rowCount = if (abs(shift) > 1f) {
+                lerp(beside.toFloat(), further.toFloat(), abs(shift) - 1f)
+            } else {
+                lerp(rowCount, beside.toFloat(), abs(shift))
+            }
         }
         val height = lerp(rowHeight.toFloat(), rowHeight * rowCount, fraction()).roundToInt()
-        val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth, rowHeight)) }
+        val margin = bleed().roundToPx()
+        val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth - margin * 2, rowHeight)) }
         layout(constraints.maxWidth, height) {
             placeables.forEachIndexed { index, placeable ->
                 val line = rows[index]
-                placeable.place(0, morphRowY(line.row, line.anchor, rowHeight.toFloat(), fraction()).roundToInt())
+                placeable.place(margin, morphRowY(line.row, line.anchor, rowHeight.toFloat(), fraction()).roundToInt())
             }
         }
     }
