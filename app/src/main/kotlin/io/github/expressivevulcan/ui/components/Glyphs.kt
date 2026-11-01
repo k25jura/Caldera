@@ -9,12 +9,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import io.github.expressivevulcan.ui.theme.gradeColor
 import io.github.expressivevulcan.ui.theme.readableOn
 
@@ -64,4 +67,16 @@ fun GradeText(content: String, color: Int?, modifier: Modifier = Modifier, small
         overflow = TextOverflow.Ellipsis,
         modifier = if (small) modifier else modifier.widthIn(max = MaxGradeWidth),
     )
+}
+
+private val UnreadDotSize = 6.dp
+
+/** A small red dot at the top end of a row, drawn outside the text so it never pushes it. */
+@Composable
+fun Modifier.unreadDot(visible: Boolean): Modifier {
+    if (!visible) return this
+    val color = LocalAppTokens.current.unreadDot
+    return drawBehind {
+        drawCircle(color, radius = UnreadDotSize.toPx() / 2, center = Offset(size.width - UnreadDotSize.toPx(), UnreadDotSize.toPx()))
+    }
 }

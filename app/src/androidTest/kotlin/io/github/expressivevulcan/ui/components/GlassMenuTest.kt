@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -37,7 +39,7 @@ class GlassMenuTest {
     private var chosen = 0
     private var pageBacks = 0
 
-    private fun show() {
+    private fun show(items: List<GlassMenuItem> = listOf(GlassMenuItem("Choice", onClick = { chosen++ }))) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
@@ -48,13 +50,13 @@ class GlassMenuTest {
                             expanded = open,
                             anchor = Rect(200f, 100f, 300f, 150f),
                             onDismiss = { open = false },
-                            items = listOf(GlassMenuItem("Choice", onClick = { chosen++ })),
+                            items = items,
                         )
                     }
                 }
             }
         }
-        compose.onNodeWithText("Choice").assertIsDisplayed()
+        compose.onNodeWithText(items.first().label).assertIsDisplayed()
     }
 
     private fun assertClosed() {
@@ -101,5 +103,14 @@ class GlassMenuTest {
         owned = false
 
         assertClosed()
+    }
+
+    @Test
+    fun rowsFillTheMenu() {
+        show(listOf(GlassMenuItem("A", onClick = {}), GlassMenuItem("B", onClick = {})))
+
+        // The menu is 178dp at least and pads its rows by 6dp on each side.
+        compose.onNodeWithText("A").assertWidthIsEqualTo(166.dp)
+        compose.onNodeWithText("B").assertWidthIsEqualTo(166.dp)
     }
 }

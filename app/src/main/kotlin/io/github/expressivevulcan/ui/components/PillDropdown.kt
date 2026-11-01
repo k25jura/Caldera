@@ -56,6 +56,7 @@ fun <T> DropdownRow(
     GroupRow(
         position = position,
         onClick = { open = true },
+        indicator = RowIndicator.None,
         title = title,
         leading = icon?.let { { RowIcon(it) } },
         trailing = {
