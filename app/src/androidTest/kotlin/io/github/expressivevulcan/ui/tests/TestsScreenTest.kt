@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -67,12 +69,10 @@ class TestsScreenTest {
     }
 
     @Test
-    fun pickingADayInAnotherWeekMovesToIt() {
+    fun swipingTheCalendarToAnotherWeekShowsItsTests() {
         show(exam(1, monday.plusDays(7), "Fizyka"))
 
-        compose.onNodeWithTag("calendar_handle").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithTag("calendar_day_${monday.plusDays(7)}").performClick()
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
         compose.onNodeWithText("Fizyka").assertIsDisplayed()

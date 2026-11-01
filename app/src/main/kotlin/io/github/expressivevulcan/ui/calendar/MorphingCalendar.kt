@@ -130,7 +130,6 @@ fun MorphingCalendar(
     pickDays: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val handleSpec = AppSpring.handle<Float>()
     val slideSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val density = LocalDensity.current
@@ -149,7 +148,7 @@ fun MorphingCalendar(
     LaunchedEffect(state.shownMonth) { onMonthShown(state.shownMonth) }
 
     fun close() {
-        scope.launch { state.settle(open = false, spec) }
+        scope.launch { state.settle(open = false, handleSpec) }
     }
 
     fun move(direction: Int) {
