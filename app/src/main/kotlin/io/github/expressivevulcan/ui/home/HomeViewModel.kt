@@ -147,6 +147,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         summaries = term.summaries,
                         behaviour = term.behaviour,
                         allGrades = rows.allGrades.filter { it.periodId in yearTermIds },
+                        lessons = rows.lessons,
                         read = read,
                         today = date,
                     ),

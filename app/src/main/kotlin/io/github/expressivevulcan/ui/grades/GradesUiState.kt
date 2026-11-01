@@ -2,6 +2,8 @@ package io.github.expressivevulcan.ui.grades
 
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.text.Collator
@@ -19,7 +21,7 @@ data class SubjectGrades(
 
 data class TermOption(val id: Int, val number: Int?)
 
-data class TermResult(val subject: String, val proposed: String?, val final: String?, val average: Double?)
+data class TermResult(val subject: String, val proposed: String?, val final: String?)
 
 data class BehaviourSummary(val total: Int, val rows: List<BehaviourGradeEntity>)
 
@@ -33,6 +35,9 @@ data class GradesUiState(
 )
 
 data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)
+
+private operator fun PeriodEntity.contains(date: LocalDate) =
+    (start == null || date >= start) && (end == null || date <= end)
 
 /** How long a grade stays new, counted from the day it was given. */
 const val UNREAD_DAYS = 7L
@@ -54,6 +59,7 @@ fun gradesUiState(
     summaries: List<TermSummaryEntity> = emptyList(),
     behaviour: List<BehaviourGradeEntity> = emptyList(),
     allGrades: List<GradeEntity> = emptyList(),
+    lessons: List<LessonEntity> = emptyList(),
     read: Set<Int> = emptySet(),
     today: LocalDate = LocalDate.MIN,
 ): GradesUiState {
@@ -73,12 +79,23 @@ fun gradesUiState(
 
     // A plain mean of subjects, so one with many grades does not dominate the overall figure.
     val averages = subjects.mapNotNull { it.average }
+    // VULCAN lists every subject, so one with no summary yet still gets a row, from its grades or its plan.
+    // Only planned lessons count: a cancelled one can carry a trip name in the subject.
+    val summaryNames = summaries.map { it.subjectName }.toSet()
+    val planned = lessons
+        .filter { it.status == LessonStatus.Planned && selectedTerm != null && it.date in selectedTerm }
+        .mapNotNull { it.subjectName?.takeIf(String::isNotBlank) }
+    val extras = (subjects.map { it.name } + planned)
+        .distinct()
+        .filter { it !in summaryNames }
+        .sortedWith(polish)
     return GradesUiState(
         average = averages.takeIf { it.isNotEmpty() }?.average(),
         subjects = subjects,
         terms = terms.map { TermOption(it.id, it.number) },
         selectedTermId = selectedTerm?.id,
-        results = summaries.sortedBy { it.position }.map { TermResult(it.subjectName, it.proposed, it.final, it.average) },
+        results = summaries.sortedBy { it.position }.map { TermResult(it.subjectName, it.proposed, it.final) } +
+            extras.map { TermResult(it, null, null) },
         behaviour = behaviour.takeIf { it.isNotEmpty() }?.let { rows ->
             BehaviourSummary(
                 total = rows.sumOf { behaviourPoints(it.content) },

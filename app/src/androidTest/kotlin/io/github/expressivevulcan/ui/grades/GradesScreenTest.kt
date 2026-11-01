@@ -270,14 +270,19 @@ class GradesScreenTest {
     }
 
     @Test
-    fun termResultsShowDashes() {
+    fun termResultsShowHeaderAndDashes() {
         val summary = TermSummaryEntity(1, 1, "Fizyka", 0, "5", null, null)
         show(gradesUiState(emptyList(), listOf(first), first, listOf(summary)))
 
         compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.grades_result_line).format("5", "–", "–")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_subject)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_final)).assertIsDisplayed()
+        compose.onNodeWithText("Fizyka").assertIsDisplayed()
+        compose.onNodeWithText("5").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_no_value)).assertIsDisplayed()
     }
 
     @Test
@@ -288,7 +293,33 @@ class GradesScreenTest {
         compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.grades_result_line).format("4", "–", "–")).assertIsDisplayed()
+        compose.onNodeWithText("4").assertIsDisplayed()
+        compose.onNodeWithText("5").assertIsDisplayed()
+    }
+
+    @Test
+    fun longSubjectWrapsAndKeepsGradeColumns() {
+        val subject = "Wychowanie do życia w rodzinie i zajęcia dodatkowe z fizyki"
+        val summary = TermSummaryEntity(1, 1, subject, 0, "5 [3-]", "5", null)
+        val state = gradesUiState(emptyList(), listOf(first), first, listOf(summary))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                    Box(Modifier.width(380.dp).testTag("page")) {
+                        GradesScreen(state, null, {}, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        val page = compose.onNodeWithTag("page").getBoundsInRoot()
+        val proposed = compose.onNodeWithText("5 [3-]", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val final = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        compose.onNodeWithText(subject, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue("Grades ran past the page", final.right <= page.right && proposed.right <= final.left)
     }
 
     @Test

@@ -143,7 +143,7 @@
     <string name="grades_may_differ">Школа може рахувати інакше</string>
     <string name="grades_view_grades">Оцінки</string>
     <string name="grades_view_results">Підсумкові оцінки</string>
-    <string name="grades_result_line">Прогнозована: %1$s, підсумкова: %2$s, середнє: %3$s</string>
+    <string name="grades_subject">Предмет</string>
     <string name="grades_no_value">–</string>
     <string name="grades_behaviour_total">Поведінка: %1$d</string>
     <string name="grades_term_average">Середнє за семестр</string>

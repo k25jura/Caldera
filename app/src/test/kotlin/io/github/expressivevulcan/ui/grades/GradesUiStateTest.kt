@@ -5,6 +5,9 @@ import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.grade
 import io.github.expressivevulcan.ui.TODAY
+import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.lesson
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,7 +57,52 @@ class GradesUiStateTest {
         val results = gradesUiState(emptyList(), summaries = summaries).results
 
         assertEquals(listOf("Biologia", "Fizyka"), results.map { it.subject })
-        assertEquals(TermResult("Fizyka", "5", null, 4.5), results.last())
+        assertEquals(TermResult("Fizyka", "5", null), results.last())
+    }
+
+    private val september = PeriodEntity(1, 1, true, TODAY.minusDays(30), TODAY.plusDays(30))
+
+    private fun planned(id: Int, subject: String, date: LocalDate = TODAY, status: LessonStatus = LessonStatus.Planned) =
+        lesson(id, date = date, status = status).copy(subjectName = subject)
+
+    @Test
+    fun `term results list subjects with no summary`() {
+        val summaries = listOf(TermSummaryEntity(1, 1, "Fizyka", 0, "5", "5", null))
+        val grades = listOf(grade(1, subject = "Chemia"))
+        val lessons = listOf(planned(1, "Plastyka"))
+
+        val results = gradesUiState(grades, listOf(september), september, summaries, lessons = lessons).results
+
+        assertEquals(
+            listOf(TermResult("Fizyka", "5", "5"), TermResult("Chemia", null, null), TermResult("Plastyka", null, null)),
+            results,
+        )
+    }
+
+    @Test
+    fun `term results ignore cancelled and out of term lessons`() {
+        val lessons = listOf(
+            planned(1, "Wycieczka do Krakowa", status = LessonStatus.Cancelled),
+            planned(2, "Historia", date = TODAY.plusDays(90)),
+            planned(3, "Geografia", date = TODAY.minusDays(90)),
+        )
+
+        val results = gradesUiState(emptyList(), listOf(september), september, lessons = lessons).results
+
+        assertEquals(emptyList<TermResult>(), results)
+    }
+
+    @Test
+    fun `summary subjects keep their order with extras after them`() {
+        val summaries = listOf(
+            TermSummaryEntity(1, 1, "Zoologia", 0, null, null, null),
+            TermSummaryEntity(1, 2, "Biologia", 1, null, null, null),
+        )
+        val lessons = listOf(planned(1, "Łacina"), planned(2, "Chemia"), planned(3, "Zoologia"))
+
+        val results = gradesUiState(emptyList(), listOf(september), september, summaries, lessons = lessons).results
+
+        assertEquals(listOf("Zoologia", "Biologia", "Chemia", "Łacina"), results.map { it.subject })
     }
 
     @Test

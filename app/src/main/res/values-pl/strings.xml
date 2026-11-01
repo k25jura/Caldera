@@ -143,7 +143,7 @@
     <string name="grades_may_differ">Szkoła może liczyć inaczej</string>
     <string name="grades_view_grades">Oceny</string>
     <string name="grades_view_results">Oceny okresowe</string>
-    <string name="grades_result_line">Przewidywana: %1$s, końcowa: %2$s, średnia: %3$s</string>
+    <string name="grades_subject">Przedmiot</string>
     <string name="grades_no_value">–</string>
     <string name="grades_behaviour_total">Zachowanie: %1$d</string>
     <string name="grades_term_average">Średnia z okresu</string>

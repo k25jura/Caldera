@@ -99,6 +99,7 @@ fun GroupRow(
     subtitle: String? = null,
     statusLine: String? = null,
     titleDecoration: TextDecoration? = null,
+    titleMaxLines: Int = 2,
     trailing: @Composable (() -> Unit)? = null,
     indicator: RowIndicator = RowIndicator.Auto,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -136,7 +137,7 @@ fun GroupRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = titleColor,
                 textDecoration = titleDecoration,
-                maxLines = 2,
+                maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
             subtitle?.let {
