@@ -24,6 +24,8 @@ import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.format.decimal
+import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -151,8 +153,10 @@ class AttendanceScreenTest {
 
     @Test
     fun yearHeadingShowsCaptionAboveTheFigure() {
+        var figureText = ""
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                figureText = text(R.string.percent_value).format(decimal(74.4, rememberLocale(), digits = 1))
                 PageScaffold(rememberHazeState()) {
                     YearView(AttendanceYear(74.4, listOf(AttendanceMonth(10, 22, 22, 0, 0))), PaddingValues(top = 48.dp))
                 }
@@ -160,7 +164,7 @@ class AttendanceScreenTest {
         }
 
         val caption = compose.onNodeWithText(text(R.string.attendance_caption)).fetchSemanticsNode().boundsInRoot.top
-        val figure = compose.onNodeWithText("74.4", substring = true).fetchSemanticsNode().boundsInRoot.top
+        val figure = compose.onNodeWithText(figureText).fetchSemanticsNode().boundsInRoot.top
 
         assertTrue("caption $caption should sit above the figure $figure", caption < figure)
     }
