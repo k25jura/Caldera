@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -64,7 +66,7 @@ class MorphingCalendarTest {
     private lateinit var state: CalendarState
     private var shown by mutableStateOf(true)
 
-    private fun show(initial: LocalDate = today, fontScale: Float = 1f, width: Int = 400) {
+    private fun show(initial: LocalDate = today, fontScale: Float = 1f, width: Int = 400, pickDays: Boolean = true) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 val density = LocalDensity.current
@@ -73,7 +75,12 @@ class MorphingCalendarTest {
                         PageScaffold(rememberHazeState()) {
                             Text("List", Modifier.fillMaxSize())
                             state = rememberCalendarState(initial)
-                            if (shown) MorphingCalendar(state, marks, range, today, onMonthShown = {}, modifier = Modifier.statusBarsPadding())
+                            if (shown) {
+                                MorphingCalendar(
+                                    state, marks, range, today, onMonthShown = {},
+                                    modifier = Modifier.statusBarsPadding(), pickDays = pickDays,
+                                )
+                            }
                         }
                     }
                 }
@@ -167,6 +174,28 @@ class MorphingCalendarTest {
     @Test
     fun swipingSidewaysWhenClosedMovesAWeek() {
         show()
+
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun daysAreNotTappableWithoutPicking() {
+        show(pickDays = false)
+        val other = today.plusDays(1)
+
+        cell(other).performClick()
+        compose.waitForIdle()
+
+        assertEquals(today, state.selected)
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun arrowsStillMoveWeeksWithoutPicking() {
+        show(pickDays = false)
 
         compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
         compose.waitForIdle()

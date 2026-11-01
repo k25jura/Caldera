@@ -60,6 +60,7 @@ fun CalendarPage(
     contentPadding: PaddingValues,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    pickDays: Boolean = true,
     page: @Composable (date: LocalDate, padding: PaddingValues) -> Unit,
 ) {
     val unit = if (paging == CalendarPaging.Day) ChronoUnit.DAYS else ChronoUnit.WEEKS
@@ -120,6 +121,7 @@ fun CalendarPage(
         today = today,
         onMonthShown = onMonthShown,
         modifier = Modifier.padding(top = top),
+        pickDays = pickDays,
     )
     HorizontalPager(
         state = pager,

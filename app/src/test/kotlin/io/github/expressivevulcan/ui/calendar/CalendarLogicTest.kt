@@ -226,4 +226,18 @@ class CalendarLogicTest {
         assertEquals(day.minusMonths(6), year.start)
         assertEquals(day.plusMonths(6), year.endInclusive)
     }
+
+    @Test
+    fun `the handle gives nothing at the ends of the pull and less than a straight line between`() {
+        assertEquals(0f, handleResponse(0f), 0f)
+        assertEquals(1f, handleResponse(1f), 0f)
+        assertTrue(handleResponse(0.5f) < 0.5f)
+    }
+
+    @Test
+    fun `the pull is recovered from the response`() {
+        listOf(0f, 0.2f, 0.5f, 0.8f, 1f).forEach { pull ->
+            assertEquals(pull, handlePull(handleResponse(pull)), 0.001f)
+        }
+    }
 }

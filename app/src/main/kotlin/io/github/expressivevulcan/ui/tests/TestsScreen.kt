@@ -58,6 +58,7 @@ fun TestsScreen(
         contentPadding = contentPadding,
         onMonthShown = onMonthShown,
         modifier = modifier,
+        pickDays = false,
     ) { monday, padding ->
         WeekPage(
             monday = monday,

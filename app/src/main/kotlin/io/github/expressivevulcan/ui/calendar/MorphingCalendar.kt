@@ -1,7 +1,13 @@
 package io.github.expressivevulcan.ui.calendar
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -74,6 +80,7 @@ import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.onAttendanceFill
 import kotlinx.coroutines.CoroutineStart
@@ -97,9 +104,11 @@ private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
 private val HolidaysRoom = 120.dp
 private val SwipeThreshold = 48.dp
+private val MonthInset = 16.dp
 private const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
 private const val OUTSIDE_MONTH_ALPHA = 0.38f
+private const val CIRCLE_START_SCALE = 0.6f
 private const val SLIDE_FRACTION = 0.25f
 private const val MAX_HOLIDAYS = 4
 
@@ -118,9 +127,11 @@ fun MorphingCalendar(
     today: LocalDate,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    pickDays: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val handleSpec = AppSpring.handle<Float>()
     val slideSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val density = LocalDensity.current
     val hazeState = LocalPageOverlay.current.hazeState
@@ -132,6 +143,8 @@ fun MorphingCalendar(
     val travel = with(density) { (RowHeight * (weeks.size - 1).coerceAtLeast(1)).toPx() }
     val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
     var sideways by remember { mutableFloatStateOf(0f) }
+    // The finger's own pull, which the sheet follows through handleResponse rather than one to one.
+    var pull by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(state.shownMonth) { onMonthShown(state.shownMonth) }
 
@@ -211,15 +224,17 @@ fun MorphingCalendar(
                     .draggable(
                         state = rememberDraggableState { delta ->
                             // Undispatched, or a move queued behind a lift would cancel the settle.
+                            pull = (pull + delta / travel).coerceIn(0f, 1f)
                             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                state.drag(state.expansion.value + delta / travel)
+                                state.drag(handleResponse(pull))
                             }
                         },
                         orientation = Orientation.Vertical,
+                        onDragStarted = { pull = handlePull(state.expansion.value) },
                         onDragStopped = { velocity ->
                             val open = velocity > FLING_VELOCITY ||
                                 velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
-                            state.settle(open, spec, velocity / travel)
+                            state.settle(open, handleSpec, velocity / travel)
                         },
                     )
                     .draggable(
@@ -232,7 +247,7 @@ fun MorphingCalendar(
                         },
                     ),
             ) {
-                Header(state, range, today, onMove = ::move)
+                Header(state, range, today, pickDays, onMove = ::move)
                 Weekdays()
                 Grid(
                     state = state,
@@ -241,6 +256,7 @@ fun MorphingCalendar(
                     marks = marks,
                     range = range,
                     today = today,
+                    pickDays = pickDays,
                     slide = { slide.value },
                     onPick = { date ->
                         state.select(date)
@@ -250,7 +266,7 @@ fun MorphingCalendar(
                 if (lifted) Holidays(state, marks)
                 Handle(
                     open = state.isOpen,
-                    onClick = { scope.launch { state.settle(!state.isOpen, spec) } },
+                    onClick = { scope.launch { state.settle(!state.isOpen, handleSpec) } },
                 )
             }
         }
@@ -260,8 +276,15 @@ fun MorphingCalendar(
 private fun sheetHeight(rows: Int): Dp = HeaderHeight + WeekdaysHeight + RowHeight * rows + HandleHeight + HolidaysRoom
 
 @Composable
-private fun Header(state: CalendarState, range: ClosedRange<LocalDate>, today: LocalDate, onMove: (Int) -> Unit) {
+private fun Header(
+    state: CalendarState,
+    range: ClosedRange<LocalDate>,
+    today: LocalDate,
+    pickDays: Boolean,
+    onMove: (Int) -> Unit,
+) {
     val locale = rememberLocale()
+    val inset = with(LocalDensity.current) { MonthInset.toPx() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = 12.dp),
@@ -270,9 +293,10 @@ private fun Header(state: CalendarState, range: ClosedRange<LocalDate>, today: L
             text = monthTitle(state.shownMonth, locale),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
-            modifier = Modifier.weight(1f),
+            // Clears the sheet's rounded corner as it opens.
+            modifier = Modifier.weight(1f).graphicsLayer { translationX = state.expansion.value.coerceIn(0f, 1f) * inset },
         )
-        if (state.selected != today) {
+        if (if (pickDays) state.selected != today else today !in weekOf(state.selected)) {
             TextButton(onClick = { state.select(today) }) { Text(stringResource(R.string.calendar_today)) }
         }
         if (state.isOpen) {
@@ -318,6 +342,7 @@ private fun Grid(
     marks: Map<LocalDate, DayMarks>,
     range: ClosedRange<LocalDate>,
     today: LocalDate,
+    pickDays: Boolean,
     slide: () -> Float,
     onPick: (LocalDate) -> Unit,
 ) {
@@ -334,6 +359,7 @@ private fun Grid(
                     marks = marks,
                     range = range,
                     today = today,
+                    pickDays = pickDays,
                     fraction = fraction,
                     onPick = onPick,
                     modifier = Modifier.graphicsLayer { if (row != selectedRow) alpha = fraction() },
@@ -364,6 +390,7 @@ private fun WeekRow(
     marks: Map<LocalDate, DayMarks>,
     range: ClosedRange<LocalDate>,
     today: LocalDate,
+    pickDays: Boolean,
     fraction: () -> Float,
     onPick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
@@ -388,7 +415,8 @@ private fun WeekRow(
         days.forEach { date ->
             Day(
                 date = date,
-                isSelected = date == selected,
+                isSelected = pickDays && date == selected,
+                pickable = pickDays,
                 isToday = date == today,
                 isOutside = YearMonth.from(date) != month,
                 isInRange = date in range,
@@ -408,6 +436,7 @@ private fun Day(
     isToday: Boolean,
     isOutside: Boolean,
     isInRange: Boolean,
+    pickable: Boolean,
     marks: DayMarks,
     fraction: () -> Float,
     onClick: () -> Unit,
@@ -426,7 +455,7 @@ private fun Day(
         change.takeIf { marks.hasChange },
         test.takeIf { marks.hasTest },
     ).joinToString(", ")
-    val color = when {
+    val target = when {
         isSelected -> scheme.onPrimary
         fill != null -> onAttendanceFill(fill)
         marks.holiday != null -> scheme.error
@@ -434,19 +463,27 @@ private fun Day(
         weekend -> scheme.onSurfaceVariant
         else -> scheme.onSurface
     }
+    val motion = MaterialTheme.motionScheme
+    val color by animateColorAsState(target, motion.defaultEffectsSpec())
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .testTag("calendar_day_$date")
             .fillMaxSize()
             .graphicsLayer { if (isOutside) alpha = lerp(1f, OUTSIDE_MONTH_ALPHA, fraction()) }
-            .clickable(enabled = isInRange, role = Role.Button, onClick = onClick)
+            .then(if (pickable) Modifier.clickable(enabled = isInRange, role = Role.Button, onClick = onClick) else Modifier)
             .semantics {
                 contentDescription = description
                 selected = isSelected
             },
     ) {
-        if (isSelected) Box(Modifier.size(DaySize).clip(CircleShape).background(scheme.primary))
+        AnimatedVisibility(
+            visible = isSelected,
+            enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = CIRCLE_START_SCALE),
+            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = CIRCLE_START_SCALE),
+        ) {
+            Box(Modifier.size(DaySize).clip(CircleShape).background(scheme.primary))
+        }
         Text(
             text = date.dayOfMonth.toString(),
             color = color,

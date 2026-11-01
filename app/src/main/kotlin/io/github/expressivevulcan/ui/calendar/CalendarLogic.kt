@@ -12,6 +12,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
+import kotlin.math.pow
 
 private const val DAYS_IN_WEEK = 7L
 private const val YEAR_FALLBACK_MONTHS = 6L
@@ -101,6 +102,14 @@ fun weekLanding(monday: LocalDate, today: LocalDate, range: ClosedRange<LocalDat
 /** The day to select after moving [direction] weeks from [selected], or null past the range's end. */
 fun weekTarget(selected: LocalDate, direction: Int, today: LocalDate, range: ClosedRange<LocalDate>): LocalDate? =
     weekLanding(weekOf(selected).first().plusWeeks(direction.toLong()), today, range)
+
+private const val HANDLE_EXPONENT = 1.6f
+
+/** How far the sheet opens for a finger [pull] of 0..1: little at first, so the start resists. */
+fun handleResponse(pull: Float): Float = pull.coerceIn(0f, 1f).pow(HANDLE_EXPONENT)
+
+/** The finger's pull that [handleResponse] turns into [expansion], so a grab mid-settle carries on from there. */
+fun handlePull(expansion: Float): Float = expansion.coerceIn(0f, 1f).pow(1f / HANDLE_EXPONENT)
 
 /** The page to snap to before animating, so a far jump slides the right way past no other pages. */
 fun pageJump(from: Int, to: Int): Int = when {
