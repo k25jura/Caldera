@@ -43,13 +43,10 @@ names and flags only, for:
 
 Record the results in `docs/hebe-protocol.md`.
 
-**Trips.** Read the trip's name from those rows into `subjectName` for attendance and lessons, in the
-mappers, so a trip row shows its name with the normal attendance icon. A row with no subject is no
-longer dropped or left blank. There's no new endpoint, table or sync domain.
+**Trips.** Recorded on 2026-11-01: the name is in `Substitution.Reason` on `Change.Type` 4 timetable rows, and `mobile/lesson/byPupil` has no rows for that day. So `LessonEntity` gets a nullable `tripName`, and the Timetable shows it as the lesson's title, with no strikethrough or tint. Attendance adds a display-only row for it with the present icon, as VULCAN shows, which never counts towards totals. There's no new endpoint or sync domain.
 
 **Planned subject.** Add a nullable `plannedSubject` to `LessonEntity`, set only on a substituted lesson
-whose plan differs from its replacement. If recording shows the plan isn't sent, the column is dropped
-and the row says only "Substitution", as VULCAN does.
+whose plan differs from its replacement. When it's unknown, the row says only "Substitution", as VULCAN does.
 
 **Read grades.** Add a `grade_read` table of grade ids. It is separate from `grade`, so a sync can't
 reset it.

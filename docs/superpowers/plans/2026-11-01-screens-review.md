@@ -62,7 +62,7 @@ git commit -m "Record trips and substituted lessons"
 **Interfaces:**
 - Consumes: Task 1's findings.
 - Produces:
-  - `LessonEntity.plannedSubject: String? = null`, added last.
+  - `LessonEntity.plannedSubject: String? = null` and `LessonEntity.tripName: String? = null`, added last.
   - `@Entity(tableName = "grade_read") data class GradeReadEntity(@PrimaryKey val gradeId: Int)`
   - `GradeReadDao`: `observeAll(): Flow<List<Int>>`, `insert(rows: List<GradeReadEntity>)` with `OnConflictStrategy.IGNORE`, `deleteAll()`
   - `VulcanRepository.readGrades: Flow<Set<Int>>` and `suspend fun markGradesRead(ids: Collection<Int>)`
@@ -70,8 +70,8 @@ git commit -m "Record trips and substituted lessons"
 - [ ] **Step 1: Write the failing mapper tests** in `RemoteMappersTest`:
   - `substitutedLessonKeepsItsPlannedSubject`: a type 2 lesson with top-level subject Geografia and detail subject Matematyka gives `subjectName == "Matematyka"`, `plannedSubject == "Geografia"`.
   - `plainLessonHasNoPlannedSubject`: `plannedSubject == null`.
-  - `tripRowsUseTheTripName`: attendance and lesson rows with no subject and the Task 1 field set take that name as `subjectName`.
-  If Task 1 showed the plan isn't sent, skip the first two tests and `plannedSubject` entirely.
+  - `classAbsenceWithReasonIsATrip`: a `Change.Type` 4 lesson with `Substitution.Reason` "Wycieczka" gives `tripName == "Wycieczka"` and keeps status Cancelled.
+  - `classAbsenceWithoutReasonHasNoTrip`, and `exemptedLessonWithReasonHasNoTrip` for type 1.
 - [ ] **Step 2: Add the failing device tests.**
   - `MigrationTest.migrates2To3KeepsLessonsAndAddsGradeRead`.
   - `VulcanRepositoryTest.readMarksSurviveAGradeSync`: mark a grade, run a sync that replaces its period, and `readGrades` still has the id.
@@ -81,7 +81,7 @@ git commit -m "Record trips and substituted lessons"
 Run: `./gradlew :vulcan-data:testDebugUnitTest`
 Expected: FAIL, unresolved `plannedSubject`.
 
-- [ ] **Step 4: Implement.** Set `plannedSubject` in `RemoteLesson.toEntities` only when `status == Substituted`, and only if it differs from the replacement's name. Map the trip name in `toAttendanceEntities` and `toEntities`. Add `MIGRATION_2_3`, which only runs `ALTER TABLE lesson ADD COLUMN plannedSubject TEXT` and creates `grade_read`, so no cache is dropped. Set `version = 3`, register the entity and migration, and clear the table alongside the other `deleteAll()` calls in `VulcanRepository`.
+- [ ] **Step 4: Implement.** Set `plannedSubject` in `RemoteLesson.toEntities` from top-level `lesson.subject` only when `status == Substituted`, a `detail` subject exists, and the names differ: `withchanges` holds the plan and `schedule/changes` the replacement. Set `tripName` from `substitution.reason` when the type is `CHANGE_CLASS_ABSENT`. Add `MIGRATION_2_3`, which only runs `ALTER TABLE lesson ADD COLUMN` for both columns and creates `grade_read`, so no cache is dropped. Set `version = 3`, register the entity and migration, and clear the table alongside the other `deleteAll()` calls in `VulcanRepository`.
 - [ ] **Step 5: Run the tests**
 
 Run: `./gradlew :vulcan-data:testDebugUnitTest :vulcan-data:connectedDebugAndroidTest`
@@ -284,7 +284,7 @@ git commit -m "Rebuild the Today header and sliding chip lists"
 - Test: `app/src/test/.../ui/timetable/LessonTintTest.kt`, `TimetableScreenTest.kt`
 
 **Interfaces:**
-- Consumes: `plannedSubject`, the `GroupRow` colour parameters.
+- Consumes: `plannedSubject`, `tripName`, the `GroupRow` colour parameters. A lesson with `tripName` shows that name as its title with no strikethrough, status line or tint.
 - Produces:
   - `enum class LessonTint { None, Cancelled, Changed }`
   - `fun lessonTint(lesson: LessonEntity, isComplete: Boolean): LessonTint`
@@ -316,9 +316,9 @@ git commit -m "Tint changed lessons and name what they replace"
 **Interfaces:**
 - Consumes: `PageHeading`, `testTypeColor`.
 
-- [ ] **Step 1: Write the failing device tests.** `yearHeadingShowsCaptionAboveTheFigure` compares the two nodes' tops. `tripRowShowsItsName` uses a sample row with a trip name.
+- [ ] **Step 1: Write the failing device tests.** `yearHeadingShowsCaptionAboveTheFigure` compares the two nodes' tops. `tripRowShowsItsName`: a day whose lessons have `tripName` and no attendance rows shows the name with the present icon. Unit test in `AttendanceUiStateTest`: `tripRowsDontCountTowardsTotals`, and `realAttendanceRowWinsOverATrip` for the same slot.
 - [ ] **Step 2: Run them**, Expected: FAIL.
-- [ ] **Step 3: Implement.** `YearHero` becomes `PageHeading(attendance_caption, formatted percent)`. Test rows use `titleColor = testTypeColor(exam.type)` and subtitle `exam.description`, since the type is in the sheet. Set `attendance_status_excused` in `values-uk` to "Виправдано". `SampleData` gets one trip row so the screen can be tested.
+- [ ] **Step 3: Implement.** `YearHero` becomes `PageHeading(attendance_caption, formatted percent)`. Test rows use `titleColor = testTypeColor(exam.type)` and subtitle `exam.description`, since the type is in the sheet. Set `attendance_status_excused` in `values-uk` to "Виправдано". `attendanceUiState` adds a display-only row with status Present for each `tripName` lesson whose day and position have no real row; these rows never enter percentages or counts. `SampleData` gets one trip lesson so the screen can be tested.
 - [ ] **Step 4: Run the tests**, Expected: PASS.
 - [ ] **Step 5: Commit**
 
