@@ -82,6 +82,8 @@ fun HomeShell(
     state: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenSubject: (String) -> Unit,
+    onOpenBehaviour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
@@ -172,11 +174,19 @@ fun HomeShell(
                 tabStates.SaveableStateProvider(shown.name) {
                     CompositionLocalProvider(LocalTabAlpha provides { alpha }) {
                         when (shown) {
-                            HomeTab.Today -> TodayScreen(state.today, { tab = HomeTab.Grades }, padding)
-                            HomeTab.Grades -> GradesScreen(state.grades, padding)
+                            HomeTab.Today -> TodayScreen(
+                                state = state.today,
+                                // Today lists the current term, so the page must not open on another.
+                                onOpenGrade = { grade ->
+                                    onEvent(HomeEvent.SelectTerm(grade.periodId))
+                                    onOpenSubject(grade.subjectName)
+                                },
+                                contentPadding = padding,
+                            )
+                            HomeTab.Grades -> GradesScreen(state.grades, padding, onEvent, onOpenSubject, onOpenBehaviour)
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
-                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding)
-                            HomeTab.Tests -> TestsScreen(state.tests, padding)
+                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) })
+                            HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                         }
                     }
                 }

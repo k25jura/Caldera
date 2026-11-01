@@ -24,7 +24,7 @@ Requires Android Studio with the API 37 SDK.
 - [docs/hebe-protocol.md](docs/hebe-protocol.md) records how the API works and why.
 - [The design spec](docs/superpowers/specs/2026-10-30-expressive-redesign-design.md) records the design system.
 - `tools/` holds the scripts that build the bundled fonts and fetch the icons.
-- `./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testDebugUnitTest` runs the JVM tests.
-- `./gradlew connectedDebugAndroidTest` runs the device tests on a connected phone.
+- `./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testQaUnitTest` runs the JVM tests.
+- `./gradlew :vulcan-data:connectedDebugAndroidTest :app:connectedQaAndroidTest` runs the device tests on a connected phone. The `qa` build installs beside the real app, so it can't touch a pairing.
 
 Pairing credentials for the live test go in `live-test.properties`, which is git-ignored.

@@ -7,27 +7,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.YearMonth
+
+private const val FRAMES_INTO_THE_SLIDE = 120L
+private const val EARLY_IN_THE_SLIDE = 48L
 
 @RunWith(AndroidJUnit4::class)
 class TimetableScreenTest {
@@ -56,7 +67,16 @@ class TimetableScreenTest {
     )
 
     private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
-    private val lessons = listOf(lesson(1, thursday, "Thursday lesson"), lesson(2, friday, "Friday lesson"))
+    private val tuesday = LocalDate.of(2026, 10, 27)
+    private val nextMonday = LocalDate.of(2026, 11, 2)
+    private val farDay = LocalDate.of(2026, 10, 5)
+    private val lessons = listOf(
+        lesson(1, thursday, "Thursday lesson"),
+        lesson(2, friday, "Friday lesson"),
+        lesson(3, tuesday, "Tuesday lesson"),
+        lesson(4, nextMonday, "Next Monday lesson"),
+        lesson(5, farDay, "Far lesson"),
+    )
 
     private fun state(
         today: LocalDate = thursday,
@@ -116,6 +136,154 @@ class TimetableScreenTest {
 
         compose.onNodeWithText("Friday lesson").assertIsDisplayed()
         compose.onNodeWithTag("calendar_day_$friday").assertIsSelected()
+    }
+
+    @Test
+    fun aFarDayJumpEndsOnThatDay() {
+        show(state())
+
+        compose.onNodeWithTag("calendar_handle").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("calendar_day_$farDay").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Far lesson").assertIsDisplayed()
+    }
+
+    private fun left(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.left
+
+    private fun assertSlidesIn(tapped: LocalDate, text: String) {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$tapped").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        val during = left(text)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertNotEquals(left(text), during, 1f)
+    }
+
+    @Test
+    fun tappingBackDuringASlideLeavesNoHalfPage() {
+        show(state())
+        val settled = left("Thursday lesson")
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(EARLY_IN_THE_SLIDE)
+        compose.onNodeWithTag("calendar_day_$thursday").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(settled, left("Thursday lesson"), 1f)
+    }
+
+    @Test
+    fun aSwipeBackDuringASlideKeepsCalendarAndListTogether() {
+        show(state())
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+
+        val shown = compose.onAllNodesWithText("Thursday lesson").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag("calendar_day_${if (shown) thursday else friday}").assertIsSelected()
+    }
+
+    @Test
+    fun aFarDayTapSlidesIn() {
+        show(state())
+
+        assertSlidesIn(tuesday, "Tuesday lesson")
+    }
+
+    @Test
+    fun theDayBeforeSlidesIn() {
+        show(state())
+
+        assertSlidesIn(thursday.minusDays(1), text(R.string.timetable_no_lessons))
+    }
+
+    @Test
+    fun twoQuickDayTapsEndOnTheLastDay() {
+        show(state())
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar_day_$friday").performClick()
+        compose.mainClock.advanceTimeBy(FRAMES_INTO_THE_SLIDE)
+        compose.onNodeWithTag("calendar_day_$tuesday").performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Tuesday lesson").assertIsDisplayed()
+        compose.onNodeWithTag("calendar_day_$tuesday").assertIsSelected()
+    }
+
+    @Test
+    fun aWeekSwipeLandsOnMonday() {
+        show(state())
+
+        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$nextMonday").assertIsSelected()
+        compose.onNodeWithText("Next Monday lesson").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSwipeIntoANewWeekMovesTheCalendar() {
+        show(state())
+        compose.onNodeWithTag("calendar_day_${nextMonday.minusDays(1)}").performClick()
+        compose.waitForIdle()
+
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar_day_$nextMonday").assertIsSelected()
+    }
+
+    @Test
+    fun theSwitchShowsOnlyChanges() {
+        val cancelled = lesson(9, thursday, "Cancelled lesson").copy(status = LessonStatus.Cancelled)
+        show(timetableUiState(lessons + cancelled, emptyList(), emptyList(), year, thursday, setOf(YearMonth.of(2026, 10)), emptySet()))
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Cancelled lesson").assertIsDisplayed()
+        compose.onNodeWithText("Thursday lesson").assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangelessDaySaysSo() {
+        show(state())
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.timetable_no_changes)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCompletedLessonHasATick() {
+        val row = AttendanceEntity(1, thursday, 1, "Thursday lesson", null, null, null, null, AttendanceStatus.Present)
+        show(timetableUiState(lessons, emptyList(), emptyList(), year, thursday, setOf(YearMonth.of(2026, 10)), emptySet(), listOf(row)))
+
+        compose.onNodeWithContentDescription(text(R.string.lesson_finished)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingALessonOpensItsDetails() {
+        show(state())
+
+        compose.onNodeWithText("Thursday lesson").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("detail_sheet").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.lesson_planned)).assertIsDisplayed()
     }
 
     @Test

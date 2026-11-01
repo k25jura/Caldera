@@ -5,15 +5,21 @@ import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
+import io.github.expressivevulcan.ui.attendance.attendancePercent
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
+import io.github.expressivevulcan.ui.attendance.attendanceYear
 import io.github.expressivevulcan.ui.calendar.schoolYear
+import io.github.expressivevulcan.ui.calendar.termsOfYear
 import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
@@ -26,6 +32,7 @@ import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -47,12 +54,14 @@ data class HomeUiState(
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
+    val allGrades: List<GradeEntity>,
 )
 
 sealed interface HomeEvent {
     data object Refresh : HomeEvent
     data object SignOut : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
+    data class SelectTerm(val periodId: Int) : HomeEvent
 }
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -78,34 +87,75 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private val calendarRows = combine(repository.periods, repository.exams, repository.daysOff, ::Triple)
     private val cached = combine(repository.grades, repository.attendance, repository.syncStatus, ::Triple)
 
-    private val rows = combine(accountAndTerm, calendarRows, cached, lessons) {
-            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons ->
-        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val luckyNumber = today.flatMapLatest { repository.luckyNumber(it) }
+
+    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, luckyNumber, ::Triple)
+
+    private val rows = combine(accountAndTerm, calendarRows, cached, lessons, yearRows) {
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, (presenceMonths, allGrades, lucky) ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths, allGrades, lucky)
+    }
+
+    private val selectedTermId = MutableStateFlow<Int?>(null)
+
+    // A term that disappears can't strand the page: the current one takes over.
+    private val selectedTerm = combine(repository.periods, repository.currentPeriod, selectedTermId) { terms, current, id ->
+        terms.firstOrNull { it.id == id } ?: current
+    }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val termRows = selectedTerm.flatMapLatest { term ->
+        if (term == null) {
+            flowOf(TermRows())
+        } else {
+            combine(repository.gradesFor(term.id), repository.termSummaries(term.id), repository.behaviour(term.id)) { grades, summaries, behaviour ->
+                TermRows(term, grades, summaries, behaviour)
+            }
+        }
     }
 
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     /** Null only before the first read from Room or just after signing out. */
     val state: StateFlow<HomeUiState?> =
-        combine(rows, repository.isSyncing, now, months.loads) { rows, isSyncing, now, loads ->
+        combine(rows, repository.isSyncing, now, months.loads, termRows) { rows, isSyncing, now, loads, term ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
+                val timetable = timetableUiState(
+                    lessons = rows.lessons,
+                    exams = rows.exams,
+                    daysOff = rows.daysOff,
+                    range = schoolYear(account, rows.terms, date),
+                    today = date,
+                    monthsLoaded = loads.loaded,
+                    monthsFailed = loads.failed,
+                    attendance = rows.attendance,
+                )
+                val yearTerms = termsOfYear(rows.terms, timetable.range)
+                val yearTermIds = yearTerms.map { it.id }.toSet()
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
-                    today = todayUiState(rows.lessons.filter { it.date in date..date.plusDays(UPCOMING_DAYS - 1) }, rows.grades, now),
-                    grades = gradesUiState(rows.grades),
-                    timetable = timetableUiState(
+                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now),
+                    grades = gradesUiState(term.grades, yearTerms, term.term, term.summaries, term.behaviour),
+                    timetable = timetable,
+                    attendance = attendanceUiState(
+                        rows = rows.attendance,
                         lessons = rows.lessons,
-                        exams = rows.exams,
                         daysOff = rows.daysOff,
-                        range = schoolYear(account, rows.terms, date),
+                        range = timetable.range,
                         today = date,
                         monthsLoaded = loads.loaded,
                         monthsFailed = loads.failed,
+                        year = attendanceYear(
+                            months = rows.presenceMonths.filter { it.periodId in yearTermIds },
+                            term = rows.term,
+                            calculated = attendancePercent(rows.attendance, rows.term),
+                        ),
                     ),
-                    attendance = attendanceUiState(rows.attendance, rows.term),
-                    tests = testsUiState(rows.exams, date),
+                    tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
+                    allGrades = rows.allGrades.filter { it.periodId in yearTermIds },
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -134,6 +184,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 container.sync.signOut()
             }
             is HomeEvent.ShowMonth -> months.show(event.month)
+            is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
         }
     }
 
@@ -147,10 +198,19 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         val lessons: List<LessonEntity>,
         val attendance: List<AttendanceEntity>,
         val statuses: List<SyncStatusEntity>,
+        val presenceMonths: List<PresenceMonthEntity>,
+        val allGrades: List<GradeEntity>,
+        val lucky: Int?,
+    )
+
+    private data class TermRows(
+        val term: PeriodEntity? = null,
+        val grades: List<GradeEntity> = emptyList(),
+        val summaries: List<TermSummaryEntity> = emptyList(),
+        val behaviour: List<BehaviourGradeEntity> = emptyList(),
     )
 
     private companion object {
-        const val UPCOMING_DAYS = 14L
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

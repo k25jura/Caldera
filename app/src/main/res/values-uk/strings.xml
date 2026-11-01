@@ -26,8 +26,6 @@
     <string name="tab_attendance">Відвідування</string>
     <string name="tab_tests">Тести</string>
     <string name="action_more_pages">Більше сторінок</string>
-    <string name="tests_empty">Поки немає тестів.</string>
-    <string name="tests_past">Минулі</string>
     <string name="calendar_today">Сьогодні</string>
     <string name="calendar_previous_month">Попередній місяць</string>
     <string name="calendar_next_month">Наступний місяць</string>
@@ -57,11 +55,7 @@
     <string name="failure_unsupported">Школа більше не дозволяє цей застосунок.</string>
     <string name="failure_rejected">VULCAN відхилив оновлення: %1$s</string>
 
-    <string name="today_now">Зараз</string>
-    <string name="today_next">Далі</string>
-    <string name="today_next_on">Далі, %1$s</string>
     <string name="today_new_grades">Нові оцінки</string>
-    <string name="today_rest">Решта дня</string>
     <string name="today_empty">Тут поки нічого немає. Уроки й оцінки з\'являться після синхронізації.</string>
 
     <string name="account_title">Обліковий запис</string>
@@ -93,7 +87,7 @@
     <string name="about_licences">Ліцензії відкритого коду</string>
 
     <string name="grades_empty">У цьому семестрі ще немає оцінок.</string>
-    <string name="grades_calculated">Обчислене середнє, школа може рахувати інакше</string>
+    <string name="grades_calculated">Обчислене середнє</string>
     <string name="grades_subject_average">Середнє %1$s</string>
     <string name="grades_weight">Вага %1$s</string>
     <string name="grades_more">+%1$d</string>
@@ -119,4 +113,53 @@
     <string name="attendance_status_exempt">Звільнення</string>
     <string name="attendance_status_school_reason">Шкільні причини</string>
     <string name="attendance_status_other">Інше</string>
+    <string name="lesson_time_room">%1$s, кабінет %2$s</string>
+    <string name="lesson_number_time">Урок %1$d, %2$s</string>
+    <string name="lesson_planned">Заплановано</string>
+    <string name="lesson_took_place">Відбувся</string>
+    <string name="lesson_finished">Завершено</string>
+    <string name="detail_time">Час</string>
+    <string name="detail_status">Статус</string>
+    <string name="detail_reason">Причина</string>
+    <string name="detail_attendance">Відвідування</string>
+    <string name="detail_room">Кабінет</string>
+    <string name="detail_teacher">Вчитель</string>
+    <string name="timetable_view_lessons">Розклад</string>
+    <string name="timetable_view_changes">Заміни</string>
+    <string name="timetable_no_changes">Цього дня немає змін</string>
+    <string name="tests_empty_week">Цього тижня немає тестів</string>
+    <string name="detail_category">Категорія</string>
+    <string name="detail_test_date">Дата</string>
+    <string name="detail_description">Опис</string>
+    <string name="detail_added_by">Додав(ла)</string>
+    <string name="detail_added_on">Дата додавання</string>
+    <string name="attendance_view_calendar">Календар</string>
+    <string name="attendance_view_year">Рік</string>
+    <string name="attendance_nothing_marked">Немає записів</string>
+    <string name="attendance_all_absences">Усі пропуски</string>
+    <string name="attendance_excused">Обґрунтовані</string>
+    <string name="attendance_unexcused">Необґрунтовані</string>
+    <string name="attendance_late">Запізнення</string>
+    <string name="grades_may_differ">Школа може рахувати інакше</string>
+    <string name="grades_view_grades">Оцінки</string>
+    <string name="grades_view_results">Підсумкові оцінки</string>
+    <string name="grades_result_line">Прогнозована: %1$s, підсумкова: %2$s, середнє: %3$s</string>
+    <string name="grades_no_value">–</string>
+    <string name="grades_behaviour">Поведінка</string>
+    <string name="grades_behaviour_total">Балів: %1$d</string>
+    <string name="grades_term_average">Середнє за семестр</string>
+    <string name="grades_year_average">Річне середнє</string>
+    <string name="grades_was">було %1$s</string>
+    <string name="grades_proposed">Прогнозована</string>
+    <string name="grades_final">Підсумкова</string>
+    <string name="today_current">%1$s, поточний урок:</string>
+    <string name="today_next">%1$s, наступний урок:</string>
+    <string name="today_finished">%1$s, уроки закінчилися</string>
+    <string name="today_no_lessons">%1$s, уроків немає</string>
+    <string name="today_lucky_number">Щасливий номер</string>
+    <string name="today_chip">%1$s %2$d</string>
+    <string name="today_chip_lessons">Уроки</string>
+    <string name="today_chip_tests">Тести</string>
+    <string name="today_chip_attendance">Відвідування</string>
+    <string name="today_chip_changes">Зміни</string>
 </resources>

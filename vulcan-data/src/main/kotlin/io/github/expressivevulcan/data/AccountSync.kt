@@ -76,11 +76,11 @@ internal class AccountSync(
             { toTermSummaryEntities(it.id, remote.termSummaries(account, it), remote.subjectAverages(account, it)) },
             termSummaryDao::replaceForPeriod,
         )
-        syncTerms(
-            SyncDomain.Behaviour,
-            { remote.behaviour(account, it).toBehaviourEntities(it.id) },
-            behaviourGradeDao::replaceForPeriod,
-        )
+        if (current != null) {
+            syncDomain(SyncDomain.Behaviour) {
+                behaviourGradeDao.replaceAll(remote.notes(account).toBehaviourEntities(terms, current))
+            }
+        }
         syncDomain(SyncDomain.Timetable) {
             val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             val sunday = monday.plusDays(TIMETABLE_DAYS - 1)
@@ -234,7 +234,8 @@ internal class AccountSync(
     }
 
     private companion object {
-        const val TIMETABLE_DAYS = 14L
+        // Four weeks, so Today can still find the next lesson from inside a two-week break.
+        const val TIMETABLE_DAYS = 28L
         const val ATTENDANCE_FALLBACK_DAYS = 60L
         const val YEAR_FALLBACK_MONTHS = 6L
         const val HTTP_SERVER_ERROR = 500

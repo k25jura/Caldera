@@ -26,8 +26,6 @@
     <string name="tab_attendance">Frekwencja</string>
     <string name="tab_tests">Sprawdziany</string>
     <string name="action_more_pages">Więcej stron</string>
-    <string name="tests_empty">Brak sprawdzianów.</string>
-    <string name="tests_past">Minione</string>
     <string name="calendar_today">Dziś</string>
     <string name="calendar_previous_month">Poprzedni miesiąc</string>
     <string name="calendar_next_month">Następny miesiąc</string>
@@ -57,11 +55,7 @@
     <string name="failure_unsupported">Twoja szkoła nie zezwala już na tę aplikację.</string>
     <string name="failure_rejected">VULCAN odrzucił aktualizację: %1$s</string>
 
-    <string name="today_now">Teraz</string>
-    <string name="today_next">Następna</string>
-    <string name="today_next_on">Następna, %1$s</string>
     <string name="today_new_grades">Nowe oceny</string>
-    <string name="today_rest">Reszta dnia</string>
     <string name="today_empty">Na razie nic tu nie ma. Lekcje i oceny pojawią się po synchronizacji.</string>
 
     <string name="account_title">Konto</string>
@@ -93,7 +87,7 @@
     <string name="about_licences">Licencje open source</string>
 
     <string name="grades_empty">W tym okresie nie ma jeszcze ocen.</string>
-    <string name="grades_calculated">Średnia obliczona, szkoła może liczyć ją inaczej</string>
+    <string name="grades_calculated">Obliczona średnia</string>
     <string name="grades_subject_average">Średnia %1$s</string>
     <string name="grades_weight">Waga %1$s</string>
     <string name="grades_more">+%1$d</string>
@@ -119,4 +113,53 @@
     <string name="attendance_status_exempt">Zwolnienie</string>
     <string name="attendance_status_school_reason">Przyczyny szkolne</string>
     <string name="attendance_status_other">Inne</string>
+    <string name="lesson_time_room">%1$s, sala %2$s</string>
+    <string name="lesson_number_time">Lekcja %1$d, %2$s</string>
+    <string name="lesson_planned">Zaplanowana</string>
+    <string name="lesson_took_place">Odbyła się</string>
+    <string name="lesson_finished">Zakończona</string>
+    <string name="detail_time">Czas</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_reason">Powód</string>
+    <string name="detail_attendance">Frekwencja</string>
+    <string name="detail_room">Sala</string>
+    <string name="detail_teacher">Nauczyciel</string>
+    <string name="timetable_view_lessons">Plan lekcji</string>
+    <string name="timetable_view_changes">Zastępstwa</string>
+    <string name="timetable_no_changes">Brak zmian tego dnia</string>
+    <string name="tests_empty_week">Brak sprawdzianów w tym tygodniu</string>
+    <string name="detail_category">Kategoria</string>
+    <string name="detail_test_date">Data</string>
+    <string name="detail_description">Opis</string>
+    <string name="detail_added_by">Dodał(a)</string>
+    <string name="detail_added_on">Data dodania</string>
+    <string name="attendance_view_calendar">Kalendarz</string>
+    <string name="attendance_view_year">Rok</string>
+    <string name="attendance_nothing_marked">Brak wpisów</string>
+    <string name="attendance_all_absences">Wszystkie nieobecności</string>
+    <string name="attendance_excused">Usprawiedliwione</string>
+    <string name="attendance_unexcused">Nieusprawiedliwione</string>
+    <string name="attendance_late">Spóźnienia</string>
+    <string name="grades_may_differ">Szkoła może liczyć inaczej</string>
+    <string name="grades_view_grades">Oceny</string>
+    <string name="grades_view_results">Oceny okresowe</string>
+    <string name="grades_result_line">Przewidywana: %1$s, końcowa: %2$s, średnia: %3$s</string>
+    <string name="grades_no_value">–</string>
+    <string name="grades_behaviour">Zachowanie</string>
+    <string name="grades_behaviour_total">Punkty: %1$d</string>
+    <string name="grades_term_average">Średnia z okresu</string>
+    <string name="grades_year_average">Średnia roczna</string>
+    <string name="grades_was">było %1$s</string>
+    <string name="grades_proposed">Przewidywana</string>
+    <string name="grades_final">Końcowa</string>
+    <string name="today_current">%1$s, obecna lekcja:</string>
+    <string name="today_next">%1$s, następna lekcja:</string>
+    <string name="today_finished">%1$s, koniec lekcji</string>
+    <string name="today_no_lessons">%1$s, brak lekcji</string>
+    <string name="today_lucky_number">Szczęśliwy numerek</string>
+    <string name="today_chip">%1$s %2$d</string>
+    <string name="today_chip_lessons">Lekcje</string>
+    <string name="today_chip_tests">Sprawdziany</string>
+    <string name="today_chip_attendance">Frekwencja</string>
+    <string name="today_chip_changes">Zmiany</string>
 </resources>

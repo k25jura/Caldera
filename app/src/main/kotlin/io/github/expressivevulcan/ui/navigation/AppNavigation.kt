@@ -23,6 +23,9 @@ import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
+import io.github.expressivevulcan.ui.grades.BehaviourScreen
+import io.github.expressivevulcan.ui.grades.SubjectScreen
+import io.github.expressivevulcan.ui.grades.subjectUiState
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
 import io.github.expressivevulcan.ui.pairing.PairingScreen
@@ -36,6 +39,12 @@ import kotlinx.serialization.Serializable
 sealed interface Route : NavKey {
     @Serializable
     data object Home : Route
+
+    @Serializable
+    data class Subject(val name: String) : Route
+
+    @Serializable
+    data object Behaviour : Route
 
     @Serializable
     data object Account : Route
@@ -103,7 +112,24 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
         },
         entryProvider = entryProvider {
             entry<Route.Home> {
-                state?.let { HomeShell(it, home::onEvent, onOpenAccount = { backStack.pushIfNew(Route.Account) }) }
+                state?.let { HomeShell(
+                        state = it,
+                        onEvent = home::onEvent,
+                        onOpenAccount = { backStack.pushIfNew(Route.Account) },
+                        onOpenSubject = { name -> backStack.pushIfNew(Route.Subject(name)) },
+                        onOpenBehaviour = { backStack.pushIfNew(Route.Behaviour) },
+                    ) }
+            }
+            entry<Route.Subject> { route ->
+                state?.let {
+                    SubjectScreen(
+                        state = subjectUiState(route.name, it.grades.subjects.flatMap { subject -> subject.grades }, it.allGrades, it.grades.results),
+                        onBack = { backStack.popIfNotRoot() },
+                    )
+                }
+            }
+            entry<Route.Behaviour> {
+                state?.let { BehaviourScreen(it.grades.behaviour, onBack = { backStack.popIfNotRoot() }) }
             }
             entry<Route.Account> {
                 state?.let {

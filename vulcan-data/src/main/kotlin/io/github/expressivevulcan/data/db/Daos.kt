@@ -70,6 +70,9 @@ interface GradeDao {
     @Query("SELECT * FROM grade WHERE periodId = :periodId ORDER BY subjectName, createdAt DESC, id DESC")
     fun observeForPeriod(periodId: Int): Flow<List<GradeEntity>>
 
+    @Query("SELECT * FROM grade ORDER BY subjectName, createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<GradeEntity>>
+
     @Upsert
     suspend fun upsert(grades: List<GradeEntity>)
 
@@ -189,15 +192,12 @@ interface BehaviourGradeDao {
     @Upsert
     suspend fun upsert(rows: List<BehaviourGradeEntity>)
 
-    @Query("DELETE FROM behaviour_grade WHERE periodId = :periodId")
-    suspend fun deleteForPeriod(periodId: Int)
-
     @Query("DELETE FROM behaviour_grade")
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun replaceForPeriod(periodId: Int, rows: List<BehaviourGradeEntity>) {
-        deleteForPeriod(periodId)
+    suspend fun replaceAll(rows: List<BehaviourGradeEntity>) {
+        deleteAll()
         upsert(rows)
     }
 }
@@ -207,6 +207,9 @@ interface PresenceMonthDao {
 
     @Query("SELECT * FROM presence_month WHERE periodId = :periodId ORDER BY month")
     fun observeForPeriod(periodId: Int): Flow<List<PresenceMonthEntity>>
+
+    @Query("SELECT * FROM presence_month ORDER BY periodId, month")
+    fun observeAll(): Flow<List<PresenceMonthEntity>>
 
     @Upsert
     suspend fun upsert(rows: List<PresenceMonthEntity>)

@@ -14,7 +14,7 @@ import io.github.expressivevulcan.hebe.HebeHttpException
 import io.github.expressivevulcan.hebe.HebeMalformedResponseException
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
-import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
@@ -194,7 +194,7 @@ class VulcanRepositoryTest {
     }
 
     @Test
-    fun timetableReplacesOnlyTheRequestedWindowFromMondayForTwoWeeks() = runBlocking {
+    fun timetableReplacesOnlyTheRequestedWindowFromMondayForFourWeeks() = runBlocking {
         val before = LocalDate.of(2026, 10, 20)
         remote.timetableAnswer = { _, _ -> listOf(lesson(10)) }
         paired()
@@ -202,7 +202,7 @@ class VulcanRepositoryTest {
 
         repository.sync()
 
-        assertEquals(LocalDate.of(2026, 10, 26) to LocalDate.of(2026, 11, 8), remote.lastTimetableRange)
+        assertEquals(LocalDate.of(2026, 10, 26) to LocalDate.of(2026, 11, 22), remote.lastTimetableRange)
         assertEquals(listOf(1), repository.lessons(before, before).first().map { it.id })
         assertEquals(listOf(10), repository.lessons(today, today).first().map { it.id })
     }
@@ -423,7 +423,7 @@ class VulcanRepositoryTest {
         remote.attendanceAnswer = { _, _ -> listOf(presence(1)) }
         remote.termSummariesAnswer = { listOf(RemoteTermSummary(it.id, it.id, maths, entry1 = "5")) }
         remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
-        remote.behaviourAnswer = { listOf(RemoteBehaviourGrade(id = it.id, content = "wzorowe")) }
+        remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10)) }
         remote.examsAnswer = { listOf(exam) }
         remote.vacationsAnswer = { listOf(holiday) }
         remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
@@ -452,7 +452,7 @@ class VulcanRepositoryTest {
         val first = repository.termSummaries(41).first().single()
         assertEquals("5", first.proposed)
         assertEquals(4.5, first.average!!, 0.0)
-        assertEquals("wzorowe", repository.behaviour(41).first().single().content)
+        assertEquals("10p", repository.behaviour(41).first().single().content)
         assertEquals(1, repository.exams.first().size)
         assertEquals("Święto", repository.daysOff.first().single().name)
         assertEquals(8, repository.luckyNumber(today).first())
@@ -465,7 +465,7 @@ class VulcanRepositoryTest {
         paired()
         val failures: Map<SyncDomain, Pair<String, FakeRemote.() -> Unit>> = mapOf(
             SyncDomain.TermGrades to ("term_summary" to { termSummariesAnswer = { offline() } }),
-            SyncDomain.Behaviour to ("behaviour_grade" to { behaviourAnswer = { offline() } }),
+            SyncDomain.Behaviour to ("behaviour_grade" to { notesAnswer = { offline() } }),
             SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
             SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
             SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
@@ -501,7 +501,7 @@ class VulcanRepositoryTest {
     fun aMalformedBehaviourResponseStaysInBehaviour() = runBlocking {
         answerEverything()
         paired()
-        remote.behaviourAnswer = { throw HebeMalformedResponseException("Field 'Id' is required") }
+        remote.notesAnswer = { throw HebeMalformedResponseException("Field 'Id' is required") }
 
         repository.sync()
 
@@ -757,13 +757,13 @@ class VulcanRepositoryTest {
         remote.gradesAnswer = { if (it.id == 41) listOf(grade(41, 41)) else emptyList() }
         remote.termSummariesAnswer = { emptyList() }
         remote.subjectAveragesAnswer = { emptyList() }
-        remote.behaviourAnswer = { emptyList() }
         remote.presenceMonthsAnswer = { emptyList() }
         repository.sync()
 
         assertEquals(1, repository.gradesFor(40).first().size)
         assertEquals(1, repository.termSummaries(40).first().size)
-        assertEquals(1, repository.behaviour(40).first().size)
+        assertEquals(listOf(40), repository.allPresenceMonths.first().map { it.periodId })
+        assertEquals(setOf(40, 41), repository.allGrades.first().map { it.periodId }.toSet())
         assertEquals(1, repository.presenceMonths(40).first().size)
     }
 
@@ -822,7 +822,7 @@ class VulcanRepositoryTest {
         attendanceAnswer = { _, _ -> offline() }
         termSummariesAnswer = { offline() }
         subjectAveragesAnswer = { offline() }
-        behaviourAnswer = { offline() }
+        notesAnswer = { offline() }
         presenceMonthsAnswer = { offline() }
         examsAnswer = { offline() }
         vacationsAnswer = { offline() }

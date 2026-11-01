@@ -34,10 +34,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -59,15 +64,20 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.components.GlassSurface
+import io.github.expressivevulcan.ui.components.LocalPageOffset
 import io.github.expressivevulcan.ui.components.LocalPageOverlay
 import io.github.expressivevulcan.ui.components.LocalTabAlpha
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.ScreenMargin
+import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.theme.attendanceStyle
+import io.github.expressivevulcan.ui.theme.onAttendanceFill
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -81,6 +91,8 @@ private val WeekdaysHeight = 20.dp
 private val RowHeight = 48.dp
 private val HandleHeight = 20.dp
 private val DaySize = 38.dp
+private val RunHeight = 34.dp
+private val RunInset = 3.dp
 private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
 private val HolidaysRoom = 120.dp
@@ -113,6 +125,7 @@ fun MorphingCalendar(
     val density = LocalDensity.current
     val hazeState = LocalPageOverlay.current.hazeState
     val tabAlpha = LocalTabAlpha.current
+    val pageOffset = LocalPageOffset.current
     val slide = remember { Animatable(0f) }
     val weeks = monthGrid(state.shownMonth)
     val selectedRow = weeks.indexOfFirst { state.selected in it }.coerceAtLeast(0)
@@ -127,15 +140,30 @@ fun MorphingCalendar(
     }
 
     fun move(direction: Int) {
+        if (!state.isOpen) {
+            weekTarget(state.selected, direction, today, range)?.let(state::select)
+            return
+        }
         scope.launch {
             val month = state.shownMonth.plusMonths(direction.toLong())
-            val allowed = month >= YearMonth.from(range.start) && month <= YearMonth.from(range.endInclusive)
-            val week = state.selected.plusWeeks(direction.toLong())
-            if (state.isOpen && !allowed || !state.isOpen && week !in range) return@launch
+            if (month < YearMonth.from(range.start) || month > YearMonth.from(range.endInclusive)) return@launch
             // Applied first, because the next tap's slide cancels this one.
-            if (state.isOpen) state.showMonth(month) else state.select(week)
+            state.showMonth(month)
             slide.snapTo(direction.toFloat())
             slide.animateTo(0f, slideSpec)
+        }
+    }
+
+    // In one place, because tapping, swiping the list and the arrows all change the week.
+    LaunchedEffect(state) {
+        var shownWeek = weekOf(state.selected).first()
+        snapshotFlow { weekOf(state.selected).first() }.collectLatest { week ->
+            val direction = week.compareTo(shownWeek).coerceIn(-1, 1)
+            shownWeek = week
+            if (direction != 0 && !state.isOpen) {
+                slide.snapTo(direction.toFloat())
+                slide.animateTo(0f, slideSpec)
+            }
         }
     }
 
@@ -147,7 +175,10 @@ fun MorphingCalendar(
         Box(
             modifier = modifier
                 .align(Alignment.TopCenter)
-                .graphicsLayer { alpha = tabAlpha() }
+                .graphicsLayer {
+                    alpha = tabAlpha()
+                    translationX = pageOffset() * size.width
+                }
                 .layout { measurable, constraints ->
                     // The sheet leans out past the page margins as it lifts.
                     val edge = lerp(ScreenMargin, SheetEdge, state.expansion.value.coerceIn(0f, 1f)).roundToPx()
@@ -337,7 +368,23 @@ private fun WeekRow(
     onPick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth()) {
+    val runs = attendanceRuns(days, marks)
+    val fills = runs.map { attendanceStyle(it.status).color }
+    Row(
+        modifier.fillMaxWidth().drawBehind {
+            val cell = size.width / days.size
+            val height = RunHeight.toPx()
+            val inset = RunInset.toPx()
+            runs.forEachIndexed { index, run ->
+                drawRoundRect(
+                    color = fills[index],
+                    topLeft = Offset(run.first * cell + inset, (size.height - height) / 2),
+                    size = Size((run.last - run.first + 1) * cell - inset * 2, height),
+                    cornerRadius = CornerRadius(height / 2),
+                )
+            }
+        },
+    ) {
         days.forEach { date ->
             Day(
                 date = date,
@@ -371,14 +418,17 @@ private fun Day(
     val locale = rememberLocale()
     val change = stringResource(R.string.calendar_change)
     val test = stringResource(R.string.calendar_test)
+    val fill = marks.attendance?.let { attendanceStyle(it).color }
     val description = listOfNotNull(
         dayDescription(date, locale),
         marks.holiday,
+        marks.attendance?.let { attendanceLabel(it) },
         change.takeIf { marks.hasChange },
         test.takeIf { marks.hasTest },
     ).joinToString(", ")
     val color = when {
         isSelected -> scheme.onPrimary
+        fill != null -> onAttendanceFill(fill)
         marks.holiday != null -> scheme.error
         isToday -> scheme.primary
         weekend -> scheme.onSurfaceVariant

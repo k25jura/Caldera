@@ -152,13 +152,14 @@ class HebeClient(
         query = gradesQuery(account, period),
     )
 
-    suspend fun behaviour(account: Account, period: Period): List<RemoteBehaviourGrade> = fetchAllPages(
+    /** VULCAN lists behaviour points here, for the whole school year rather than per term. */
+    suspend fun notes(account: Account): List<RemoteNote> = fetchAllPages(
         account = account,
-        path = HebeProtocol.BEHAVIOUR_PATH,
-        serializer = RemoteBehaviourGrade.serializer(),
-        cursor = RemoteBehaviourGrade::id,
-        rowKey = RemoteBehaviourGrade::id,
-        query = gradesQuery(account, period),
+        path = HebeProtocol.NOTES_PATH,
+        serializer = RemoteNote.serializer(),
+        cursor = RemoteNote::id,
+        rowKey = RemoteNote::id,
+        query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
     )
 
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> = fetchAllPages(

@@ -61,7 +61,7 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Grades | `mobile/grade/byPupil` | `unitId`, `pupilId`, `periodId` |
 | Term grades | `mobile/grade/summary/byPupil` | `unitId`, `pupilId`, `periodId` |
 | Subject averages | `mobile/grade/average/byPupil` | `unitId`, `pupilId`, `periodId` |
-| Behaviour | `mobile/grade/behaviour/byPupil` | `unitId`, `pupilId`, `periodId` |
+| Behaviour points | `mobile/note/byPupil` | `pupilId` |
 | Timetable | `mobile/schedule/withchanges/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Timetable changes | `mobile/schedule/changes/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Attendance | `mobile/lesson/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
@@ -92,7 +92,14 @@ column and created later. It is not a top-level row. Replacing the original with
 
 **Term grades.** Summary rows exist for every subject with `Entry_1`, `Entry_2` and `Entry_3` all
 null. wulkanowy/sdk and szkolny-android read `Entry_1` as proposed and `Entry_2` as final. This has
-not been seen with values. Behaviour answered with no rows, so its shape is unknown.
+not been seen with values.
+
+**Behaviour.** VULCAN's Behaviour rows are in `mobile/note/byPupil`, checked against the official app
+on 2026-10-31: the same four rows, points and dates. `mobile/grade/behaviour/byPupil` answers with no
+rows, with or without `unitId`, and 404 without `periodId`. A row has `Id`, `Key`, `IdPupil`,
+`Positive`, `ValidAt`, `ModifiedAt`, `Points`, `Content`, `Category` (`Id`, `Name`, `Type`,
+`DefaultPoints`, `Kind`) and `Creator` (`Id`, `DisplayName`, `Name`, `Surname`). `Positive` was false
+on all four although they award points, so it isn't read. The list isn't per term.
 
 **Timetable.** `Change.Type` is 1 exempted, 2 substituted, 3 moved and 4 class absent. It appears at
 the top level and again under `Substitution.Change`, and the two can differ, so the top level is

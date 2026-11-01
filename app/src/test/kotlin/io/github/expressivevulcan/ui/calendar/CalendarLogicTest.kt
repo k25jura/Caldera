@@ -1,11 +1,14 @@
 package io.github.expressivevulcan.ui.calendar
 
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.lesson
+import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +21,100 @@ import java.time.YearMonth
 class CalendarLogicTest {
 
     private val day = LocalDate.of(2026, 11, 2)
+    private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+
+    private val week = weekOf(LocalDate.of(2026, 10, 12))
+
+    private fun marks(vararg days: Pair<Int, AttendanceStatus>) =
+        days.associate { (index, status) -> week[index] to DayMarks(attendance = status) }
+
+    private fun row(id: Int, status: AttendanceStatus) = presence(id, status, day)
+
+    @Test
+    fun `the worst status marks the day`() = assertEquals(
+        AttendanceStatus.Absent,
+        attendanceMarks(listOf(row(1, AttendanceStatus.Excused), row(2, AttendanceStatus.Absent)), emptyList())[day]?.attendance,
+    )
+
+    @Test
+    fun `a day of plain presence has no colour`() =
+        assertNull(attendanceMarks(listOf(row(1, AttendanceStatus.Present)), emptyList())[day]?.attendance)
+
+    @Test
+    fun `late outranks excused late`() = assertEquals(
+        AttendanceStatus.Late,
+        attendanceMarks(listOf(row(1, AttendanceStatus.ExcusedLate), row(2, AttendanceStatus.Late)), emptyList())[day]?.attendance,
+    )
+
+    @Test
+    fun `attendance marks keep holidays`() = assertEquals(
+        "Święto",
+        attendanceMarks(emptyList(), listOf(DayOffEntity(1, "Święto", day, day)))[day]?.holiday,
+    )
+
+    @Test
+    fun `neighbouring days of one status join`() = assertEquals(
+        listOf(AttendanceRun(0, 1, AttendanceStatus.Excused)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Excused, 1 to AttendanceStatus.Excused)),
+    )
+
+    @Test
+    fun `different statuses stay apart`() = assertEquals(
+        listOf(AttendanceRun(0, 0, AttendanceStatus.Excused), AttendanceRun(1, 1, AttendanceStatus.Absent)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Excused, 1 to AttendanceStatus.Absent)),
+    )
+
+    @Test
+    fun `a gap splits a run`() = assertEquals(
+        listOf(AttendanceRun(0, 0, AttendanceStatus.Late), AttendanceRun(2, 2, AttendanceStatus.Late)),
+        attendanceRuns(week, marks(0 to AttendanceStatus.Late, 2 to AttendanceStatus.Late)),
+    )
+
+    @Test
+    fun `a week with no marks has no runs`() = assertEquals(emptyList<AttendanceRun>(), attendanceRuns(week, emptyMap()))
+
+    @Test
+    fun `only this school year's terms count`() {
+        val lastYear = PeriodEntity(1, 1, false, LocalDate.of(2025, 9, 1), LocalDate.of(2026, 1, 31))
+        val thisYear = PeriodEntity(2, 1, true, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 31))
+        val undated = PeriodEntity(3, 2, false, null, null)
+
+        assertEquals(listOf(thisYear, undated), termsOfYear(listOf(lastYear, thisYear, undated), year))
+    }
+
+    @Test
+    fun `the next week lands on Monday`() =
+        assertEquals(LocalDate.of(2026, 11, 9), weekTarget(LocalDate.of(2026, 11, 4), 1, TODAY, year))
+
+    @Test
+    fun `the previous week lands on Monday too`() = assertEquals(
+        LocalDate.of(2026, 10, 19),
+        weekTarget(LocalDate.of(2026, 10, 28), -1, LocalDate.of(2026, 12, 1), year),
+    )
+
+    @Test
+    fun `a week containing today lands on today`() =
+        assertEquals(TODAY, weekTarget(TODAY.plusWeeks(1), -1, TODAY, year))
+
+    @Test
+    fun `a week starting before the range lands on its first day`() =
+        assertEquals(year.start, weekTarget(LocalDate.of(2026, 9, 9), -1, TODAY, year))
+
+    @Test
+    fun `a week past the range goes nowhere`() =
+        assertNull(weekTarget(LocalDate.of(2027, 8, 31), 1, TODAY, year))
+
+    @Test
+    fun `a far jump forwards starts one page short`() = assertEquals(19, pageJump(10, 20))
+
+    @Test
+    fun `a far jump backwards starts one page short`() = assertEquals(11, pageJump(20, 10))
+
+    @Test
+    fun `a neighbouring page needs no jump`() = assertEquals(10, pageJump(10, 11))
+
+    @Test
+    fun `the same page needs no jump`() = assertEquals(10, pageJump(10, 10))
 
     private fun exam(deadline: LocalDate) = ExamEntity(1, "Matematyka", "Sprawdzian", "", deadline, null, null, null)
 

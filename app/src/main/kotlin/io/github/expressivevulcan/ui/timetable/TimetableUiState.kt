@@ -1,8 +1,11 @@
 package io.github.expressivevulcan.ui.timetable
 
+import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.calendar.DayMarks
 import io.github.expressivevulcan.ui.calendar.dayMarks
 import java.time.DayOfWeek
@@ -13,6 +16,7 @@ sealed interface TimetablePage {
     data class Lessons(val lessons: List<LessonEntity>) : TimetablePage
     data class Holiday(val name: String) : TimetablePage
     data object NoLessons : TimetablePage
+    data object NoChanges : TimetablePage
     data object Loading : TimetablePage
     data object NotLoaded : TimetablePage
 }
@@ -25,6 +29,7 @@ data class TimetableUiState(
     val days: Map<LocalDate, List<LessonEntity>>,
     val monthsLoaded: Set<YearMonth>,
     val monthsFailed: Set<YearMonth>,
+    val attendance: Map<Pair<LocalDate, Int>, AttendanceEntity> = emptyMap(),
 )
 
 fun timetableUiState(
@@ -35,6 +40,7 @@ fun timetableUiState(
     today: LocalDate,
     monthsLoaded: Set<YearMonth>,
     monthsFailed: Set<YearMonth>,
+    attendance: List<AttendanceEntity> = emptyList(),
 ): TimetableUiState {
     val days = lessons.groupBy { it.date }
     return TimetableUiState(
@@ -45,7 +51,22 @@ fun timetableUiState(
         days = days,
         monthsLoaded = monthsLoaded,
         monthsFailed = monthsFailed,
+        attendance = attendance.mapNotNull { row -> row.position?.let { (row.date to it) to row } }.toMap(),
     )
+}
+
+fun TimetableUiState.attendanceFor(lesson: LessonEntity): AttendanceEntity? = attendance[lesson.date to lesson.position]
+
+/** VULCAN's own rule isn't known. Attendance is entered once a lesson has happened, whatever its status. */
+fun LessonEntity.isComplete(attendance: AttendanceEntity?): Boolean = takesPlace && attendance != null
+
+fun TimetableUiState.changesFor(date: LocalDate): TimetablePage = when (val page = pageFor(date)) {
+    is TimetablePage.Lessons -> page.lessons.filter { it.status != LessonStatus.Planned }
+        .takeIf { it.isNotEmpty() }
+        ?.let { TimetablePage.Lessons(it) }
+        ?: TimetablePage.NoChanges
+    TimetablePage.NoLessons -> TimetablePage.NoChanges
+    else -> page
 }
 
 /** A weekend never reads as failed: there is nothing to have failed to load. */

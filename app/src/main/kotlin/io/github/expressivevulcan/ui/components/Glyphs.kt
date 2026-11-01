@@ -49,9 +49,9 @@ fun RowNumber(text: String, modifier: Modifier = Modifier, tone: GlyphTone = Gly
     )
 }
 
-/** A grade in the teacher's colour, or the normal text colour when they set none. */
+/** A grade at the end of a row, in the teacher's colour, or the normal text colour when they set none. */
 @Composable
-fun GradeGlyph(content: String, color: Int?, modifier: Modifier = Modifier, small: Boolean = false) {
+fun GradeText(content: String, color: Int?, modifier: Modifier = Modifier, small: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val shown = color?.let { readableOn(gradeColor(it), scheme.surfaceContainerHigh, scheme.onSurface) } ?: scheme.onSurface
     Text(
@@ -62,6 +62,6 @@ fun GradeGlyph(content: String, color: Int?, modifier: Modifier = Modifier, smal
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = if (small) modifier else modifier.widthIn(min = GlyphWidth, max = MaxGradeWidth),
+        modifier = if (small) modifier else modifier.widthIn(max = MaxGradeWidth),
     )
 }

@@ -81,11 +81,23 @@ class ShellUiStateTest {
         val state = state(
             listOf(
                 status(SyncDomain.Grades, "2026-10-29T06:30:00Z"),
-                status(SyncDomain.Behaviour, null, SyncFailure.BadResponse),
+                status(SyncDomain.DaysOff, null, SyncFailure.BadResponse),
             ),
         )
 
         assertNull(state.failure)
+    }
+
+    @Test
+    fun `a failure in tests shows in the banner`() {
+        val state = state(
+            listOf(
+                status(SyncDomain.Grades, "2026-10-29T06:30:00Z"),
+                status(SyncDomain.Exams, null, SyncFailure.BadResponse),
+            ),
+        )
+
+        assertEquals(SyncFailure.BadResponse, state.failure)
     }
 
     @Test
@@ -95,7 +107,7 @@ class ShellUiStateTest {
                 status(SyncDomain.Grades, "2026-10-29T06:30:00Z"),
                 status(SyncDomain.Timetable, "2026-10-29T06:30:00Z"),
                 status(SyncDomain.Attendance, "2026-10-29T06:30:00Z"),
-                status(SyncDomain.Behaviour, null),
+                status(SyncDomain.DaysOff, null),
             ),
         )
 

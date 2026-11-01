@@ -46,6 +46,8 @@ class CalendarState(initial: LocalDate) {
         expansion.animateTo(if (open) 1f else 0f, spec, velocity)
     }
 
+    internal suspend fun close(spec: AnimationSpec<Float>) = settle(open = false, spec)
+
     companion object {
         val Saver = Saver<CalendarState, String>(
             save = { it.selected.toString() },

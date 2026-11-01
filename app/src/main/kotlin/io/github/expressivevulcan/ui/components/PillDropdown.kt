@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +67,30 @@ fun <T> DropdownRow(
             )
         },
         modifier = modifier,
+    )
+    GlassMenu(
+        expanded = open,
+        anchor = anchor,
+        onDismiss = { open = false },
+        items = options.map { option ->
+            GlassMenuItem(option.label, selected = option.value == selected, onClick = { onSelect(option.value) })
+        },
+    )
+}
+
+/** Just the pill, for a value that doesn't sit in a row. */
+@Composable
+fun <T> PillDropdown(selected: T, options: List<DropdownOption<T>>, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf(Rect.Zero) }
+
+    ValuePill(
+        value = options.firstOrNull { it.value == selected }?.label.orEmpty(),
+        open = open,
+        onOpenChange = { open = it },
+        modifier = modifier
+            .onGloballyPositioned { anchor = it.boundsInRoot() }
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { open = true },
     )
     GlassMenu(
         expanded = open,

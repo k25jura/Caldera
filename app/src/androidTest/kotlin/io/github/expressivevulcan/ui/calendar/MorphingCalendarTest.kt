@@ -47,6 +47,9 @@ import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.YearMonth
 
+private const val MID_FOLD_MILLIS = 120L
+private const val MAX_FOLD_DRIFT = 12f
+
 @RunWith(AndroidJUnit4::class)
 class MorphingCalendarTest {
 
@@ -89,6 +92,22 @@ class MorphingCalendarTest {
         handle().performClick()
         compose.waitForIdle()
         assertTrue(state.isOpen)
+    }
+
+    @Test
+    fun pickingADayInAnotherWeekFoldsWithoutASlide() {
+        show()
+        open()
+        val picked = LocalDate.of(2026, 11, 19)
+
+        compose.mainClock.autoAdvance = false
+        cell(picked).performClick()
+        compose.mainClock.advanceTimeBy(MID_FOLD_MILLIS)
+        val during = cell(picked).getBoundsInRoot().left
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(cell(picked).getBoundsInRoot().left.value, during.value, MAX_FOLD_DRIFT)
     }
 
     @Test
@@ -152,7 +171,7 @@ class MorphingCalendarTest {
         compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
-        assertEquals(today.plusWeeks(1), state.selected)
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
     }
 
     @Test

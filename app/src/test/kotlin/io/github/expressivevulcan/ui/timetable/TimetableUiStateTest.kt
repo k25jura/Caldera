@@ -1,9 +1,14 @@
 package io.github.expressivevulcan.ui.timetable
 
+import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.lesson
+import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -25,6 +30,53 @@ class TimetableUiStateTest {
     ) = timetableUiState(lessons, emptyList(), daysOff, year, today, loaded, failed)
 
     private val holiday = DayOffEntity(1, "Święto", monday, monday)
+
+    @Test
+    fun `a lesson with an attendance row is complete`() =
+        assertTrue(lesson(1, status = LessonStatus.Planned).isComplete(presence(1, AttendanceStatus.Excused)))
+
+    @Test
+    fun `a cancelled lesson is never complete`() =
+        assertFalse(lesson(1, status = LessonStatus.Cancelled).isComplete(presence(1, AttendanceStatus.Present)))
+
+    @Test
+    fun `a lesson with no attendance row is not complete`() =
+        assertFalse(lesson(1, status = LessonStatus.Planned).isComplete(null))
+
+    @Test
+    fun `attendance joins on date and position`() {
+        val row = presence(3, AttendanceStatus.Present, monday)
+        val state = timetableUiState(emptyList(), emptyList(), emptyList(), year, monday, emptySet(), emptySet(), listOf(row))
+
+        assertEquals(row, state.attendanceFor(lesson(3, monday)))
+        assertNull(state.attendanceFor(lesson(4, monday)))
+    }
+
+    @Test
+    fun `changes leave out planned lessons`() {
+        val cancelled = lesson(1, monday, status = LessonStatus.Cancelled)
+        val state = state(listOf(cancelled, lesson(2, monday, status = LessonStatus.Planned)))
+
+        assertEquals(TimetablePage.Lessons(listOf(cancelled)), state.changesFor(monday))
+    }
+
+    @Test
+    fun `a day with only planned lessons has no changes`() {
+        val state = state(listOf(lesson(1, monday, status = LessonStatus.Planned)))
+
+        assertEquals(TimetablePage.NoChanges, state.changesFor(monday))
+    }
+
+    @Test
+    fun `a weekend has no changes`() = assertEquals(TimetablePage.NoChanges, state().changesFor(saturday))
+
+    @Test
+    fun `a holiday keeps its name on the changes page`() =
+        assertEquals(TimetablePage.Holiday("Święto"), state(daysOff = listOf(holiday)).changesFor(monday))
+
+    @Test
+    fun `a month that failed says so on the changes page`() =
+        assertEquals(TimetablePage.NotLoaded, state(failed = setOf(november)).changesFor(monday))
 
     @Test
     fun `a day with lessons shows them`() {

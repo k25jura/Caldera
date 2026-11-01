@@ -1,199 +1,184 @@
 package io.github.expressivevulcan.ui.grades
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.components.CountUpNumber
-import io.github.expressivevulcan.ui.components.GradeGlyph
-import io.github.expressivevulcan.ui.components.RowIcon
+import io.github.expressivevulcan.ui.components.DropdownOption
+import io.github.expressivevulcan.ui.components.GradeText
+import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.PillDropdown
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.pressScale
+import io.github.expressivevulcan.ui.components.ViewSwitch
+import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
-import io.github.expressivevulcan.ui.format.shortDate
-import java.math.BigDecimal
+import io.github.expressivevulcan.ui.home.HomeEvent
 
-private val GroupOuterCorner = 24.dp
-private val GroupInnerCorner = 7.dp
 private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
 
 @Composable
-fun GradesScreen(state: GradesUiState, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
-    // Names, joined rather than a list, because a String saves across recreation with no custom saver.
-    var expanded by rememberSaveable { mutableStateOf("") }
-    val open = remember(expanded) { expanded.split(SEPARATOR).toSet() }
+fun GradesScreen(
+    state: GradesUiState,
+    contentPadding: PaddingValues,
+    onEvent: (HomeEvent) -> Unit,
+    onOpenSubject: (String) -> Unit,
+    onOpenBehaviour: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    val direction = LocalLayoutDirection.current
+    val start = contentPadding.calculateStartPadding(direction)
+    val end = contentPadding.calculateEndPadding(direction)
+    val listPadding = PaddingValues(start = start, end = end, top = 8.dp, bottom = contentPadding.calculateBottomPadding())
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+    Column(modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
+        Column(Modifier.padding(start = start, end = end)) {
+            // Stays when a term has no grades, so the pupil can always switch back.
+            AverageHeading(state, onSelectTerm = { onEvent(HomeEvent.SelectTerm(it)) })
+            ViewSwitch(
+                options = listOf(stringResource(R.string.grades_view_grades), stringResource(R.string.grades_view_results)),
+                selected = view,
+                onSelect = { view = it },
+            )
+        }
+        ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f)) { shown ->
+            if (shown == 0) {
+                SubjectList(state, listPadding, onOpenSubject, onOpenBehaviour)
+            } else {
+                TermResults(state.results, listPadding)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AverageHeading(state: GradesUiState, onSelectTerm: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val locale = rememberLocale()
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp, bottom = 10.dp),
     ) {
-        state.average?.let { average -> item { AverageHero(average) } }
-
-        if (state.subjects.isEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.grades_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 32.dp, start = 10.dp),
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.grades_calculated), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.grades_may_differ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            state.average?.let { average ->
+                CountUpNumber(
+                    value = average,
+                    formatted = { decimal(it, locale, digits = 2) },
+                    style = MaterialTheme.typography.displayLarge,
                 )
             }
         }
+        TermPicker(state, onSelectTerm, Modifier.padding(bottom = 8.dp))
+    }
+}
 
-        itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
-            SubjectRow(
-                subject = subject,
-                position = rowPosition(index, state.subjects.size),
-                isExpanded = subject.name in open,
-                onToggle = {
-                    val names = if (subject.name in open) open - subject.name else open + subject.name
-                    expanded = names.filter { it.isNotEmpty() }.joinToString(SEPARATOR)
-                },
+@Composable
+private fun TermPicker(state: GradesUiState, onSelectTerm: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val selected = state.selectedTermId ?: return
+    val options = state.terms.mapIndexed { index, term ->
+        DropdownOption(term.id, stringResource(R.string.account_term_value, term.number ?: (index + 1)))
+    }
+    if (options.size > 1) {
+        PillDropdown(selected, options, onSelectTerm, modifier)
+    } else {
+        options.firstOrNull()?.let {
+            Text(
+                text = it.label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = modifier,
             )
         }
     }
 }
 
-private const val SEPARATOR = "\n"
-
 @Composable
-private fun AverageHero(average: Double, modifier: Modifier = Modifier) {
-    val locale = rememberLocale()
-    Column(modifier.padding(start = 6.dp, top = 4.dp, bottom = 14.dp)) {
-        CountUpNumber(
-            value = average,
-            formatted = { decimal(it, locale, digits = 2) },
-            style = MaterialTheme.typography.displayLarge,
-        )
-        Text(
-            text = stringResource(R.string.grades_calculated),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun SubjectRow(
-    subject: SubjectGrades,
-    position: RowPosition,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
+private fun SubjectList(
+    state: GradesUiState,
+    padding: PaddingValues,
+    onOpenSubject: (String) -> Unit,
+    onOpenBehaviour: () -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val source = remember { MutableInteractionSource() }
-    val isTop = position == RowPosition.First || position == RowPosition.Only
-    val isBottom = position == RowPosition.Last || position == RowPosition.Only
-
-    fun corner(outer: Boolean) = if (outer || isExpanded) GroupOuterCorner else GroupInnerCorner
-    val topCorner by animateDpAsState(corner(isTop), motion.defaultSpatialSpec())
-    val bottomCorner by animateDpAsState(corner(isBottom), motion.defaultSpatialSpec())
-    val gap by animateDpAsState(if (isExpanded) 5.dp else 0.dp, motion.defaultSpatialSpec())
-
-    Column(
-        modifier
-            .padding(vertical = rowGap(gap))
-            .pressScale(source)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topCorner, topCorner, bottomCorner, bottomCorner))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(source, null, role = Role.Button, onClick = onToggle),
+    if (state.subjects.isEmpty() && state.behaviour == null) {
+        PageMessage(stringResource(R.string.grades_empty), padding)
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = padding,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        SubjectHeader(subject, isExpanded)
-        AnimatedVisibility(
-            visible = isExpanded,
-            enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 16.dp),
-            ) {
-                subject.grades.forEach { GradeDetail(it) }
+        itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
+            SubjectRow(subject, rowPosition(index, state.subjects.size), onClick = { onOpenSubject(subject.name) })
+        }
+        state.behaviour?.let { behaviour ->
+            item(key = "behaviour") {
+                GroupRow(
+                    position = RowPosition.Only,
+                    onClick = onOpenBehaviour,
+                    title = stringResource(R.string.grades_behaviour),
+                    subtitle = stringResource(R.string.grades_behaviour_total, behaviour.total),
+                    trailing = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(ChipGap)) {
+                            behaviour.latest.forEach { GradeText(it, color = null, small = true) }
+                        }
+                    },
+                    modifier = Modifier.padding(top = 10.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SubjectHeader(subject: SubjectGrades, isExpanded: Boolean, modifier: Modifier = Modifier) {
-    val motion = MaterialTheme.motionScheme
+private fun SubjectRow(subject: SubjectGrades, position: RowPosition, onClick: () -> Unit) {
     val locale = rememberLocale()
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Chips get a fixed share, so the name keeps its room however many or however wide they are.
         val chipBudget = maxWidth * CHIP_WIDTH_SHARE
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            RowIcon(R.drawable.ic_book)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = subject.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                subject.average?.let {
-                    Text(
-                        text = stringResource(R.string.grades_subject_average, decimal(it, locale, digits = 2)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            AnimatedVisibility(
-                visible = !isExpanded,
-                enter = fadeIn(motion.defaultEffectsSpec()),
-                exit = fadeOut(motion.fastEffectsSpec()),
-            ) {
-                ChipRow(subject.grades, Modifier.widthIn(max = chipBudget))
-            }
-        }
+        GroupRow(
+            position = position,
+            onClick = onClick,
+            title = subject.name,
+            subtitle = subject.average?.let { stringResource(R.string.grades_subject_average, decimal(it, locale, digits = 2)) },
+            trailing = { ChipRow(subject.grades, Modifier.widthIn(max = chipBudget)) },
+        )
     }
 }
 
@@ -205,17 +190,17 @@ private fun ChipRow(grades: List<GradeEntity>, modifier: Modifier = Modifier) {
         val gap = ChipGap.roundToPx()
         val free = Constraints()
         val chips = subcompose("chips") {
-            preview.shown.forEach { GradeGlyph(it.content, it.color, small = true) }
+            preview.shown.forEach { GradeText(it.content, it.color, small = true) }
         }.map { it.measure(free) }
         val widestCount = subcompose("widest count") {
-            GradeGlyph(stringResource(R.string.grades_more, grades.size), color = null, small = true)
+            GradeText(stringResource(R.string.grades_more, grades.size), color = null, small = true)
         }.first().measure(free)
 
         val count = visibleChipCount(chips.map { it.width }, gap, widestCount.width, constraints.maxWidth, grades.size)
         val hidden = grades.size - count
         val more = if (hidden > 0) {
             subcompose("count") {
-                GradeGlyph(stringResource(R.string.grades_more, hidden), color = null, small = true)
+                GradeText(stringResource(R.string.grades_more, hidden), color = null, small = true)
             }.first().measure(free)
         } else {
             null
@@ -228,34 +213,6 @@ private fun ChipRow(grades: List<GradeEntity>, modifier: Modifier = Modifier) {
             shown.forEach { chip ->
                 chip.placeRelative(x, 0)
                 x += chip.width + gap
-            }
-        }
-    }
-}
-
-@Composable
-private fun GradeDetail(grade: GradeEntity, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        GradeGlyph(grade.content, grade.color)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = grade.columnName.ifEmpty { grade.categoryName.orEmpty() },
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = listOfNotNull(
-                    stringResource(R.string.grades_weight, BigDecimal.valueOf(grade.weight).stripTrailingZeros().toPlainString()),
-                    grade.createdAt?.let { shortDate(it) },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            grade.comment?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

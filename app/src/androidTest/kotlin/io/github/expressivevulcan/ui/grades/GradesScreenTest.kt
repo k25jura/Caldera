@@ -22,6 +22,16 @@ import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
+import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.home.HomeEvent
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +65,7 @@ class GradesScreenTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
                     Box(Modifier.width(380.dp).testTag("page")) {
-                        GradesScreen(state, PaddingValues(14.dp))
+                        GradesScreen(state, PaddingValues(14.dp), {}, {}, {})
                     }
                 }
             }
@@ -72,22 +82,81 @@ class GradesScreenTest {
         assertTrue("The subject name was crushed to ${name.width}", name.width >= MIN_NAME_WIDTH)
     }
 
-    @Test
-    fun aSubjectFoldsAgainAfterUnfolding() {
-        val state = gradesUiState(List(3) { grade(it) })
+    private val first = PeriodEntity(1, 1, true, null, null)
+    private val second = PeriodEntity(2, 2, false, null, null)
+    private var events = emptyList<HomeEvent>()
+    private var opened = emptyList<String>()
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun show(state: GradesUiState) {
         compose.setContent {
-            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "pl") {
-                GradesScreen(state, PaddingValues(14.dp))
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    GradesScreen(state, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), { events = events + it }, { opened = opened + it }, {})
+                }
             }
         }
+    }
 
-        val subject = compose.onNodeWithText(LONG_NAME)
-        subject.performClick()
+    @Test
+    fun tappingASubjectOpensItsPage() {
+        show(gradesUiState(listOf(grade(1))))
+
+        compose.onNodeWithText(LONG_NAME).performClick()
+
+        assertEquals(listOf(LONG_NAME), opened)
+    }
+
+    @Test
+    fun theDropdownChangesTerm() {
+        show(gradesUiState(listOf(grade(1)), listOf(first, second), first))
+
+        compose.onNodeWithText(text(R.string.account_term_value).format(1)).performClick()
         compose.waitForIdle()
-        subject.performClick()
+        compose.onNodeWithText(text(R.string.account_term_value).format(2)).performClick()
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.SelectTerm(2)), events)
+    }
+
+    @Test
+    fun anEmptyTermKeepsTheDropdown() {
+        show(gradesUiState(emptyList(), listOf(first, second), second))
+
+        compose.onNodeWithText(text(R.string.account_term_value).format(2)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun termResultsShowDashes() {
+        val summary = TermSummaryEntity(1, 1, "Fizyka", 0, "5", null, null)
+        show(gradesUiState(emptyList(), listOf(first), first, listOf(summary)))
+
+        compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
 
-        subject.assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_result_line).format("5", "–", "–")).assertIsDisplayed()
+    }
+
+    @Test
+    fun twoSubjectsWithOneNameBothShowInTermResults() {
+        val summaries = listOf(TermSummaryEntity(1, 1, "Fizyka", 0, "5", null, null), TermSummaryEntity(1, 2, "Fizyka", 1, "4", null, null))
+        show(gradesUiState(emptyList(), listOf(first), first, summaries))
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.grades_result_line).format("4", "–", "–")).assertIsDisplayed()
+    }
+
+    @Test
+    fun oneTermShowsAsText() {
+        show(gradesUiState(listOf(grade(1)), listOf(first), first))
+
+        compose.onNodeWithText(text(R.string.account_term_value).format(1)).performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText(text(R.string.account_term_value).format(1)).assertCountEquals(1)
     }
 
     private companion object {

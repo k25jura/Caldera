@@ -60,7 +60,7 @@ web register.
 | "VULCAN is busy" or "Offline" | Saved data stays on screen. Try again later. |
 | "This device is no longer connected" | The entry was removed in the web register. Sign out and connect again. |
 
-Timetable and attendance parsing hasn't met real data yet, so the "something unexpected" message is
+Timetable, attendance and behaviour have been checked against a real account, but a new kind of entry can still surprise the parser, so the "something unexpected" message is
 the likeliest thing to see on a first real sync. It affects only the tab involved: the others still update.
 
 ## Clean up the live test

@@ -1,19 +1,44 @@
 package io.github.expressivevulcan.ui.grades
 
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.text.Collator
 import java.util.Locale
 
 data class SubjectGrades(val name: String, val grades: List<GradeEntity>, val average: Double?)
 
-data class GradesUiState(val average: Double?, val subjects: List<SubjectGrades>)
+data class TermOption(val id: Int, val number: Int?)
+
+data class TermResult(val subject: String, val proposed: String?, val final: String?, val average: Double?)
+
+data class BehaviourSummary(val total: Int, val latest: List<String>, val rows: List<BehaviourGradeEntity>)
+
+data class GradesUiState(
+    val average: Double?,
+    val subjects: List<SubjectGrades>,
+    val terms: List<TermOption> = emptyList(),
+    val selectedTermId: Int? = null,
+    val results: List<TermResult> = emptyList(),
+    val behaviour: BehaviourSummary? = null,
+)
 
 data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)
 
-fun gradesUiState(grades: List<GradeEntity>): GradesUiState {
+private const val LATEST_POINTS = 3
+private val LEADING_NUMBER = Regex("^[+-]?\\d+")
+
+/** The number VULCAN leads a row with, such as `10p`. A row without one adds nothing. */
+fun behaviourPoints(content: String): Int = LEADING_NUMBER.find(content.trim())?.value?.toIntOrNull() ?: 0
+
+fun gradesUiState(
+    grades: List<GradeEntity>,
+    terms: List<PeriodEntity> = emptyList(),
+    selectedTerm: PeriodEntity? = null,
+    summaries: List<TermSummaryEntity> = emptyList(),
+    behaviour: List<BehaviourGradeEntity> = emptyList(),
+): GradesUiState {
     val polish = Collator.getInstance(Locale.forLanguageTag("pl"))
     val subjects = grades
         .groupBy { it.subjectName }
@@ -22,7 +47,20 @@ fun gradesUiState(grades: List<GradeEntity>): GradesUiState {
 
     // A plain mean of subjects, so one with many grades does not dominate the overall figure.
     val averages = subjects.mapNotNull { it.average }
-    return GradesUiState(average = averages.takeIf { it.isNotEmpty() }?.average(), subjects = subjects)
+    return GradesUiState(
+        average = averages.takeIf { it.isNotEmpty() }?.average(),
+        subjects = subjects,
+        terms = terms.map { TermOption(it.id, it.number) },
+        selectedTermId = selectedTerm?.id,
+        results = summaries.sortedBy { it.position }.map { TermResult(it.subjectName, it.proposed, it.final, it.average) },
+        behaviour = behaviour.takeIf { it.isNotEmpty() }?.let { rows ->
+            BehaviourSummary(
+                total = rows.sumOf { behaviourPoints(it.content) },
+                latest = rows.map { it.content }.filter { it.isNotBlank() }.take(LATEST_POINTS),
+                rows = rows,
+            )
+        },
+    )
 }
 
 /** Null when no grade counts, as with only `+` or `nb` marks: unknown is not an average of 0. */
@@ -42,9 +80,6 @@ fun visibleChipCount(widths: List<Int>, gap: Int, moreWidth: Int, maxWidth: Int,
     if (widths.size == total && rowWidth(total) <= maxWidth) return total
     return (widths.size downTo 1).firstOrNull { rowWidth(it) + gap + moreWidth <= maxWidth } ?: 1
 }
-
-/** Expressive springs overshoot their target, and padding throws on a negative value. */
-fun rowGap(animated: Dp): Dp = animated.coerceAtLeast(0.dp)
 
 fun chipPreview(grades: List<GradeEntity>, max: Int = 4): ChipPreview =
     ChipPreview(shown = grades.take(max), hiddenCount = (grades.size - max).coerceAtLeast(0))

@@ -19,7 +19,7 @@ import io.github.expressivevulcan.hebe.Journal
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
-import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
+import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -240,15 +240,20 @@ internal fun toTermSummaryEntities(
     }
 }
 
-internal fun List<RemoteBehaviourGrade>.toBehaviourEntities(periodId: Int) = map {
+/** Notes have no term of their own, so each takes the one its date falls in, or [current] if none. */
+internal fun List<RemoteNote>.toBehaviourEntities(terms: List<Period>, current: Period) = map { note ->
+    val date = note.validAt
+    val term = terms.firstOrNull { term ->
+        date != null && term.start?.let { date >= it } == true && term.end?.let { date <= it } == true
+    } ?: current
     BehaviourGradeEntity(
-        id = it.id,
-        periodId = periodId,
-        content = it.content.orEmpty(),
-        columnName = it.column?.name,
-        comment = it.comment,
-        teacherName = it.creator?.displayName,
-        createdAt = it.createdAt,
+        id = note.id,
+        periodId = term.id,
+        content = note.points?.let { "${it}p" }.orEmpty(),
+        columnName = note.category?.name,
+        comment = note.content,
+        teacherName = note.creator?.displayName,
+        createdAt = date,
     )
 }
 

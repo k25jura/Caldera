@@ -10,11 +10,12 @@ import io.github.expressivevulcan.hebe.Journal
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
-import io.github.expressivevulcan.hebe.RemoteBehaviourGrade
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteNoteCategory
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
@@ -40,6 +41,10 @@ import java.time.LocalTime
 class RemoteMappersTest {
 
     private val date = LocalDate.of(2026, 10, 30)
+    private val terms = listOf(
+        Period(id = 41, start = LocalDate.of(2026, 9, 1), end = LocalDate.of(2027, 1, 31)),
+        Period(id = 42, start = LocalDate.of(2027, 2, 1), end = LocalDate.of(2027, 6, 30)),
+    )
     private val slot = RemoteTimeSlot(LocalTime.of(8, 0), LocalTime.of(8, 45), position = 1)
     private val maths = RemoteSubject(5, "Matematyka")
     private val plannedLesson = RemoteLesson(
@@ -368,11 +373,45 @@ class RemoteMappersTest {
     }
 
     @Test
-    fun `behaviour rows take the requested term and survive missing fields`() {
-        val rows = listOf(RemoteBehaviourGrade(id = 1)).toBehaviourEntities(41)
+    fun `a note becomes points with its category`() {
+        val note = RemoteNote(
+            id = 1,
+            validAt = LocalDate.of(2026, 10, 2),
+            points = 10,
+            content = "pomoc",
+            category = RemoteNoteCategory(name = "Inne"),
+            creator = RemoteEmployee(displayName = "Anna Nowak"),
+        )
 
-        assertEquals(41, rows.single().periodId)
-        assertEquals("", rows.single().content)
+        val row = listOf(note).toBehaviourEntities(terms, terms.first()).single()
+
+        assertEquals("10p", row.content)
+        assertEquals("Inne", row.columnName)
+        assertEquals("pomoc", row.comment)
+        assertEquals("Anna Nowak", row.teacherName)
+        assertEquals(LocalDate.of(2026, 10, 2), row.createdAt)
+    }
+
+    @Test
+    fun `a note takes the term its date falls in`() {
+        val note = RemoteNote(id = 1, validAt = LocalDate.of(2027, 3, 1))
+
+        assertEquals(42, listOf(note).toBehaviourEntities(terms, terms.first()).single().periodId)
+    }
+
+    @Test
+    fun `a note outside every term takes the current term`() {
+        val note = RemoteNote(id = 1, validAt = LocalDate.of(2026, 7, 1))
+
+        assertEquals(41, listOf(note).toBehaviourEntities(terms, terms.first()).single().periodId)
+    }
+
+    @Test
+    fun `a note without points stays and shows none`() {
+        val row = listOf(RemoteNote(id = 1)).toBehaviourEntities(terms, terms.first()).single()
+
+        assertEquals(41, row.periodId)
+        assertEquals("", row.content)
     }
 
     @Test

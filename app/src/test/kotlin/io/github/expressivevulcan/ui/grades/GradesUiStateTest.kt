@@ -1,11 +1,68 @@
 package io.github.expressivevulcan.ui.grades
 
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.grade
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GradesUiStateTest {
+
+    private val term = PeriodEntity(1, 1, true, null, null)
+    private val secondTerm = PeriodEntity(2, 2, false, null, null)
+
+    private fun behaviour(id: Int, content: String) =
+        BehaviourGradeEntity(id, 1, content, "Inne", null, null, null)
+
+    @Test
+    fun `points read the leading number`() = assertEquals(230, behaviourPoints("230p"))
+
+    @Test
+    fun `points keep a minus sign`() = assertEquals(-5, behaviourPoints("-5p"))
+
+    @Test
+    fun `a row without a number counts as nothing`() = assertEquals(0, behaviourPoints("wzorowe"))
+
+    @Test
+    fun `an empty row counts as nothing`() = assertEquals(0, behaviourPoints(""))
+
+    @Test
+    fun `the summary adds every row`() {
+        val rows = listOf("230p", "10p", "10p", "10p").mapIndexed { index, content -> behaviour(index, content) }
+
+        val summary = gradesUiState(emptyList(), behaviour = rows).behaviour!!
+
+        assertEquals(260, summary.total)
+        assertEquals(listOf("230p", "10p", "10p"), summary.latest)
+        assertEquals(4, summary.rows.size)
+    }
+
+    @Test
+    fun `no behaviour rows gives no summary`() = assertNull(gradesUiState(emptyList()).behaviour)
+
+    @Test
+    fun `results keep VULCAN's order`() {
+        val summaries = listOf(
+            TermSummaryEntity(1, 1, "Fizyka", 2, "5", null, 4.5),
+            TermSummaryEntity(1, 2, "Biologia", 1, null, "6", null),
+        )
+
+        val results = gradesUiState(emptyList(), summaries = summaries).results
+
+        assertEquals(listOf("Biologia", "Fizyka"), results.map { it.subject })
+        assertEquals(TermResult("Fizyka", "5", null, 4.5), results.last())
+    }
+
+    @Test
+    fun `a term with no grades still lists the terms`() {
+        val state = gradesUiState(emptyList(), terms = listOf(term, secondTerm), selectedTerm = secondTerm)
+
+        assertEquals(emptyList<SubjectGrades>(), state.subjects)
+        assertEquals(listOf(TermOption(1, 1), TermOption(2, 2)), state.terms)
+        assertEquals(2, state.selectedTermId)
+    }
 
     @Test
     fun `subjects sort in polish alphabetical order`() {

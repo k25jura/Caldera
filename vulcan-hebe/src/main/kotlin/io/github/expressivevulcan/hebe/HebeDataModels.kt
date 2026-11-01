@@ -187,23 +187,21 @@ data class RemoteSubjectAverage(
 )
 
 @Serializable
-data class RemoteBehaviourColumn(
-    @SerialName("PeriodId") val periodId: Int? = null,
+data class RemoteNoteCategory(
     @SerialName("Name") val name: String? = null,
 )
 
-/** Every field but the id is optional: no real row has been seen, only that the request succeeds. */
+/** `Positive` is left out: it was false on rows that award points, so it says nothing about them. */
 @Serializable
-data class RemoteBehaviourGrade(
+data class RemoteNote(
     @SerialName("Id") val id: Int,
-    @SerialName("Content") val content: String? = null,
-    @SerialName("Comment") val comment: String? = null,
-    @SerialName("CreatedAt")
-    @JsonNames("DateCreated")
+    @SerialName("ValidAt")
     @Serializable(with = HebeDateSerializer::class)
-    val createdAt: LocalDate? = null,
+    val validAt: LocalDate? = null,
+    @SerialName("Points") val points: Int? = null,
+    @SerialName("Content") val content: String? = null,
+    @SerialName("Category") val category: RemoteNoteCategory? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
-    @SerialName("Column") val column: RemoteBehaviourColumn? = null,
 )
 
 @Serializable

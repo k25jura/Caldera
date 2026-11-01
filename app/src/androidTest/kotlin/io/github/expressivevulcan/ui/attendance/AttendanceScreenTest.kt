@@ -1,0 +1,147 @@
+package io.github.expressivevulcan.ui.attendance
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.db.AttendanceEntity
+import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+class AttendanceScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 10, 29)
+    private val year = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
+    private var showing by mutableStateOf(true)
+
+    private fun row(position: Int, status: AttendanceStatus, date: LocalDate = today) = AttendanceEntity(
+        id = position,
+        date = date,
+        position = position,
+        subjectName = "Subject $position",
+        topic = null,
+        teacherName = "Anna Nowak",
+        presenceName = null,
+        presenceSymbol = null,
+        status = status,
+    )
+
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun show(vararg rows: AttendanceEntity) {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    if (showing) {
+                        AttendanceScreen(
+                            attendanceUiState(rows.toList(), emptyList(), emptyList(), year, today, emptySet(), emptySet()),
+                            PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
+                            onMonthShown = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aDayShowsItsLessonsAndIcons() {
+        show(row(1, AttendanceStatus.Present), row(2, AttendanceStatus.Absent))
+
+        compose.onNodeWithText("Subject 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.attendance_status_present)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theMonthDescribesMarkedDays() {
+        show(row(1, AttendanceStatus.Excused, today.minusDays(1)))
+
+        compose.onNodeWithTag("calendar_handle").performClick()
+        compose.waitForIdle()
+
+        compose.onNode(
+            hasContentDescription(text(R.string.attendance_status_excused), substring = true),
+        ).assertExists()
+    }
+
+    @Test
+    fun switchingToYearClosesTheCalendar() {
+        show(row(1, AttendanceStatus.Present))
+        compose.onNodeWithTag("calendar_handle").performClick()
+        compose.waitForIdle()
+
+        // The open month's scrim takes the first tap, as with every other floating sheet.
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("calendar").assertDoesNotExist()
+
+        compose.onNodeWithTag("view_switch_0").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("calendar").assertIsDisplayed()
+        compose.onAllNodesWithTag("calendar_day_${today.minusDays(today.dayOfMonth.toLong() - 1)}").assertCountEquals(0)
+    }
+
+    @Test
+    fun leavingTheTabClosesTheCalendar() {
+        show(row(1, AttendanceStatus.Present))
+        compose.onNodeWithTag("calendar_handle").performClick()
+        compose.waitForIdle()
+
+        showing = false
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("calendar").assertDoesNotExist()
+    }
+
+    @Test
+    fun theYearShowsThePercentAndMonths() {
+        val year = AttendanceYear(74.4, listOf(AttendanceMonth(10, 22, 22, 0, 0)))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    YearView(year, PaddingValues(top = 48.dp))
+                }
+            }
+        }
+
+        compose.onNodeWithText(text(R.string.attendance_all_absences)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.attendance_caption)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingARowOpensItsDetails() {
+        show(row(1, AttendanceStatus.Late))
+
+        compose.onNodeWithText("Subject 1").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("detail_sheet").assertIsDisplayed()
+        compose.onNodeWithText("Anna Nowak").assertIsDisplayed()
+    }
+}

@@ -1,135 +1,166 @@
 package io.github.expressivevulcan.ui.attendance
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
-import io.github.expressivevulcan.ui.components.CountUpNumber
-import io.github.expressivevulcan.ui.components.GlyphTone
+import io.github.expressivevulcan.ui.calendar.CalendarPage
+import io.github.expressivevulcan.ui.calendar.CalendarPaging
+import io.github.expressivevulcan.ui.calendar.PageMessage
+import io.github.expressivevulcan.ui.calendar.rememberCalendarState
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
-import io.github.expressivevulcan.ui.components.RowIcon
-import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.SectionLabel
+import io.github.expressivevulcan.ui.components.ViewSwitch
+import io.github.expressivevulcan.ui.components.ViewSwitchContent
+import io.github.expressivevulcan.ui.components.ViewSwitchRoom
 import io.github.expressivevulcan.ui.components.rowPosition
-import io.github.expressivevulcan.ui.format.decimal
-import io.github.expressivevulcan.ui.format.rememberLocale
-import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.components.trackBounds
+import io.github.expressivevulcan.ui.details.LessonSheet
+import io.github.expressivevulcan.ui.details.OpenLesson
+import io.github.expressivevulcan.ui.details.lessonDetails
+import io.github.expressivevulcan.ui.format.attendanceLabel
+import io.github.expressivevulcan.ui.format.lessonTime
+import io.github.expressivevulcan.ui.theme.attendanceStyle
+import java.time.YearMonth
 
 @Composable
-fun AttendanceScreen(state: AttendanceUiState, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        state.percent?.let { percent -> item { PercentHero(percent) } }
+fun AttendanceScreen(
+    state: AttendanceUiState,
+    contentPadding: PaddingValues,
+    onMonthShown: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    var open by remember { mutableStateOf<OpenLesson?>(null) }
+    // Above the switch, because the calendar leaves composition while Year is showing.
+    val calendar = rememberCalendarState(state.initialDate)
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val direction = LocalLayoutDirection.current
+    val start = contentPadding.calculateStartPadding(direction)
+    val end = contentPadding.calculateEndPadding(direction)
+    val top = contentPadding.calculateTopPadding()
+    val bottom = contentPadding.calculateBottomPadding()
+    val below = PaddingValues(start = start, end = end, top = top + ViewSwitchRoom, bottom = bottom)
 
-        if (state.days.isEmpty()) {
-            item {
+    LaunchedEffect(view) {
+        if (view != 0 && calendar.isOpen) calendar.close(spec)
+    }
+
+    Box(modifier.fillMaxSize()) {
+        ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
+            if (shown == 0) {
+                CalendarPage(
+                    calendar = calendar,
+                    paging = CalendarPaging.Day,
+                    range = state.range,
+                    initialDate = state.initialDate,
+                    today = state.today,
+                    marks = state.marks,
+                    contentPadding = below,
+                    onMonthShown = onMonthShown,
+                ) { date, padding ->
+                    Column(Modifier.fillMaxSize()) {
+                        Legend(state.legend(calendar.shownMonth), Modifier.padding(start = start, end = end, top = 6.dp))
+                        when (val page = state.pageFor(date)) {
+                            is AttendancePage.Entries -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                                item {
+                                    RowGroup {
+                                        page.rows.forEachIndexed { index, row ->
+                                            AttendanceRow(row, index, page.rows.size) { anchor ->
+                                                val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
+                                                open = OpenLesson(details, anchor)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            is AttendancePage.Holiday -> PageMessage(page.name, padding)
+                            AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding)
+                            AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
+                            AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                LoadingIndicator()
+                            }
+                        }
+                    }
+                }
+            } else {
+                YearView(state.year, below)
+            }
+        }
+        ViewSwitch(
+            options = listOf(stringResource(R.string.attendance_view_calendar), stringResource(R.string.attendance_view_year)),
+            selected = view,
+            onSelect = { view = it },
+            modifier = Modifier.padding(start = start, end = end, top = top),
+        )
+    }
+    open?.let { LessonSheet(it.details, it.anchor, onDismiss = { open = null }) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Legend(statuses: List<AttendanceStatus>, modifier: Modifier = Modifier) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier.fillMaxWidth()) {
+        statuses.forEach { status ->
+            val style = attendanceStyle(status)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(painterResource(style.icon), null, Modifier.size(16.dp), style.color)
                 Text(
-                    text = stringResource(R.string.attendance_empty),
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = attendanceLabel(status),
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 32.dp, start = 10.dp),
                 )
             }
-        } else {
-            item { CountRows(state) }
-        }
-
-        items(state.days, key = { it.date.toEpochDay() }) { day ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionLabel(shortDate(day.date))
-                RowGroup {
-                    day.rows.forEachIndexed { index, row -> AttendanceRow(row, index, day.rows.size) }
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun PercentHero(percent: Double, modifier: Modifier = Modifier) {
-    val locale = rememberLocale()
-    val percentLabel = stringResource(R.string.percent_value)
-    Column(modifier.padding(start = 6.dp, top = 4.dp, bottom = 6.dp)) {
-        CountUpNumber(
-            value = percent,
-            formatted = { percentLabel.format(decimal(it, locale, digits = 1)) },
-            style = MaterialTheme.typography.displayLarge,
-        )
-        Text(
-            text = stringResource(R.string.attendance_caption),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun CountRows(state: AttendanceUiState, modifier: Modifier = Modifier) {
-    RowGroup(modifier) {
-        CountRow(R.drawable.ic_check_circle, R.string.attendance_status_present, state.present, RowPosition.First)
-        CountRow(R.drawable.ic_schedule, R.string.attendance_status_late, state.late, RowPosition.Middle)
-        CountRow(R.drawable.ic_event_busy, R.string.attendance_status_absent, state.absent, RowPosition.Middle, GlyphTone.Error)
-        CountRow(R.drawable.ic_task_alt, R.string.attendance_status_excused, state.excused, RowPosition.Last)
-    }
-}
-
-@Composable
-private fun CountRow(icon: Int, label: Int, count: Int, position: RowPosition, tone: GlyphTone = GlyphTone.Primary) {
-    GroupRow(
-        position = position,
-        onClick = null,
-        title = stringResource(label),
-        leading = { RowIcon(icon, tone = tone) },
-        trailing = { Text(count.toString(), style = MaterialTheme.typography.titleLarge) },
-    )
-}
-
-@Composable
-private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, modifier: Modifier = Modifier) {
-    val needsAttention = row.status == AttendanceStatus.Absent || row.status == AttendanceStatus.Late
+private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
+    val style = attendanceStyle(row.status)
+    val bounds = remember { mutableStateOf(Rect.Zero) }
+    val time = lessonTime(row.startTime, row.endTime)
     GroupRow(
         position = rowPosition(index, count),
-        onClick = null,
+        onClick = { onOpen(bounds.value) },
         title = row.subjectName.orEmpty(),
-        subtitle = row.topic?.takeIf { it.isNotBlank() },
-        trailing = {
-            Text(
-                text = row.presenceName ?: statusLabel(row.status),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (needsAttention) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        subtitle = when {
+            row.position != null && time != null -> stringResource(R.string.lesson_number_time, row.position!!, time)
+            else -> time
         },
-        modifier = modifier,
+        leading = { Icon(painterResource(style.icon), attendanceLabel(row.status), Modifier.size(28.dp), style.color) },
+        modifier = Modifier.trackBounds(bounds),
     )
 }
-
-@Composable
-private fun statusLabel(status: AttendanceStatus): String = stringResource(
-    when (status) {
-        AttendanceStatus.Present -> R.string.attendance_status_present
-        AttendanceStatus.Absent -> R.string.attendance_status_absent
-        AttendanceStatus.Excused -> R.string.attendance_status_excused
-        AttendanceStatus.Late -> R.string.attendance_status_late
-        AttendanceStatus.ExcusedLate -> R.string.attendance_status_excused_late
-        AttendanceStatus.Exempt -> R.string.attendance_status_exempt
-        AttendanceStatus.SchoolReason -> R.string.attendance_status_school_reason
-        AttendanceStatus.Other -> R.string.attendance_status_other
-        AttendanceStatus.Unmarked -> R.string.attendance_not_marked
-    },
-)
