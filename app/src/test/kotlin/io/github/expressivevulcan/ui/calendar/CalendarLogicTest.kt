@@ -235,6 +235,16 @@ class CalendarLogicTest {
     }
 
     @Test
+    fun `the slope is the handle response's derivative`() {
+        listOf(0.1f, 0.5f, 0.9f).forEach { pull ->
+            val step = 0.001f
+            val measured = (handleResponse(pull + step) - handleResponse(pull - step)) / (2 * step)
+            assertEquals(measured, handleSlope(pull), 0.01f)
+        }
+        assertEquals(0f, handleSlope(0f), 0f)
+    }
+
+    @Test
     fun `the pull is recovered from the response`() {
         listOf(0f, 0.2f, 0.5f, 0.8f, 1f).forEach { pull ->
             assertEquals(pull, handlePull(handleResponse(pull)), 0.001f)

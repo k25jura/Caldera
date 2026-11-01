@@ -108,6 +108,9 @@ private const val HANDLE_EXPONENT = 1.6f
 /** How far the sheet opens for a finger [pull] of 0..1: little at first, so the start resists. */
 fun handleResponse(pull: Float): Float = pull.coerceIn(0f, 1f).pow(HANDLE_EXPONENT)
 
+/** How fast the sheet opens per unit of finger speed at [pull], so a release keeps its speed along the curve. */
+fun handleSlope(pull: Float): Float = HANDLE_EXPONENT * pull.coerceIn(0f, 1f).pow(HANDLE_EXPONENT - 1f)
+
 /** The finger's pull that [handleResponse] turns into [expansion], so a grab mid-settle carries on from there. */
 fun handlePull(expansion: Float): Float = expansion.coerceIn(0f, 1f).pow(1f / HANDLE_EXPONENT)
 

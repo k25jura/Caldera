@@ -196,11 +196,17 @@ class MorphingCalendarTest {
     @Test
     fun arrowsStillMoveWeeksWithoutPicking() {
         show(pickDays = false)
+        open()
 
-        compose.onNodeWithTag("calendar").performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription(text(R.string.calendar_next_month)).performClick()
         compose.waitForIdle()
+        assertEquals(YearMonth.of(2026, 12), state.shownMonth)
+        assertEquals(today, state.selected)
 
-        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+        cell(LocalDate.of(2026, 12, 10)).performClick()
+        compose.waitForIdle()
+        assertEquals(today, state.selected)
+        assertTrue(state.isOpen)
     }
 
     @Test

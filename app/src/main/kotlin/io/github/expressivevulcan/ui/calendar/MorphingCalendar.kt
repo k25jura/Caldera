@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -233,7 +234,7 @@ fun MorphingCalendar(
                         onDragStopped = { velocity ->
                             val open = velocity > FLING_VELOCITY ||
                                 velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
-                            state.settle(open, handleSpec, velocity / travel)
+                            state.settle(open, handleSpec, velocity / travel * handleSlope(pull))
                         },
                     )
                     .draggable(
@@ -351,6 +352,7 @@ private fun Grid(
     Layout(
         content = {
             shownRows.forEach { row ->
+                key(weeks[row].first()) {
                 WeekRow(
                     days = weeks[row],
                     month = state.shownMonth,
@@ -363,6 +365,7 @@ private fun Grid(
                     onPick = onPick,
                     modifier = Modifier.graphicsLayer { if (row != selectedRow) alpha = fraction() },
                 )
+                }
             }
         },
         modifier = Modifier.clipToBounds().graphicsLayer {
@@ -412,6 +415,7 @@ private fun WeekRow(
         },
     ) {
         days.forEach { date ->
+            key(date) {
             Day(
                 date = date,
                 isSelected = pickDays && date == selected,
@@ -424,6 +428,7 @@ private fun WeekRow(
                 onClick = { onPick(date) },
                 modifier = Modifier.weight(1f),
             )
+            }
         }
     }
 }
