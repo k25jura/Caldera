@@ -355,6 +355,109 @@ class MorphingCalendarTest {
         assertEquals(YearMonth.of(2027, 2), state.shownMonth)
     }
 
+    /** Past the touch slop, then a quarter of the way to the next panel, with the finger left down. */
+    private fun holdDrag(towards: Float) {
+        compose.onNodeWithTag("calendar").performTouchInput {
+            down(center)
+            moveBy(Offset(towards * width / 8f, 0f))
+            moveBy(Offset(towards * width / 8f, 0f))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun release() {
+        compose.onNodeWithTag("calendar").performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun neighbourWeekIsDrawnWhileSliding() {
+        show()
+        val next = weekOf(today).first().plusWeeks(1)
+        cell(next).assertDoesNotExist()
+
+        holdDrag(-1f)
+
+        cell(today).assertIsDisplayed()
+        cell(next).assertIsDisplayed()
+        assertTrue(cell(today).getBoundsInRoot().right < cell(next).getBoundsInRoot().left)
+        release()
+    }
+
+    @Test
+    fun neighbourMonthIsDrawnWhileSliding() {
+        show()
+        open()
+
+        holdDrag(-1f)
+
+        cell(LocalDate.of(2026, 11, 18)).assertIsDisplayed()
+        cell(LocalDate.of(2026, 12, 7)).assertIsDisplayed()
+        release()
+    }
+
+    @Test
+    fun aShortDragSpringsBackAndDropsTheNeighbour() {
+        show()
+        val left = cell(today).getBoundsInRoot().left
+
+        compose.onNodeWithTag("calendar").performTouchInput {
+            down(center)
+            moveBy(Offset(-viewConfiguration.touchSlop - 1f, 0f))
+            moveBy(Offset(-1f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(today, state.selected)
+        assertEquals(left, cell(today).getBoundsInRoot().left)
+        cell(today.plusWeeks(1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aReleasedDragLandsWithoutTheOldWeek() {
+        show()
+
+        holdDrag(-1f)
+        release()
+
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+        cell(today).assertDoesNotExist()
+    }
+
+    @Test
+    fun theFirstWeekHasNothingToItsLeft() {
+        show(LocalDate.of(2026, 9, 2))
+        val left = cell(LocalDate.of(2026, 9, 2)).getBoundsInRoot().left
+
+        holdDrag(1f)
+
+        assertEquals(left, cell(LocalDate.of(2026, 9, 2)).getBoundsInRoot().left)
+        cell(LocalDate.of(2026, 8, 26)).assertDoesNotExist()
+        release()
+    }
+
+    @Test
+    fun theWeekOffsetDrivesTheClosedGrid() {
+        var offset by mutableStateOf(0f)
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today)
+                    MorphingCalendar(state, marks, range, today, onMonthShown = {}, weekOffset = { offset })
+                }
+            }
+        }
+        val next = weekOf(today).first().plusWeeks(1)
+        cell(next).assertDoesNotExist()
+
+        offset = 0.25f
+        compose.waitForIdle()
+
+        cell(today).assertIsDisplayed()
+        cell(next).assertIsDisplayed()
+    }
+
     @Test
     fun aTwoDigitLessonNumberStaysWholeAtLargeText() {
         compose.setContent {

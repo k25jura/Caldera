@@ -114,6 +114,14 @@ fun CalendarPage(
         if (newDay || untouched) calendar.select(initialDate)
     }
 
+    val weekOffset: (() -> Float)? = if (paging == CalendarPaging.Week) {
+        remember(pager, pageCount) {
+            { pagerWeekOffset(pager.currentPage, pager.currentPageOffsetFraction, pageOf(calendar.selected)) }
+        }
+    } else {
+        null
+    }
+
     MorphingCalendar(
         state = calendar,
         marks = marks,
@@ -122,6 +130,7 @@ fun CalendarPage(
         onMonthShown = onMonthShown,
         modifier = Modifier.padding(top = top),
         pickDays = pickDays,
+        weekOffset = weekOffset,
     )
     HorizontalPager(
         state = pager,

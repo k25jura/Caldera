@@ -250,4 +250,17 @@ class CalendarLogicTest {
             assertEquals(pull, handlePull(handleResponse(pull)), 0.001f)
         }
     }
+
+    @Test
+    fun `the week offset follows the pager`() = assertEquals(0.25f, pagerWeekOffset(5, 0.25f, 5), 0f)
+
+    @Test
+    fun `the week offset stops one week either side`() {
+        assertEquals(1f, pagerWeekOffset(9, 0f, 5), 0f)
+        assertEquals(-1f, pagerWeekOffset(1, 0f, 5), 0f)
+    }
+
+    @Test
+    fun `the week offset carries across the page flip`() =
+        assertEquals(pagerWeekOffset(5, 0.5f, 5), pagerWeekOffset(6, -0.5f, 5), 0f)
 }

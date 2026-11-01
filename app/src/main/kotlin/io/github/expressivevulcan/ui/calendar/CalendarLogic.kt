@@ -121,6 +121,10 @@ fun pageJump(from: Int, to: Int): Int = when {
     else -> from
 }
 
+/** How far the pager sits past [selectedPage], in pages, held to one page either way. */
+fun pagerWeekOffset(currentPage: Int, offset: Float, selectedPage: Int): Float =
+    (currentPage - selectedPage + offset).coerceIn(-1f, 1f)
+
 /** The selected row sits at the top when closed, and every row sits in its own place when open. */
 fun morphRowY(row: Int, selectedRow: Int, rowHeight: Float, fraction: Float): Float =
     (row - (1 - fraction) * selectedRow) * rowHeight
