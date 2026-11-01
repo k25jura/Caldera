@@ -64,6 +64,11 @@ fun lessonStatusLine(lesson: LessonEntity): String? {
 fun shortDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale()))
 
+private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
+
+/** Day and month as `02.11`, for rows whose year is obvious. */
+fun dayMonth(date: LocalDate): String = date.format(DAY_MONTH)
+
 fun monthTitle(month: YearMonth, locale: Locale): String =
     DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month).replaceFirstChar { it.titlecase(locale) }
 

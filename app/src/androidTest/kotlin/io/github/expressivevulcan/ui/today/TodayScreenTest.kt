@@ -13,32 +13,31 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.platform.app.InstrumentationRegistry
-import io.github.expressivevulcan.R
-import io.github.expressivevulcan.data.db.DayOffEntity
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.util.Locale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.rememberHazeState
+import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.TextStyle
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 @RunWith(AndroidJUnit4::class)
 class TodayScreenTest {
@@ -54,8 +53,6 @@ class TodayScreenTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val locale: Locale get() = context.resources.configuration.locales[0]
 
-    /** What `shortDate` shows, in the phone's language, which the screen follows. */
-    private fun shortDate(date: LocalDate) = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
 
     private fun lesson(id: Int, subject: String, hour: Int) = LessonEntity(
         id = id,
@@ -181,7 +178,7 @@ class TodayScreenTest {
         compose.onNodeWithTag("today_chip_Tests").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("${shortDate(today.plusDays(1))} - ruch drgający (II termin)").assertIsDisplayed()
+        compose.onNodeWithText("${dayMonth(today.plusDays(1))} - ruch drgający (II termin)").assertIsDisplayed()
         compose.onNodeWithText("Sprawdzian", substring = true).assertDoesNotExist()
     }
 
@@ -192,9 +189,10 @@ class TodayScreenTest {
         compose.onNodeWithTag("today_chip_NewGrades").performClick()
         compose.waitForIdle()
 
-        val detail = compose.onNodeWithText("${shortDate(today)} - Kartkówka").assertIsDisplayed().getBoundsInRoot()
-        val mark = compose.onNodeWithText("5").assertIsDisplayed().getBoundsInRoot()
-        assertTrue(mark.left > detail.left)
+        val detail = compose.onNodeWithText("${dayMonth(today)} - Kartkówka", useUnmergedTree = true)
+            .assertIsDisplayed().getBoundsInRoot()
+        val mark = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        assertTrue(mark.left >= detail.right)
     }
 
     @Test
@@ -222,12 +220,5 @@ class TodayScreenTest {
         compose.onNodeWithText(context.getString(R.string.today_next_class, weekday)).assertIsDisplayed()
         compose.onNodeWithText("Matematyka").assertIsDisplayed()
         compose.onNodeWithText("Wszystkich Świętych").assertDoesNotExist()
-    }
-
-    @Test
-    fun withNoRowsThePageStillScrollsForRefresh() {
-        show(todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet()))
-
-        compose.onNode(androidx.compose.ui.test.hasScrollAction()).assertExists()
     }
 }

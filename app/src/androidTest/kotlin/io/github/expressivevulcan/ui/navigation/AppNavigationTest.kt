@@ -3,16 +3,16 @@ package io.github.expressivevulcan.ui.navigation
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -21,13 +21,13 @@ import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.format.dayDescription
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
 
 /** Runs on the sample pupil in the `qa` build, so the real app is untouched. Needs an unlocked phone. */
 @RunWith(AndroidJUnit4::class)
@@ -47,8 +47,9 @@ class AppNavigationTest {
     /** Today's title is the date, so it is compared with the phone's own rendering of it. */
     private fun assertTodayTitle() {
         val locale = compose.activity.resources.configuration.locales[0]
-        val date = dayDescription(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
         compose.waitUntil(WAIT_MILLIS) {
+            // Read the date on every try, so a midnight during the wait can't strand the test on yesterday.
+            val date = dayDescription(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
             runCatching { compose.onNodeWithTag("page_title").assertTextEquals(date) }.isSuccess
         }
     }

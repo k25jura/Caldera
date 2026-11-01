@@ -2,13 +2,16 @@ package io.github.expressivevulcan.ui.today
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +60,8 @@ import io.github.expressivevulcan.ui.details.LessonSheet
 import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.TestSheet
 import io.github.expressivevulcan.ui.details.lessonDetails
+import io.github.expressivevulcan.ui.format.attendanceLabel
+import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import io.github.expressivevulcan.ui.format.rememberLocale
@@ -64,7 +69,6 @@ import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.testTypeColor
-import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.timetable.LessonGlyph
 import java.time.LocalDate
 
@@ -95,9 +99,15 @@ fun TodayScreen(
         modifier = modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Hero(state, Modifier.padding(sides))
-        if (chips.isNotEmpty()) {
-            ChipRow(state, chips, chip, sides, onSelect = { savedChip = it })
+        // Not scrollable itself, but it hands drags up so a pull to refresh can start on the hero.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
+        ) {
+            Hero(state, Modifier.padding(sides))
+            if (chips.isNotEmpty()) {
+                ChipRow(state, chips, chip, sides, onSelect = { savedChip = it })
+            }
         }
         // With no chip the list is empty but still there, so a pull to refresh has something to drag.
         ViewSwitchContent(chip?.ordinal ?: -1, Modifier.fillMaxWidth().weight(1f)) { shown ->
@@ -165,18 +175,20 @@ private fun Hero(state: TodayUiState, modifier: Modifier = Modifier) {
                 is TodayHero.Finished -> hero.next
                 is TodayHero.NoLessons -> hero.next
                 is TodayHero.Holiday -> hero.next
-                is TodayHero.Current, TodayHero.Empty -> null
+                is TodayHero.Current -> null
+                TodayHero.Empty -> null
             }
             when {
                 hero is TodayHero.Current -> LessonHero(stringResource(R.string.today_current, day), hero.lesson)
                 next != null -> LessonHero(stringResource(R.string.today_next_class, weekdayName(next.date)), next)
                 hero is TodayHero.Finished -> DayLine(stringResource(R.string.today_finished, day))
                 hero is TodayHero.NoLessons || hero is TodayHero.Holiday -> DayLine(stringResource(R.string.today_no_lessons, day))
-                else -> Text(
+                hero == TodayHero.Empty -> Text(
                     text = stringResource(R.string.today_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                else -> Unit
             }
         }
         state.luckyNumber?.let { LuckyNumber(it) }
@@ -283,7 +295,7 @@ private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, showDate: Bo
 @Composable
 private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    val date = shortDate(exam.deadline)
+    val date = dayMonth(exam.deadline)
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
@@ -300,7 +312,7 @@ private fun GradeRow(grade: GradeEntity, index: Int, count: Int, onClick: () -> 
         position = rowPosition(index, count),
         onClick = onClick,
         title = grade.subjectName,
-        subtitle = listOfNotNull(grade.createdAt?.let { shortDate(it) }, grade.columnName).joinToString(" - "),
+        subtitle = listOfNotNull(grade.createdAt?.let { dayMonth(it) }, grade.columnName).joinToString(" - "),
         trailing = { GradeText(grade.content, grade.color) },
     )
 }
