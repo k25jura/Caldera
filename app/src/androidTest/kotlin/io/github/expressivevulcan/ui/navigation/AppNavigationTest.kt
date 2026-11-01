@@ -75,7 +75,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun aSubjectOpensAndBackReturns() {
+    fun aSubjectExpandsInPlace() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
@@ -83,21 +83,18 @@ class AppNavigationTest {
         compose.waitUntil(WAIT_MILLIS) {
             compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("page_title").assertTextEquals("Matematyka")
 
-        Espresso.pressBack()
         assertTitle(R.string.tab_grades)
     }
 
     @Test
-    fun behaviourOpensAndBackReturns() {
+    fun behaviourExpandsInPlace() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
-        compose.onNodeWithText(text(R.string.grades_behaviour)).performClick()
-        assertTitle(R.string.grades_behaviour)
+        compose.onNodeWithText(text(R.string.grades_behaviour_total).substringBefore("%"), substring = true).performClick()
+        compose.waitForIdle()
 
-        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
         assertTitle(R.string.tab_grades)
     }
 

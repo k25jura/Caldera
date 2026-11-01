@@ -54,7 +54,6 @@ data class HomeUiState(
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
-    val allGrades: List<GradeEntity>,
 )
 
 sealed interface HomeEvent {
@@ -62,6 +61,7 @@ sealed interface HomeEvent {
     data object SignOut : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
+    data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
 }
 
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
@@ -115,11 +115,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    private val live = combine(repository.isSyncing, repository.readGrades, ::Pair)
+
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     /** Null only before the first read from Room or just after signing out. */
     val state: StateFlow<HomeUiState?> =
-        combine(rows, repository.isSyncing, now, months.loads, termRows) { rows, isSyncing, now, loads, term ->
+        combine(rows, live, now, months.loads, termRows) { rows, (isSyncing, read), now, loads, term ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
                 val timetable = timetableUiState(
@@ -138,7 +140,16 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
                     today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now),
-                    grades = gradesUiState(term.grades, yearTerms, term.term, term.summaries, term.behaviour),
+                    grades = gradesUiState(
+                        grades = term.grades,
+                        terms = yearTerms,
+                        selectedTerm = term.term,
+                        summaries = term.summaries,
+                        behaviour = term.behaviour,
+                        allGrades = rows.allGrades.filter { it.periodId in yearTermIds },
+                        read = read,
+                        today = date,
+                    ),
                     timetable = timetable,
                     attendance = attendanceUiState(
                         rows = rows.attendance,
@@ -155,7 +166,6 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         ),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
-                    allGrades = rows.allGrades.filter { it.periodId in yearTermIds },
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -185,6 +195,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             }
             is HomeEvent.ShowMonth -> months.show(event.month)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
+            is HomeEvent.MarkGradesRead -> viewModelScope.launch { repository.markGradesRead(event.ids) }
         }
     }
 

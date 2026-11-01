@@ -4,7 +4,10 @@ import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.grade
+import io.github.expressivevulcan.ui.TODAY
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -166,5 +169,40 @@ class GradesUiStateTest {
 
         assertEquals(4, preview.shown.size)
         assertEquals(0, preview.hiddenCount)
+    }
+
+    @Test
+    fun `grade from seven days ago is unread`() =
+        assertTrue(grade(1, createdAt = TODAY.minusDays(7)).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `grade from eight days ago counts as read`() =
+        assertFalse(grade(1, createdAt = TODAY.minusDays(8)).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `grade in the read set is not unread`() =
+        assertFalse(grade(1).isUnread(setOf(1), TODAY))
+
+    @Test
+    fun `grade with no date counts as read`() =
+        assertFalse(grade(1, createdAt = null).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `subject lists its unread grades`() {
+        val subject = gradesUiState(listOf(grade(1), grade(2), grade(3, createdAt = TODAY.minusDays(30))), read = setOf(2), today = TODAY)
+            .subjects.single()
+
+        assertEquals(setOf(1), subject.unread)
+    }
+
+    @Test
+    fun `subject carries its year average`() {
+        val termGrades = listOf(grade(2, "Fizyka", value = 4.0))
+        val yearGrades = listOf(grade(1, "Fizyka", value = 6.0), grade(2, "Fizyka", value = 4.0))
+
+        val subject = gradesUiState(termGrades, allGrades = yearGrades).subjects.single()
+
+        assertEquals(4.0, subject.average!!, 0.0001)
+        assertEquals(5.0, subject.yearAverage!!, 0.0001)
     }
 }

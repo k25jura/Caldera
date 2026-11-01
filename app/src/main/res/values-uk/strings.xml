@@ -145,8 +145,7 @@
     <string name="grades_view_results">Підсумкові оцінки</string>
     <string name="grades_result_line">Прогнозована: %1$s, підсумкова: %2$s, середнє: %3$s</string>
     <string name="grades_no_value">–</string>
-    <string name="grades_behaviour">Поведінка</string>
-    <string name="grades_behaviour_total">Балів: %1$d</string>
+    <string name="grades_behaviour_total">Поведінка: %1$d</string>
     <string name="grades_term_average">Середнє за семестр</string>
     <string name="grades_year_average">Річне середнє</string>
     <string name="grades_was">було %1$s</string>

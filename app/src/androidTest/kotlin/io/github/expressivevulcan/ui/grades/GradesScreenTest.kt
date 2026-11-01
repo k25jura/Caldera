@@ -4,6 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithTag
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -65,7 +71,7 @@ class GradesScreenTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
                     Box(Modifier.width(380.dp).testTag("page")) {
-                        GradesScreen(state, PaddingValues(14.dp), {}, {}, {})
+                        GradesScreen(state, null, {}, PaddingValues(14.dp), {})
                     }
                 }
             }
@@ -85,27 +91,121 @@ class GradesScreenTest {
     private val first = PeriodEntity(1, 1, true, null, null)
     private val second = PeriodEntity(2, 2, false, null, null)
     private var events = emptyList<HomeEvent>()
-    private var opened = emptyList<String>()
+    private var current by mutableStateOf(gradesUiState(emptyList()))
+    private var openKey by mutableStateOf<String?>(null)
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(state: GradesUiState) {
+    private fun show(state: GradesUiState, open: String? = null) {
+        current = state
+        openKey = open
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
-                    GradesScreen(state, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), { events = events + it }, { opened = opened + it }, {})
+                    GradesScreen(
+                        state = current,
+                        openSubject = openKey,
+                        onOpenSubject = { openKey = it },
+                        contentPadding = PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
+                        onEvent = {
+                            events = events + it
+                            // What the repository does with a mark, so the dots can be seen to hold.
+                            if (it is HomeEvent.MarkGradesRead) current = withRead(it.ids.toSet())
+                        },
+                    )
                 }
             }
         }
     }
 
+    private val today = LocalDate.of(2026, 10, 29)
+    private var allGrades = emptyList<GradeEntity>()
+
+    private fun withRead(read: Set<Int>) = gradesUiState(allGrades, read = read, today = today)
+
+    private fun dated(id: Int, subject: String) =
+        grade(id).copy(subjectName = subject, columnName = "Zadanie $id", createdAt = today)
+
+    private fun behaviourRow(id: Int, content: String, name: String) =
+        BehaviourGradeEntity(id, 1, content, name, null, null, today)
+
     @Test
-    fun tappingASubjectOpensItsPage() {
-        show(gradesUiState(listOf(grade(1))))
+    fun tappingASubjectExpandsItsGrades() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
 
-        compose.onNodeWithText(LONG_NAME).performClick()
+        compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
 
-        assertEquals(listOf(LONG_NAME), opened)
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun openingAnotherSubjectClosesTheFirst() {
+        allGrades = listOf(dated(1, "Fizyka"), dated(2, "Historia"))
+        show(withRead(emptySet()), open = "Fizyka")
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
+
+        compose.onNodeWithText("Historia").performClick()
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Zadanie 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun expandingMarksItsGradesReadAndTheDotsStayUntilItCloses() {
+        allGrades = listOf(dated(1, "Fizyka"), dated(2, "Fizyka"))
+        show(withRead(emptySet()))
+        val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
+
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+
+        val marked = events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() }
+        assertEquals(listOf(setOf(1, 2)), marked)
+        // The state now reports both read, yet the two preview chips and the two rows still show their dots.
+        assertEquals(emptySet<Int>(), current.subjects.single().unread)
+        assertTrue("The dots went before the subject closed", dots.fetchSemanticsNodes().size >= 4)
+
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun behaviourRowShowsTotalAndExpands() {
+        show(gradesUiState(emptyList(), behaviour = listOf(behaviourRow(1, "20p", "Pochwała"), behaviourRow(2, "10p", "Konkurs"))))
+
+        compose.onNodeWithText("Behaviour: 30").assertIsDisplayed()
+        compose.onNodeWithText("Pochwała").assertDoesNotExist()
+        compose.onNodeWithText("Behaviour: 30").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Pochwała").assertIsDisplayed()
+        compose.onNodeWithText("Konkurs").assertIsDisplayed()
+    }
+
+    @Test
+    fun openSubjectMissingFromTermShowsNothingOpen() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()), open = "Nieistniejący")
+
+        compose.onNodeWithText("Fizyka").assertIsDisplayed()
+        compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun openSubjectArrivingLaterOpensAndScrolls() {
+        allGrades = List(12) { dated(it + 1, "Przedmiot " + ('A' + it)) } + dated(99, "Zoologia")
+        show(gradesUiState(emptyList()), open = "Zoologia")
+
+        compose.onNodeWithText("Zoologia").assertDoesNotExist()
+        compose.runOnIdle { current = withRead(emptySet()) }
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 99").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Zadanie 99").assertIsDisplayed()
     }
 
     @Test
@@ -162,5 +262,6 @@ class GradesScreenTest {
     private companion object {
         const val LONG_NAME = "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie"
         val MIN_NAME_WIDTH = 110.dp
+        const val WAIT_MILLIS = 5_000L
     }
 }

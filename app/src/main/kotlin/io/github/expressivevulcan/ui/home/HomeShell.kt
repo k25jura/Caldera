@@ -82,11 +82,10 @@ fun HomeShell(
     state: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenSubject: (String) -> Unit,
-    onOpenBehaviour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
+    var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
@@ -179,11 +178,12 @@ fun HomeShell(
                                 // Today lists the current term, so the page must not open on another.
                                 onOpenGrade = { grade ->
                                     onEvent(HomeEvent.SelectTerm(grade.periodId))
-                                    onOpenSubject(grade.subjectName)
+                                    openSubject = grade.subjectName
+                                    tab = HomeTab.Grades
                                 },
                                 contentPadding = padding,
                             )
-                            HomeTab.Grades -> GradesScreen(state.grades, padding, onEvent, onOpenSubject, onOpenBehaviour)
+                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent)
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })

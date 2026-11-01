@@ -150,8 +150,7 @@
     <string name="grades_view_results">Term results</string>
     <string name="grades_result_line">Proposed: %1$s, final: %2$s, average: %3$s</string>
     <string name="grades_no_value">–</string>
-    <string name="grades_behaviour">Behaviour</string>
-    <string name="grades_behaviour_total">%1$d points</string>
+    <string name="grades_behaviour_total">Behaviour: %1$d</string>
     <string name="grades_term_average">Term average</string>
     <string name="grades_year_average">Year average</string>
     <string name="grades_was">was %1$s</string>

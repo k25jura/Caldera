@@ -1,0 +1,95 @@
+package io.github.expressivevulcan.ui.grades
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.ui.components.GradeText
+import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.RowPosition
+import io.github.expressivevulcan.ui.components.rowShape
+import io.github.expressivevulcan.ui.components.unreadDot
+import io.github.expressivevulcan.ui.format.decimal
+import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.format.shortDate
+import java.math.BigDecimal
+
+/** Marks a grade whose red dot is showing, so a test can tell it from one that was already read. */
+const val UNREAD_GRADE_TAG = "unread_grade"
+
+@Composable
+fun GradeRow(grade: GradeEntity, position: RowPosition, unread: Boolean, modifier: Modifier = Modifier) {
+    val weight = stringResource(R.string.grades_weight, BigDecimal.valueOf(grade.weight).stripTrailingZeros().toPlainString())
+    val heading = listOfNotNull(grade.categoryName?.takeIf { it != grade.columnName && grade.columnName.isNotEmpty() }, weight)
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = grade.columnName.ifEmpty { grade.categoryName.orEmpty() },
+        subtitle = listOfNotNull(
+            heading.joinToString(", "),
+            grade.createdAt?.let { shortDate(it) },
+            grade.comment?.takeIf { it.isNotBlank() },
+        ).joinToString("\n"),
+        trailing = {
+            Column(horizontalAlignment = Alignment.End) {
+                GradeText(grade.content, grade.color)
+                grade.replacedContent?.let {
+                    Text(
+                        text = stringResource(R.string.grades_was, it),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        modifier = modifier.unreadDot(unread).then(if (unread) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
+    )
+}
+
+/** A behaviour row looks like a grade: heading, comment and date, with its points at the end. No dots. */
+@Composable
+fun BehaviourRow(row: BehaviourGradeEntity, position: RowPosition, modifier: Modifier = Modifier) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = row.columnName.orEmpty(),
+        subtitle = listOfNotNull(
+            row.comment?.takeIf { it.isNotBlank() },
+            row.createdAt?.let { shortDate(it) },
+        ).joinToString("\n"),
+        trailing = { GradeText(row.content, color = null) },
+        modifier = modifier,
+    )
+}
+
+/** The term and year averages that open a subject, in the same container as the rows below. */
+@Composable
+fun AveragesLine(term: Double?, year: Double?, position: RowPosition, modifier: Modifier = Modifier) {
+    val locale = rememberLocale()
+    val parts = listOfNotNull(
+        term?.let { stringResource(R.string.grades_term_average) + " " + decimal(it, locale, digits = 2) },
+        year?.let { stringResource(R.string.grades_year_average) + " " + decimal(it, locale, digits = 2) },
+    )
+    Text(
+        text = parts.joinToString("  ·  "),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(rowShape(position))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    )
+}

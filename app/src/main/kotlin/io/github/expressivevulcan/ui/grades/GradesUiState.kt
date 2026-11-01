@@ -5,9 +5,17 @@ import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.text.Collator
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-data class SubjectGrades(val name: String, val grades: List<GradeEntity>, val average: Double?)
+data class SubjectGrades(
+    val name: String,
+    val grades: List<GradeEntity>,
+    val average: Double?,
+    val yearAverage: Double? = null,
+    val unread: Set<Int> = emptySet(),
+)
 
 data class TermOption(val id: Int, val number: Int?)
 
@@ -27,6 +35,15 @@ data class GradesUiState(
 data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)
 
 private const val LATEST_POINTS = 3
+
+/** How long a grade stays new, counted from the day it was given. */
+const val UNREAD_DAYS = 7L
+
+/** A grade with no date can't be called new, so it counts as read. */
+fun GradeEntity.isUnread(read: Set<Int>, today: LocalDate): Boolean {
+    val given = createdAt ?: return false
+    return id !in read && ChronoUnit.DAYS.between(given, today) in 0..UNREAD_DAYS
+}
 private val LEADING_NUMBER = Regex("^[+-]?\\d+")
 
 /** The number VULCAN leads a row with, such as `10p`. A row without one adds nothing. */
@@ -38,11 +55,22 @@ fun gradesUiState(
     selectedTerm: PeriodEntity? = null,
     summaries: List<TermSummaryEntity> = emptyList(),
     behaviour: List<BehaviourGradeEntity> = emptyList(),
+    allGrades: List<GradeEntity> = emptyList(),
+    read: Set<Int> = emptySet(),
+    today: LocalDate = LocalDate.MIN,
 ): GradesUiState {
     val polish = Collator.getInstance(Locale.forLanguageTag("pl"))
     val subjects = grades
         .groupBy { it.subjectName }
-        .map { (name, rows) -> SubjectGrades(name, rows, subjectAverage(rows)) }
+        .map { (name, rows) ->
+            SubjectGrades(
+                name = name,
+                grades = rows,
+                average = subjectAverage(rows),
+                yearAverage = subjectAverage(allGrades.filter { it.subjectName == name }),
+                unread = rows.filter { it.isUnread(read, today) }.map { it.id }.toSet(),
+            )
+        }
         .sortedWith(compareBy(polish) { it.name })
 
     // A plain mean of subjects, so one with many grades does not dominate the overall figure.
