@@ -103,8 +103,8 @@ class AppNavigationTest {
         compose.onNodeWithText(prefix, substring = true).performClick()
         compose.waitForIdle()
 
-        list.performScrollToNode(hasText("Punkty na początek semestru"))
-        compose.onNodeWithText("Punkty na początek semestru").assertIsDisplayed()
+        list.performScrollToNode(hasText("Punkty na początek semestru", substring = true))
+        compose.onNodeWithText("Punkty na początek semestru", substring = true).assertIsDisplayed()
         assertTitle(R.string.tab_grades)
     }
 
