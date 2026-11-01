@@ -365,6 +365,9 @@ class GradesScreenTest {
     }
 
     @Test
+    fun englishHeadersFitTheirColumns() = headersFit("en")
+
+    @Test
     fun polishHeadersFitTheirColumns() = headersFit("pl")
 
     @Test
