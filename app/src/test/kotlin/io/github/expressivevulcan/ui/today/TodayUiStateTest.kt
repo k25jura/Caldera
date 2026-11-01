@@ -26,6 +26,7 @@ class TodayUiStateTest {
     private val first = lesson(1, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
     private val second = lesson(2, start = LocalTime.of(8, 55), end = LocalTime.of(9, 40))
     private val tomorrow = lesson(3, TODAY.plusDays(1))
+    private fun date(month: Int, day: Int) = LocalDate.of(2026, month, day)
     private val saturday = LocalDate.of(2026, 10, 31)
 
     private fun exam(id: Int, date: LocalDate) = ExamEntity(id, "Fizyka", "Sprawdzian", "", date, null, null, null)
@@ -38,7 +39,8 @@ class TodayUiStateTest {
         attendance: List<AttendanceEntity> = emptyList(),
         daysOff: List<DayOffEntity> = emptyList(),
         lucky: Int? = null,
-    ) = todayUiState(lessons, grades, exams, attendance, daysOff, lucky, now)
+        read: Set<Int> = emptySet(),
+    ) = todayUiState(lessons, grades, exams, attendance, daysOff, lucky, now, read)
 
     @Test
     fun `during a lesson the hero is the current lesson`() =
@@ -111,7 +113,7 @@ class TodayUiStateTest {
     }
 
     @Test
-    fun `the next lesson can be past the 14 day chips`() {
+    fun `the next lesson can be past the window`() {
         val afterTheBreak = lesson(5, TODAY.plusDays(30))
 
         assertEquals(TodayHero.NoLessons(afterTheBreak), state(listOf(afterTheBreak)).hero)
@@ -138,14 +140,39 @@ class TodayUiStateTest {
         assertTrue(state(listOf(first, tomorrow), at(7)).lessons.isEmpty())
 
     @Test
-    fun `tests cover 14 days`() {
-        val exams = listOf(exam(1, TODAY.plusDays(14)), exam(2, TODAY.plusDays(13)), exam(3, TODAY), exam(4, TODAY.minusDays(1)))
+    fun `the window runs from today to this Sunday on a weekday`() {
+        assertEquals(date(11, 2)..date(11, 8), todayWindow(date(11, 2)))
+        assertEquals(date(11, 4)..date(11, 8), todayWindow(date(11, 4)))
+    }
+
+    @Test
+    fun `the window is next week on a weekend`() {
+        assertEquals(date(11, 9)..date(11, 15), todayWindow(date(11, 8)))
+        assertEquals(date(11, 9)..date(11, 15), todayWindow(date(11, 7)))
+    }
+
+    @Test
+    fun `the window can cross the new year`() =
+        assertEquals(date(12, 31)..LocalDate.of(2027, 1, 3), todayWindow(date(12, 31)))
+
+    @Test
+    fun `tests stop at the window`() {
+        // TODAY is Thursday 29 October, so the window ends on Sunday 1 November.
+        val exams = listOf(exam(1, date(11, 2)), exam(2, date(11, 1)), exam(3, TODAY), exam(4, TODAY.minusDays(1)))
 
         assertEquals(listOf(3, 2), state(exams = exams).tests.map { it.id })
     }
 
     @Test
-    fun `new grades cover 7 days, newest first`() {
+    fun `changes stop at the window`() {
+        val inside = lesson(5, date(11, 1), status = LessonStatus.Cancelled)
+        val after = lesson(6, date(11, 2), status = LessonStatus.Cancelled)
+
+        assertEquals(listOf(5), state(listOf(first, inside, after)).changes.map { it.id })
+    }
+
+    @Test
+    fun `new grades leave out read ones, newest first`() {
         val grades = listOf(
             grade(1, createdAt = TODAY.minusDays(8)),
             grade(2, createdAt = TODAY.minusDays(7)),
@@ -154,7 +181,27 @@ class TodayUiStateTest {
             grade(5, createdAt = TODAY.minusDays(1)),
         )
 
-        assertEquals(listOf(4, 5, 3, 2), state(grades = grades).newGrades.map { it.id })
+        assertEquals(listOf(4, 5, 2), state(grades = grades, read = setOf(3)).newGrades.map { it.id })
+    }
+
+    @Test
+    fun `marking every grade read drops the chip`() {
+        val grades = listOf(grade(1), grade(2))
+        val before = state(listOf(first, second), at(7), grades = grades)
+        val after = state(listOf(first, second), at(7), grades = grades, read = setOf(1, 2))
+
+        assertEquals(listOf(TodayChip.Lessons, TodayChip.NewGrades), before.chips)
+        assertEquals(listOf(TodayChip.Lessons), after.chips)
+        assertEquals(TodayChip.Lessons, shownChip(TodayChip.NewGrades, after.chips))
+        assertNull(shownChip(TodayChip.NewGrades, state(grades = grades, read = setOf(1, 2)).chips))
+    }
+
+    @Test
+    fun `the holiday name is set on a day off`() {
+        val holiday = DayOffEntity(1, "Wszystkich Świętych", TODAY.minusDays(1), TODAY)
+
+        assertEquals("Wszystkich Świętych", state(listOf(tomorrow), daysOff = listOf(holiday)).holiday)
+        assertNull(state(listOf(tomorrow)).holiday)
     }
 
     @Test

@@ -139,7 +139,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
-                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now),
+                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now, read),
                     grades = gradesUiState(
                         grades = term.grades,
                         terms = yearTerms,
