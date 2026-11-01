@@ -67,8 +67,8 @@ beyond confirming they map once real rows appear.
   and extra bold, then time and room. The lucky number stays on the right.
 - Tests read `date - description`. New grades read the same way, with the grade on the right.
 - A test row has no type pill. Its subject takes the test colour, and the type stays in the detail sheet.
-- Tests and changes cover the current Monday to Sunday. On Saturday and Sunday they cover the next
-  Monday to Sunday instead. Nothing further ahead shows.
+- Tests and changes cover today to this Sunday, so past ones stay out. On Saturday and Sunday they cover
+  the next Monday to Sunday instead. Nothing further ahead shows.
 - New grades shows unread grades only, and its chip disappears at zero.
 - Changing chip slides the list left or right on the same motion as the timetable, in chip order.
 
