@@ -12,7 +12,7 @@ import io.github.expressivevulcan.ui.components.RowNumber
 /** A lesson's number, or an icon for an event with no time slot, which has no number to show. */
 @Composable
 fun LessonGlyph(lesson: LessonEntity, modifier: Modifier = Modifier) {
-    val tone = if (lesson.takesPlace) GlyphTone.Primary else GlyphTone.Error
+    val tone = if (lesson.takesPlace || lesson.tripName != null) GlyphTone.Primary else GlyphTone.Error
     if (lesson.startTime == null && lesson.position == 0) {
         RowIcon(R.drawable.ic_schedule, modifier, tone)
     } else {

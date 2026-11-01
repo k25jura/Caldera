@@ -38,21 +38,29 @@ fun lessonTimeRoom(lesson: LessonEntity): String? {
     return if (time != null && room != null) stringResource(R.string.lesson_time_room, time, room) else time ?: room
 }
 
-/** Null for a lesson running as planned. */
+/**
+ * Null for a lesson running as planned, for a trip, and for a substitution that is already [isComplete],
+ * which VULCAN shows like any other lesson.
+ */
 @Composable
 @ReadOnlyComposable
-fun lessonStatusLine(lesson: LessonEntity): String? {
+fun lessonStatusLine(lesson: LessonEntity, isComplete: Boolean = false): String? {
+    if (lesson.tripName != null) return null
     val label = when (lesson.status) {
         LessonStatus.Planned -> return null
-        LessonStatus.Cancelled -> R.string.lesson_cancelled
-        LessonStatus.Substituted -> R.string.lesson_substituted
-        LessonStatus.Moved -> R.string.lesson_moved
-        LessonStatus.MovedHere -> R.string.lesson_moved_here
-        LessonStatus.Changed -> R.string.lesson_changed
+        LessonStatus.Cancelled -> stringResource(R.string.lesson_cancelled)
+        LessonStatus.Substituted -> when {
+            isComplete -> return null
+            lesson.plannedSubject != null -> stringResource(R.string.lesson_substituted_for, lesson.plannedSubject.orEmpty())
+            else -> stringResource(R.string.lesson_substituted)
+        }
+        LessonStatus.Moved -> stringResource(R.string.lesson_moved)
+        LessonStatus.MovedHere -> stringResource(R.string.lesson_moved_here)
+        LessonStatus.Changed -> stringResource(R.string.lesson_changed)
     }
     val otherDate = lesson.movedTo ?: lesson.movedFrom
     return listOfNotNull(
-        stringResource(label),
+        label,
         otherDate?.let { shortDate(it) },
         lesson.changeGroup,
         lesson.note,

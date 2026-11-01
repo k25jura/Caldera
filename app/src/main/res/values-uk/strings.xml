@@ -97,6 +97,8 @@
     <string name="lesson_cancelled">Скасовано</string>
     <string name="lesson_changed">Зміна</string>
     <string name="lesson_substituted">Заміна</string>
+    <string name="lesson_substituted_for">Заміна замість %1$s</string>
+    <string name="lesson_replaced">Замість %1$s</string>
     <string name="lesson_moved">Перенесено</string>
     <string name="lesson_moved_here">Перенесено сюди</string>
     <string name="lesson_time">%1$s–%2$s</string>

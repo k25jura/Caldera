@@ -97,6 +97,8 @@
     <string name="lesson_cancelled">Odwołana</string>
     <string name="lesson_changed">Zmiana</string>
     <string name="lesson_substituted">Zastępstwo</string>
+    <string name="lesson_substituted_for">Zastępstwo za %1$s</string>
+    <string name="lesson_replaced">Zamiast %1$s</string>
     <string name="lesson_moved">Przeniesiona</string>
     <string name="lesson_moved_here">Przeniesiona tutaj</string>
     <string name="lesson_time">%1$s–%2$s</string>

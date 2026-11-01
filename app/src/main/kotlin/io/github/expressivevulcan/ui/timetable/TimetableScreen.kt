@@ -139,13 +139,17 @@ private fun LessonRow(
     modifier: Modifier = Modifier,
 ) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
+    val colors = lessonColors(lessonTint(lesson, isComplete))
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(lesson, bounds.value) },
-        title = lesson.subjectName.orEmpty(),
+        title = lesson.tripName ?: lesson.subjectName.orEmpty(),
         subtitle = lessonTimeRoom(lesson),
-        statusLine = lessonStatusLine(lesson),
-        titleDecoration = if (lesson.takesPlace) null else TextDecoration.LineThrough,
+        statusLine = lessonStatusLine(lesson, isComplete),
+        titleDecoration = if (lesson.takesPlace || lesson.tripName != null) null else TextDecoration.LineThrough,
+        containerColor = colors.container,
+        titleColor = colors.title,
+        statusColor = colors.status,
         leading = {
             LessonGlyph(lesson)
         },

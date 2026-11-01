@@ -102,6 +102,8 @@
     <string name="lesson_cancelled">Cancelled</string>
     <string name="lesson_changed">Changed</string>
     <string name="lesson_substituted">Substituted</string>
+    <string name="lesson_substituted_for">Substitution for %1$s</string>
+    <string name="lesson_replaced">Replaced %1$s</string>
     <string name="lesson_moved">Moved</string>
     <string name="lesson_moved_here">Moved here</string>
     <string name="lesson_time">%1$s–%2$s</string>

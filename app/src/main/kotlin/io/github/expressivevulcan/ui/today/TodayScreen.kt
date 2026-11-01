@@ -70,6 +70,8 @@ import io.github.expressivevulcan.ui.format.weekdayName
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.testTypeColor
 import io.github.expressivevulcan.ui.timetable.LessonGlyph
+import io.github.expressivevulcan.ui.timetable.lessonColors
+import io.github.expressivevulcan.ui.timetable.lessonTint
 import java.time.LocalDate
 
 private val LuckyWidth = 72.dp
@@ -280,13 +282,17 @@ private fun TodayChip.label(): Int = when (this) {
 @Composable
 private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, showDate: Boolean, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
+    val colors = lessonColors(lessonTint(lesson, isComplete = false))
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
-        title = lesson.subjectName.orEmpty(),
+        title = lesson.tripName ?: lesson.subjectName.orEmpty(),
         subtitle = listOfNotNull(shortDate(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
-        statusLine = lessonStatusLine(lesson),
-        titleDecoration = if (lesson.takesPlace) null else TextDecoration.LineThrough,
+        statusLine = lessonStatusLine(lesson, isComplete = false),
+        titleDecoration = if (lesson.takesPlace || lesson.tripName != null) null else TextDecoration.LineThrough,
+        containerColor = colors.container,
+        titleColor = colors.title,
+        statusColor = colors.status,
         leading = { LessonGlyph(lesson) },
         modifier = Modifier.trackBounds(bounds),
     )

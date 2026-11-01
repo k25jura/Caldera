@@ -36,15 +36,17 @@ data class LessonDetails(
     val presenceName: String?,
     val room: String?,
     val teacher: String?,
+    /** The planned lesson a substitute stands in for, once it is over. */
+    val replaced: String? = null,
 )
 
 fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonDetails(
-    subject = lesson.subjectName,
+    subject = lesson.tripName ?: lesson.subjectName,
     date = lesson.date,
     position = lesson.position.takeIf { it > 0 },
     start = lesson.startTime,
     end = lesson.endTime,
-    state = when (lesson.status) {
+    state = when (if (lesson.tripName != null) LessonStatus.Planned else lesson.status) {
         LessonStatus.Cancelled -> LessonState.Cancelled
         LessonStatus.Substituted -> LessonState.Substituted
         LessonStatus.Moved, LessonStatus.MovedHere -> LessonState.Moved
@@ -56,6 +58,7 @@ fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonD
     presenceName = attendance?.presenceName,
     room = lesson.room,
     teacher = lesson.teacherName,
+    replaced = lesson.plannedSubject,
 )
 
 /** For a past lesson that fell outside the cached timetable. */
@@ -97,7 +100,11 @@ fun LessonSheet(details: LessonDetails, anchor: Rect, onDismiss: () -> Unit) {
             }?.let { DetailRow(stringResource(R.string.detail_time), it) },
             DetailRow(
                 stringResource(R.string.detail_status),
-                listOfNotNull(state, details.movedDate?.let { shortDate(it) }).joinToString(", "),
+                listOfNotNull(
+                    state,
+                    details.movedDate?.let { shortDate(it) },
+                    details.replaced?.let { stringResource(R.string.lesson_replaced, it) },
+                ).joinToString(", "),
             ),
             details.reason?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_reason), it) },
             details.attendance?.let {
