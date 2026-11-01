@@ -20,13 +20,13 @@ From the official app on the user's phone, 2026-11-01, with their permission.
 
 | Finding | Consequence |
 |---|---|
-| A Sprawdzian is red and a Praca klasowa magenta in VULCAN's test grid. The colour is on the subject text | Test type is shown as subject colour, not a pill |
-| No Kartkówka was on screen | Blue for it comes from the user's list and is unconfirmed |
-| VULCAN's term grades have columns Subject, Proposed, Final. All read "none" for now | The layout has only sample values to test with |
-| On 30 Oct VULCAN's Attendance shows `Екскурсія - "Lalka"` with a green present icon in each lesson slot | Trips belong in Attendance |
-| `mobile/trips/byPupil` is not downloaded, and `mobile/lesson/byPupil` may or may not carry those rows | Task 1 below finds out which |
+| VULCAN colours test subjects by type: Kartkówka blue, Sprawdzian red, Praca klasowa purple | Test type is shown as subject colour, not a pill |
+| VULCAN's term grades list every subject under Subject, Proposed, Final. All read "none" for now | Empty subjects still get a row. Only sample data may fill in values |
+| On 30 Oct VULCAN's Attendance shows `Екскурсія - "Lalka"` with a green present icon in each lesson slot. The user confirms trips are attendance and timetable entries | Trips come from rows the app already downloads, so no trips endpoint is needed |
 | VULCAN lists Monday 2 Nov's lessons 2 and 3 as cancelled | Next class must skip cancelled lessons, which `hero()` already does |
-| The app writes the replacement over a lesson's subject | The planned subject is lost today |
+| A substitution shows the new subject and teacher with only a "substitution" label, never the lesson it replaced | Naming the replaced lesson goes beyond VULCAN, and depends on the data |
+| Once a substituted lesson is complete, VULCAN treats it as a normal lesson in that slot | Finished substitutions look plain. The replaced lesson may no longer be available by then |
+| The app writes the replacement over a lesson's subject | The planned subject is lost today, if it's sent at all |
 
 `docs/hebe-protocol.md` says `Substitution.Subject` is null and that a type 2 row's subject differs from
 the plan, so where the planned subject survives has to be confirmed before relying on it.
@@ -38,19 +38,18 @@ Schema goes from 2 to 3, with a tested migration.
 **Recording first.** With the throwaway androidTest described in `docs/hebe-protocol.md`, record field
 names and flags only, for:
 
-- `mobile/trips/byPupil`, which has never been recorded.
-- The `mobile/lesson/byPupil` rows on 30 Oct.
-- A type 2 lesson in `withchanges` beside its row in `schedule/changes`.
+- The `mobile/lesson/byPupil` and `withchanges` rows on 30 Oct, to find the field holding the trip's name.
+- An upcoming type 2 lesson in `withchanges` beside its row in `schedule/changes`, and a finished one.
 
 Record the results in `docs/hebe-protocol.md`.
 
-**Trips.** If the attendance rows already exist on 30 Oct and only lack a subject, read the trip's name
-from them and add no endpoint. Otherwise add `TRIPS_PATH`, a `trip` table and a tenth sync domain. A trip
-row shows its name in place of the subject, with the normal attendance icon.
+**Trips.** Read the trip's name from those rows into `subjectName` for attendance and lessons, in the
+mappers, so a trip row shows its name with the normal attendance icon. A row with no subject is no
+longer dropped or left blank. There's no new endpoint, table or sync domain.
 
 **Planned subject.** Add a nullable `plannedSubject` to `LessonEntity`, set only on a substituted lesson
 whose plan differs from its replacement. If recording shows the plan isn't sent, the column is dropped
-and the row says only "Substitution".
+and the row says only "Substitution", as VULCAN does.
 
 **Read grades.** Add a `grade_read` table of grade ids. It is separate from `grade`, so a sync can't
 reset it.
@@ -99,13 +98,19 @@ header line reads Subject, Proposed, Final. Each row holds the subject and two t
 columns: proposed in `onSurfaceVariant`, final in primary, and a dim dash when empty. There are no
 backgrounds. Long subject names wrap rather than shrink the columns.
 
+Every subject gets a row, grades or not, matching VULCAN's list. `results` currently comes from
+`term_summary` alone, so check it against VULCAN on the real account and add any missing subjects from
+the term's timetable. `SampleData` may invent values for the test account. Real accounts never get
+invented values: an empty grade stays a dash.
+
 ## Timetable
 
 - Cancelled lessons sit on a red tint with the existing strikethrough. Upcoming substituted, moved and
   changed lessons sit on an amber tint. Amber is a new theme token pair for dark and light.
-- An upcoming substitution reads "Substitution for Geografia".
-- A substitution that has finished looks plain, like VULCAN, with "Replaced Geografia" in the detail
-  sheet.
+- An upcoming substitution shows the new subject and teacher and reads "Substitution for Geografia",
+  or just "Substitution" if the planned subject isn't known.
+- A finished substitution looks plain, like VULCAN. Its detail sheet adds "Replaced Geografia" only if
+  the planned subject is still known.
 - Lesson numbers stay on the left through `LessonGlyph`. Today's Changes list uses the same rows.
 
 ## Attendance
@@ -119,7 +124,7 @@ backgrounds. Long subject names wrap rather than shrink the columns.
 ## Tests
 
 - The subject takes the test colour, on this page and on Today. `testTypeColor(type)` lives in `ui/theme`
-  and matches VULCAN's type names ignoring case: red for sprawdzian, magenta for praca klasowa, blue for
+  and matches VULCAN's type names ignoring case: red for sprawdzian, purple for praca klasowa, blue for
   kartkówka. An unknown type stays `onSurface`.
 - `MorphingCalendar` gets `pickDays: Boolean = true`. Tests passes false: days aren't tappable and show
   no selection circle, and weeks and months still move.
@@ -152,7 +157,7 @@ backgrounds. Long subject names wrap rather than shrink the columns.
 ## Testing
 
 - Unit tests cover the week window on each weekday, the unread rule, the migration, `testTypeColor`,
-  and the trip and planned-subject mapping.
+  the trip and planned-subject mapping, and empty subjects in term results.
 - Device tests run only through `:app:connectedQaAndroidTest`, because a plain run wipes the pairing. The
   ones that open `Route.Subject` change to expanding in place.
 - Each screen is checked on the user's real data on the Pixel, in all three languages.
