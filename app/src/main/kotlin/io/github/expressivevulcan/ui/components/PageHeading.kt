@@ -16,9 +16,9 @@ import androidx.compose.ui.text.style.TextOverflow
 fun PageHeading(
     title: String,
     value: String?,
-    modifier: Modifier = Modifier,
     note: String? = null,
     trailing: @Composable (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {

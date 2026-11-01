@@ -17,7 +17,7 @@ class TestStyleTest {
     }
 
     @Test
-    fun `class work is found inside a longer name`() {
+    fun `class work is found by its Polish name`() {
         assertEquals(TestKind.ClassWork, TestKind.of("Praca klasowa"))
     }
 

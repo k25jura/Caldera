@@ -30,6 +30,7 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
@@ -86,6 +87,7 @@ fun AccountScreen(
                     onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut) else confirmingSignOut = true },
                     title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out),
                     leading = { RowIcon(R.drawable.ic_logout, tone = GlyphTone.Error) },
+                    indicator = RowIndicator.None,
                 )
             }
         }
@@ -182,6 +184,7 @@ private fun SyncRow(shell: ShellUiState, position: RowPosition, onSync: () -> Un
             ?: stringResource(R.string.never_synced),
         statusLine = syncFailureText(shell),
         leading = { RowIcon(R.drawable.ic_sync) },
+        indicator = RowIndicator.None,
         trailing = if (shell.isSyncing) ({ LoadingIndicator(Modifier.size(36.dp)) }) else null,
     )
 }

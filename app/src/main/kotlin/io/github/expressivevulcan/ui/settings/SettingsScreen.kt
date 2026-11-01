@@ -14,6 +14,7 @@ import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.components.DropdownOption
 import io.github.expressivevulcan.ui.components.DropdownRow
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
@@ -109,6 +110,7 @@ private fun SwitchRow(
         subtitle = stringResource(subtitle),
         leading = { RowIcon(icon) },
         trailing = { Switch(checked = checked, onCheckedChange = null) },
+        indicator = RowIndicator.None,
     )
 }
 

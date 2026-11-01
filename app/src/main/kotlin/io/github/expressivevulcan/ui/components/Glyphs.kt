@@ -9,13 +9,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import io.github.expressivevulcan.ui.theme.gradeColor
@@ -71,12 +73,15 @@ fun GradeText(content: String, color: Int?, modifier: Modifier = Modifier, small
 
 private val UnreadDotSize = 6.dp
 
-/** A small red dot at the top end of a row, drawn outside the text so it never pushes it. */
+/** A small red dot at the top end of a row, drawn over the content and outside the text. */
 @Composable
 fun Modifier.unreadDot(visible: Boolean): Modifier {
     if (!visible) return this
     val color = LocalAppTokens.current.unreadDot
-    return drawBehind {
-        drawCircle(color, radius = UnreadDotSize.toPx() / 2, center = Offset(size.width - UnreadDotSize.toPx(), UnreadDotSize.toPx()))
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return drawWithContent {
+        drawContent()
+        val inset = UnreadDotSize.toPx()
+        drawCircle(color, radius = inset / 2, center = Offset(if (rtl) inset else size.width - inset, inset))
     }
 }
