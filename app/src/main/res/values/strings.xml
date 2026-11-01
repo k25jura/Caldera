@@ -153,6 +153,8 @@
     <string name="grades_behaviour_total">Behaviour: %1$d</string>
     <string name="grades_term_average">Term average</string>
     <string name="grades_year_average">Year average</string>
+    <string name="row_expanded">Expanded</string>
+    <string name="row_collapsed">Collapsed</string>
     <string name="grades_was">was %1$s</string>
     <string name="grades_proposed">Proposed</string>
     <string name="grades_final">Final</string>

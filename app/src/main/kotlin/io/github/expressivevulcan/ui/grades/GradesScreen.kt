@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -137,10 +138,23 @@ private fun SubjectList(
         return
     }
     val listState = rememberLazyListState()
-    val openIndex = state.subjects.indexOfFirst { it.name == openSubject }
-    // Waits for the subject to exist, because Today can ask for one before the term's grades have loaded.
+    val openIndex = when {
+        openSubject == null -> -1
+        openSubject == BEHAVIOUR_KEY -> if (state.behaviour != null) state.subjects.size else -1
+        else -> state.subjects.indexOfFirst { it.name == openSubject }
+    }
+    // The ids shown with a dot while the subject is open, though the state reports them read by then.
+    // It lives as long as the subject stays open, so a rotation or another tab does not drop them.
+    var held by rememberSaveable(openSubject) { mutableStateOf(emptyList<Int>()) }
+    var scrolledTo by rememberSaveable { mutableStateOf<String?>(null) }
+    // Waits for the row to exist, because Today can ask for a subject before the term's grades have loaded.
+    // Once per opening, so coming back to the list keeps the position the pupil scrolled to.
     LaunchedEffect(openSubject, openIndex >= 0) {
-        if (openIndex >= 0) listState.animateScrollToItem(openIndex)
+        if (openSubject == null) scrolledTo = null
+        if (openIndex >= 0 && scrolledTo != openSubject) {
+            scrolledTo = openSubject
+            if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
+        }
     }
     fun toggle(key: String) = onOpenSubject(if (openSubject == key) null else key)
 
@@ -155,6 +169,8 @@ private fun SubjectList(
                 subject = subject,
                 position = rowPosition(index, state.subjects.size),
                 open = openSubject == subject.name,
+                held = held.toSet(),
+                onHold = { held = (held + it).distinct() },
                 onToggle = { toggle(subject.name) },
                 onEvent = onEvent,
             )
@@ -165,6 +181,11 @@ private fun SubjectList(
             }
         }
     }
+}
+
+private fun LazyListState.isFullyVisible(index: Int): Boolean {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return item.offset >= layoutInfo.viewportStartOffset && item.offset + item.size <= layoutInfo.viewportEndOffset
 }
 
 /** An open header joins the rows below it, so it keeps only its upper outer corners. */
@@ -196,14 +217,19 @@ private fun SubjectItem(
     subject: SubjectGrades,
     position: RowPosition,
     open: Boolean,
+    held: Set<Int>,
+    onHold: (Set<Int>) -> Unit,
     onToggle: () -> Unit,
     onEvent: (HomeEvent) -> Unit,
 ) {
     // Opening marks these read and the state then stops reporting them, so the dots hold until it closes.
-    val atOpen = remember(open) { if (open) subject.unread else emptySet() }
-    val unread = if (open) atOpen else subject.unread
-    LaunchedEffect(open) {
-        if (open && atOpen.isNotEmpty()) onEvent(HomeEvent.MarkGradesRead(atOpen))
+    // Grades that arrive while it stays open, as on a term switch, are marked and held the same way.
+    val unread = if (open) held + subject.unread else subject.unread
+    LaunchedEffect(open, subject.name, subject.unread) {
+        if (open && subject.unread.isNotEmpty()) {
+            onHold(subject.unread)
+            onEvent(HomeEvent.MarkGradesRead(subject.unread))
+        }
     }
     val hasAverages = subject.average != null || subject.yearAverage != null
     val offset = if (hasAverages) 1 else 0

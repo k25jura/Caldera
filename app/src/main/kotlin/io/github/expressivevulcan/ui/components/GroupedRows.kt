@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +107,9 @@ fun GroupRow(
 ) {
     val source = remember { MutableInteractionSource() }
     val shape = rowShape(position)
+    val expandState = (indicator as? RowIndicator.Expand)
+        ?.let { stringResource(if (it.open) R.string.row_expanded else R.string.row_collapsed) }
+        .orEmpty()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -114,6 +120,13 @@ fun GroupRow(
             .clip(shape)
             .background(containerColor)
             .then(if (onClick != null) Modifier.clickable(source, null, onClick = onClick) else Modifier)
+            .then(
+                if (indicator is RowIndicator.Expand) {
+                    Modifier.semantics { stateDescription = expandState }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         leading?.invoke()

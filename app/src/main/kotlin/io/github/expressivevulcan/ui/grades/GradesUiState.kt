@@ -21,7 +21,7 @@ data class TermOption(val id: Int, val number: Int?)
 
 data class TermResult(val subject: String, val proposed: String?, val final: String?, val average: Double?)
 
-data class BehaviourSummary(val total: Int, val latest: List<String>, val rows: List<BehaviourGradeEntity>)
+data class BehaviourSummary(val total: Int, val rows: List<BehaviourGradeEntity>)
 
 data class GradesUiState(
     val average: Double?,
@@ -33,8 +33,6 @@ data class GradesUiState(
 )
 
 data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)
-
-private const val LATEST_POINTS = 3
 
 /** How long a grade stays new, counted from the day it was given. */
 const val UNREAD_DAYS = 7L
@@ -84,7 +82,6 @@ fun gradesUiState(
         behaviour = behaviour.takeIf { it.isNotEmpty() }?.let { rows ->
             BehaviourSummary(
                 total = rows.sumOf { behaviourPoints(it.content) },
-                latest = rows.map { it.content }.filter { it.isNotBlank() }.take(LATEST_POINTS),
                 rows = rows,
             )
         },

@@ -38,7 +38,6 @@ class GradesUiStateTest {
         val summary = gradesUiState(emptyList(), behaviour = rows).behaviour!!
 
         assertEquals(260, summary.total)
-        assertEquals(listOf("230p", "10p", "10p"), summary.latest)
         assertEquals(4, summary.rows.size)
     }
 

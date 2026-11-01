@@ -1,7 +1,11 @@
 package io.github.expressivevulcan.ui.navigation
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -84,6 +88,7 @@ class AppNavigationTest {
             compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
         }
 
+        compose.onNodeWithText("Praca domowa").assertIsDisplayed()
         assertTitle(R.string.tab_grades)
     }
 
@@ -92,9 +97,14 @@ class AppNavigationTest {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
-        compose.onNodeWithText(text(R.string.grades_behaviour_total).substringBefore("%"), substring = true).performClick()
+        val prefix = text(R.string.grades_behaviour_total).substringBefore("%")
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText(prefix, substring = true))
+        compose.onNodeWithText(prefix, substring = true).performClick()
         compose.waitForIdle()
 
+        list.performScrollToNode(hasText("Punkty na początek semestru"))
+        compose.onNodeWithText("Punkty na początek semestru").assertIsDisplayed()
         assertTitle(R.string.tab_grades)
     }
 

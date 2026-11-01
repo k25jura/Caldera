@@ -110,7 +110,10 @@ class GradesScreenTest {
                         onEvent = {
                             events = events + it
                             // What the repository does with a mark, so the dots can be seen to hold.
-                            if (it is HomeEvent.MarkGradesRead) current = withRead(it.ids.toSet())
+                            if (it is HomeEvent.MarkGradesRead) {
+                                markedRead = markedRead + it.ids
+                                current = withRead(markedRead)
+                            }
                         },
                     )
                 }
@@ -120,6 +123,7 @@ class GradesScreenTest {
 
     private val today = LocalDate.of(2026, 10, 29)
     private var allGrades = emptyList<GradeEntity>()
+    private var markedRead = emptySet<Int>()
 
     private fun withRead(read: Set<Int>) = gradesUiState(allGrades, read = read, today = today)
 
@@ -175,12 +179,32 @@ class GradesScreenTest {
     }
 
     @Test
+    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndKeepTheirDots() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()), open = "Fizyka")
+        compose.waitForIdle()
+        val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
+        val before = dots.fetchSemanticsNodes().size
+
+        // A term switch back to the same subject name brings other grades.
+        compose.runOnIdle {
+            allGrades = listOf(dated(3, "Fizyka"), dated(4, "Fizyka"))
+            current = withRead(markedRead)
+        }
+        compose.waitForIdle()
+
+        assertEquals(listOf(setOf(1), setOf(3, 4)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
+        assertTrue("The new grades lost their dots", dots.fetchSemanticsNodes().size > before)
+    }
+
+    @Test
     fun behaviourRowShowsTotalAndExpands() {
         show(gradesUiState(emptyList(), behaviour = listOf(behaviourRow(1, "20p", "Pochwała"), behaviourRow(2, "10p", "Konkurs"))))
 
-        compose.onNodeWithText("Behaviour: 30").assertIsDisplayed()
+        val total = text(R.string.grades_behaviour_total).format(30)
+        compose.onNodeWithText(total).assertIsDisplayed()
         compose.onNodeWithText("Pochwała").assertDoesNotExist()
-        compose.onNodeWithText("Behaviour: 30").performClick()
+        compose.onNodeWithText(total).performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Pochwała").assertIsDisplayed()
