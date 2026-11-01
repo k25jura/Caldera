@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,10 +16,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,7 +50,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
@@ -58,6 +63,7 @@ import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
 import io.github.expressivevulcan.ui.theme.attendanceStyle
+import io.github.expressivevulcan.ui.theme.testTypeColor
 import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.timetable.LessonGlyph
 import java.time.LocalDate
@@ -70,6 +76,7 @@ private data class OpenTest(val exam: ExamEntity, val anchor: Rect)
 fun TodayScreen(
     state: TodayUiState,
     onOpenGrade: (GradeEntity) -> Unit,
+    onMarkAllRead: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -78,37 +85,53 @@ fun TodayScreen(
     var openTest by remember { mutableStateOf<OpenTest?>(null) }
     val chips = state.chips
     val chip = shownChip(savedChip, chips)
+    val direction = LocalLayoutDirection.current
+    val start = contentPadding.calculateStartPadding(direction)
+    val end = contentPadding.calculateEndPadding(direction)
+    val sides = PaddingValues(start = start, end = end)
+    val listPadding = PaddingValues(start = start, end = end, bottom = contentPadding.calculateBottomPadding())
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+    Column(
+        modifier = modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Hero(state) }
+        Hero(state, Modifier.padding(sides))
         if (chips.isNotEmpty()) {
-            item { ChipRow(state, chips, chip, onSelect = { savedChip = it }) }
+            ChipRow(state, chips, chip, sides, onSelect = { savedChip = it })
         }
-        item {
-            RowGroup {
-                when (chip) {
-                    TodayChip.Lessons -> state.lessons.forEachIndexed { index, lesson ->
+        // With no chip the list is empty but still there, so a pull to refresh has something to drag.
+        ViewSwitchContent(chip?.ordinal ?: -1, Modifier.fillMaxWidth().weight(1f)) { shown ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = listPadding,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                when (TodayChip.entries.getOrNull(shown)) {
+                    TodayChip.Lessons -> itemsIndexed(state.lessons) { index, lesson ->
                         LessonRow(lesson, index, state.lessons.size, showDate = false) { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
                         }
                     }
-                    TodayChip.Tests -> state.tests.forEachIndexed { index, exam ->
+                    TodayChip.Tests -> itemsIndexed(state.tests) { index, exam ->
                         TestRow(exam, index, state.tests.size) { anchor -> openTest = OpenTest(exam, anchor) }
                     }
-                    TodayChip.NewGrades -> state.newGrades.forEachIndexed { index, grade ->
-                        GradeRow(grade, index, state.newGrades.size, onClick = { onOpenGrade(grade) })
+                    TodayChip.NewGrades -> {
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.today_mark_all_read)) }
+                            }
+                        }
+                        itemsIndexed(state.newGrades) { index, grade ->
+                            GradeRow(grade, index, state.newGrades.size, onClick = { onOpenGrade(grade) })
+                        }
                     }
-                    TodayChip.Attendance -> state.attendance.forEachIndexed { index, row ->
+                    TodayChip.Attendance -> itemsIndexed(state.attendance) { index, row ->
                         AttendanceRow(row, index, state.attendance.size) { anchor ->
                             val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
                             openLesson = OpenLesson(details, anchor)
                         }
                     }
-                    TodayChip.Changes -> state.changes.forEachIndexed { index, lesson ->
+                    TodayChip.Changes -> itemsIndexed(state.changes) { index, lesson ->
                         LessonRow(lesson, index, state.changes.size, showDate = true) { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
                         }
@@ -136,17 +159,20 @@ private fun Hero(state: TodayUiState, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.weight(1f)) {
             val day = capitalisedWeekday(state.date)
-            when (val hero = state.hero) {
-                is TodayHero.Current -> LessonHero(stringResource(R.string.today_current, day), hero.lesson)
-                is TodayHero.Next -> LessonHero(stringResource(R.string.today_next, day), hero.lesson)
-                is TodayHero.Finished -> NoLessonHero(stringResource(R.string.today_finished, day), hero.next)
-                is TodayHero.NoLessons -> NoLessonHero(stringResource(R.string.today_no_lessons, day), hero.next)
-                is TodayHero.Holiday -> {
-                    DayLine(stringResource(R.string.today_no_lessons, day))
-                    Text(hero.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
-                    hero.next?.let { NextSchoolDay(it) }
-                }
-                TodayHero.Empty -> Text(
+            val hero = state.hero
+            val next = when (hero) {
+                is TodayHero.Next -> hero.lesson
+                is TodayHero.Finished -> hero.next
+                is TodayHero.NoLessons -> hero.next
+                is TodayHero.Holiday -> hero.next
+                is TodayHero.Current, TodayHero.Empty -> null
+            }
+            when {
+                hero is TodayHero.Current -> LessonHero(stringResource(R.string.today_current, day), hero.lesson)
+                next != null -> LessonHero(stringResource(R.string.today_next_class, weekdayName(next.date)), next)
+                hero is TodayHero.Finished -> DayLine(stringResource(R.string.today_finished, day))
+                hero is TodayHero.NoLessons || hero is TodayHero.Holiday -> DayLine(stringResource(R.string.today_no_lessons, day))
+                else -> Text(
                     text = stringResource(R.string.today_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -163,12 +189,13 @@ private fun DayLine(text: String) {
 }
 
 @Composable
-private fun LessonHero(line: String, lesson: LessonEntity) {
-    DayLine(line)
+private fun LessonHero(caption: String, lesson: LessonEntity) {
+    DayLine(caption)
     Text(
         text = lesson.subjectName.orEmpty(),
         style = MaterialTheme.typography.displaySmall,
         fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.primary,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(top = 2.dp),
@@ -181,25 +208,6 @@ private fun LessonHero(line: String, lesson: LessonEntity) {
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 4.dp),
         )
-    }
-}
-
-@Composable
-private fun NoLessonHero(line: String, next: LessonEntity?) {
-    DayLine(line)
-    next?.let { NextSchoolDay(it) }
-}
-
-@Composable
-private fun NextSchoolDay(lesson: LessonEntity) {
-    Column(Modifier.padding(top = 10.dp)) {
-        Text(
-            text = stringResource(R.string.today_next, capitalisedWeekday(lesson.date)),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(lesson.subjectName.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        lessonTimeRoom(lesson)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -223,8 +231,14 @@ private fun LuckyNumber(number: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChipRow(state: TodayUiState, chips: List<TodayChip>, selected: TodayChip?, onSelect: (TodayChip) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun ChipRow(
+    state: TodayUiState,
+    chips: List<TodayChip>,
+    selected: TodayChip?,
+    padding: PaddingValues,
+    onSelect: (TodayChip) -> Unit,
+) {
+    LazyRow(contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(chips) { chip ->
             val scheme = MaterialTheme.colorScheme
             val isSelected = chip == selected
@@ -269,11 +283,13 @@ private fun LessonRow(lesson: LessonEntity, index: Int, count: Int, showDate: Bo
 @Composable
 private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
+    val date = shortDate(exam.deadline)
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = exam.subjectName,
-        subtitle = listOf(exam.type, shortDate(exam.deadline)).filter { it.isNotBlank() }.joinToString(", "),
+        titleColor = testTypeColor(exam.type),
+        subtitle = if (exam.description.isBlank()) date else "$date - ${exam.description}",
         modifier = Modifier.trackBounds(bounds),
     )
 }
@@ -284,7 +300,7 @@ private fun GradeRow(grade: GradeEntity, index: Int, count: Int, onClick: () -> 
         position = rowPosition(index, count),
         onClick = onClick,
         title = grade.subjectName,
-        subtitle = listOfNotNull(grade.columnName, grade.createdAt?.let { shortDate(it) }).joinToString(", "),
+        subtitle = listOfNotNull(grade.createdAt?.let { shortDate(it) }, grade.columnName).joinToString(" - "),
         trailing = { GradeText(grade.content, grade.color) },
     )
 }

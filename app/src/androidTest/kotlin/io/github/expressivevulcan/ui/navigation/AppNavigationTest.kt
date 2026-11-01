@@ -20,12 +20,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.format.dayDescription
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /** Runs on the sample pupil in the `qa` build, so the real app is untouched. Needs an unlocked phone. */
 @RunWith(AndroidJUnit4::class)
@@ -42,12 +44,21 @@ class AppNavigationTest {
         }
     }
 
+    /** Today's title is the date, so it is compared with the phone's own rendering of it. */
+    private fun assertTodayTitle() {
+        val locale = compose.activity.resources.configuration.locales[0]
+        val date = dayDescription(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithTag("page_title").assertTextEquals(date) }.isSuccess
+        }
+    }
+
     @Before
     fun loadSamplePupil() {
         runBlocking {
             ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container.repository.loadSampleData()
         }
-        assertTitle(R.string.tab_today)
+        assertTodayTitle()
     }
 
     @After
@@ -116,7 +127,7 @@ class AppNavigationTest {
         compose.waitForIdle()
 
         compose.onNodeWithContentDescription(text(R.string.tab_today)).performClick()
-        assertTitle(R.string.tab_today)
+        assertTodayTitle()
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
