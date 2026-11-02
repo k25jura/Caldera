@@ -100,8 +100,8 @@ internal val DarkFallback = darkColorScheme(
 fun ExpressiveVulcanTheme(
     themeMode: ThemeMode,
     wallpaperColors: Boolean,
-    accent: AccentColor,
     languageTag: String,
+    accent: AccentColor = AccentColor.VulcanBlue,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
