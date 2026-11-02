@@ -131,8 +131,10 @@ class PairingViewModel(
                 e.toPairingError()
             } catch (e: IOException) {
                 e.toPairingError()
-            } catch (e: IllegalStateException) {
-                e.toPairingError()
+            } catch (_: IllegalStateException) {
+                PairingError.NotAdded
+            } catch (_: IllegalArgumentException) {
+                PairingError.NotAdded
             }
             if (error != null) release()
             mutableState.update { it.copy(isBusy = false, error = error, choices = if (error == null) it.choices else emptyList()) }

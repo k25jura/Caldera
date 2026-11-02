@@ -205,6 +205,7 @@ private fun pairingErrorText(error: PairingError): String = when (error) {
     PairingError.AppUnsupported -> stringResource(R.string.pairing_error_unsupported)
     PairingError.NoAccounts -> stringResource(R.string.pairing_error_no_accounts)
     PairingError.AlreadyAdded -> stringResource(R.string.pairing_error_already_added)
+    PairingError.NotAdded -> stringResource(R.string.pairing_error_not_added)
     PairingError.Network -> stringResource(R.string.pairing_error_network)
     is PairingError.Other -> stringResource(R.string.pairing_error_generic, error.detail)
 }

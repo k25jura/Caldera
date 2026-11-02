@@ -157,6 +157,17 @@ class SyncCoordinatorTest {
     }
 
     @Test
+    fun aRequestDuringSignOutStartsNothing() = runBlocking<Unit> {
+        coordinator.signOut("a")
+        coordinator.requestSync()
+        coordinator.requestSyncIfDue()
+        settle()
+
+        assertEquals(0, syncs.get())
+        assertEquals("a", signedOut.await())
+    }
+
+    @Test
     fun gapIsPerAccount() = runBlocking {
         coordinator.requestSyncIfDue()
         settle()

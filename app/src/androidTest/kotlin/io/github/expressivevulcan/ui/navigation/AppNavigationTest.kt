@@ -216,6 +216,28 @@ class AppNavigationTest {
         assertTitle(R.string.account_title)
     }
 
+    /** The Home ViewModel must never be rebuilt on the repository being closed: its first reads throw. */
+    @Test
+    fun signingOutOfTheOnlyAccountInVulcanDbShowsPairing() {
+        val only = runBlocking {
+            val row = stored(pupilOnScreen(), "only", "vulcan.db", "vulcan-device-key", position = 0)
+            container.registry.registryDao().upsert(row)
+            container.registry.registryDao().setActive(row.id)
+            container.accounts.start()
+            row.id
+        }
+        assertTodayTitle()
+
+        compose.runOnUiThread { container.sync.signOut(only) }
+
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText(text(R.string.pairing_connect)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.pairing_connect)).assertIsDisplayed()
+    }
+
+    private suspend fun pupilOnScreen() = checkNotNull(container.accounts.activeRepository.value.account.first())
+
     /**
      * The sample pupil's vulcan.db and a second file, both listed. Both stay marked as samples, so
      * no sync ever leaves the phone. Starting again opens the new row, as it does after an add.
@@ -223,7 +245,7 @@ class AppNavigationTest {
     private fun twoAccounts(): Pair<String, String> = runBlocking {
         val context = ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>()
         val dao = container.registry.registryDao()
-        val pupil = checkNotNull(container.accounts.activeRepository.value.account.first())
+        val pupil = pupilOnScreen()
         val other = pupil.copy(pupilId = pupil.pupilId + 1, pupilName = SECOND_PUPIL)
         val database = VulcanDatabase.create(context, SECOND_DATABASE)
         database.accountDao().update(other, emptyList())

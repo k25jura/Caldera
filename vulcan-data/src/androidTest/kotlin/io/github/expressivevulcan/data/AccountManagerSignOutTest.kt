@@ -223,6 +223,23 @@ class AccountManagerSignOutTest {
         assertNull(restarted.activeRepository.value.account.first())
     }
 
+    /** A screen keyed on the id builds itself on the repository it finds, so that must not be the closing one. */
+    @Test
+    fun lastAccountInVulcanDbKeepsItsIdUntilTheNewRepositoryExists() = runBlocking {
+        val (manager, row) = managerWithVulcanDb()
+        val repository = manager.activeRepository.value
+        val foundWithNullId = async(Dispatchers.Unconfined) {
+            manager.activeAccountId.first { it == null }
+            manager.activeRepository.value
+        }
+
+        manager.signOut(row.id)
+
+        assertNotSame(repository, foundWithNullId.await())
+        assertSame(manager.activeRepository.value, manager.activeAccount.repository)
+        assertNull(manager.activeAccount.id)
+    }
+
     @Test
     fun pairingAgainAfterTheLastSignOutUsesVulcanDb() = runBlocking {
         val (manager, row) = managerWithVulcanDb()

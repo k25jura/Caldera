@@ -27,6 +27,9 @@ import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+/** The active id and its repository as one value. Sample data and the pairing state have no [id]. */
+class ActiveAccount(val id: String?, val repository: VulcanRepository)
+
 /**
  * Owns the list of accounts and one open [VulcanRepository] for each. Each repository has its own
  * database, remote and lock, so a switch leaves a running sync to finish in its own account.
@@ -53,9 +56,15 @@ class AccountManager(
     private lateinit var active: MutableStateFlow<VulcanRepository>
     private val activeId = MutableStateFlow<String?>(null)
 
+    @Volatile
+    private lateinit var snapshot: ActiveAccount
+
     val accounts: Flow<List<StoredAccount>> = dao.observeAll()
     val activeAccountId: StateFlow<String?> = activeId.asStateFlow()
     val activeRepository: StateFlow<VulcanRepository> get() = active
+
+    /** For a caller that needs both at once: the two flows above change one after the other. */
+    val activeAccount: ActiveAccount get() = snapshot
 
     /** Seeds and opens. Safe to call again: it adds no second row and reopens nothing. */
     suspend fun start() = lock.withLock {
@@ -170,6 +179,8 @@ class AccountManager(
      * moves first, the picture goes before the file, and the file before the row, as a row with no
      * file is dropped while a file with no row would outlive it. [VulcanRepository.close] waits for a
      * running sync, so the file and key outlast it; the caller cancels the sync to skip the wait.
+     * The last account in vulcan.db is the exception: the published id waits for the new repository,
+     * as a screen keyed on that id would otherwise build itself on the one being closed.
      */
     suspend fun signOut(id: String) = withContext(NonCancellable) {
         lock.withLock {
@@ -181,7 +192,7 @@ class AccountManager(
             when {
                 next == null -> {
                     dao.clearActive()
-                    publish(primary().repository, null)
+                    if (row.databaseName != PRIMARY_DATABASE) publish(primary().repository, null)
                 }
                 activeId.value == id -> {
                     val repository = open(next).repository
@@ -381,6 +392,7 @@ class AccountManager(
 
     // The repository goes first: whoever sees the new id then reads the matching repository.
     private fun publish(repository: VulcanRepository, id: String?) {
+        snapshot = ActiveAccount(id, repository)
         if (::active.isInitialized) active.value = repository else active = MutableStateFlow(repository)
         activeId.value = id
     }

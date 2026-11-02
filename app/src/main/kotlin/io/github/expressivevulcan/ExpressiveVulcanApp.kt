@@ -51,7 +51,7 @@ class AppContainer(application: Application) {
     val sync = SyncCoordinator(
         scope = applicationScope,
         clock = clock,
-        active = { SyncCoordinator.Target(accounts.activeAccountId.value, accounts.activeRepository.value::sync) },
+        active = { accounts.activeAccount.let { SyncCoordinator.Target(it.id, it.repository::sync) } },
         signOut = { accounts.signOut(it) },
     )
 

@@ -26,6 +26,9 @@ class SyncCoordinator(
     private val running = mutableMapOf<String?, Job>()
     private val lastRequest = mutableMapOf<String?, Instant>()
 
+    // Ids are never reused, so these stay. A job started now would escape the cancel in signOut.
+    private val leaving = mutableSetOf<String>()
+
     fun requestSync() = request(active())
 
     /** For opening the app, which also fires on a language change and every return from another app. */
@@ -40,6 +43,7 @@ class SyncCoordinator(
      * the sign-out would wait all that time, holding up every other account while it does.
      */
     fun signOut(id: String) {
+        if (!leaving.add(id)) return
         val toStop = running.remove(id)
         lastRequest.remove(id)
         scope.launch {
@@ -49,7 +53,7 @@ class SyncCoordinator(
     }
 
     private fun request(target: Target) {
-        if (running[target.id]?.isActive == true) return
+        if (target.id in leaving || running[target.id]?.isActive == true) return
         lastRequest[target.id] = clock.instant()
         running[target.id] = scope.launch { target.sync() }
     }
