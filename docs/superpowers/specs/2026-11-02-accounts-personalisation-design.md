@@ -92,9 +92,10 @@ only, and only when no other row uses it.
 ### Switching
 
 `AccountManager` in `:vulcan-data` owns the list, opens each `VulcanDatabase`, and builds one
-`VulcanRepository` per open account. `activeRepository` is a `StateFlow`. View models follow it with
-`flatMapLatest`, so their flows, and the screens' state, come from the new account straight away.
-`SyncCoordinator` calls the active repository, and a switch does not cancel a running sync, because
+`VulcanRepository` per open account. `activeRepository` is a `StateFlow`. `AppViewModel` follows it with
+`flatMapLatest`. `HomeViewModel` is keyed on the active account, so a switch builds a fresh one over
+that account's repository, and a selected term or loaded month can't leak across accounts. The back
+stack is not keyed, so a switch on the account page stays on that page. `SyncCoordinator` calls the active repository, and a switch does not cancel a running sync, because
 each repository has its own lock.
 
 A switch runs `requestSyncIfDue` for the new account, with its own last request time, so `syncOnOpen`
