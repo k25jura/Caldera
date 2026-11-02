@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.AccentColor
 import io.github.expressivevulcan.data.ThemeMode
@@ -68,6 +70,10 @@ fun SettingsScreen(
     val accessGranted = rememberNotificationAccess()
     val permissionMissing = rememberNotificationPermissionMissing()
     var permissionRefused by rememberSaveable { mutableStateOf(false) }
+    // A refusal that was fixed in system settings is no longer true once the user comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!context.needsNotificationPermission()) permissionRefused = false
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionRefused = !granted
         if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })

@@ -4,12 +4,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -128,12 +130,17 @@ class NotificationSectionTest {
         assertEquals(listOf(15, 30, 60), NOTIFICATION_INTERVALS)
         show()
 
-        compose.onNodeWithText(context.getString(R.string.notify_interval_minutes, 60)).assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.notify_interval_minutes, 60)).performClick()
-        NOTIFICATION_INTERVALS.forEach { minutes ->
-            compose.onNodeWithText(context.getString(R.string.notify_interval_minutes, minutes)).assertExists()
-        }
-        compose.onNodeWithText(context.getString(R.string.notify_interval_minutes, 45)).assertDoesNotExist()
+        fun minutes(value: Int) = compose.onAllNodesWithText(context.getString(R.string.notify_interval_minutes, value))
+        minutes(60).assertCountEquals(1)
+        minutes(15).assertCountEquals(0)
+
+        // Tapping the row opens the menu, like the other dropdown tests; the chosen value shows in the pill too.
+        text(R.string.notify_interval).performClick()
+
+        minutes(15).assertCountEquals(1)
+        minutes(30).assertCountEquals(1)
+        minutes(60).assertCountEquals(2)
+        minutes(45).assertCountEquals(0)
     }
 
     @Test
