@@ -15,6 +15,7 @@ import io.github.expressivevulcan.hebe.HebeMalformedResponseException
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
@@ -424,6 +425,7 @@ class VulcanRepositoryTest {
         remote.termSummariesAnswer = { listOf(RemoteTermSummary(it.id, it.id, maths, entry1 = "5")) }
         remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
         remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10)) }
+        remote.schoolInfoAnswer = { listOf(RemoteSchoolInfo(id = 5, topic = "Zebranie", content = "W piątek")) }
         remote.examsAnswer = { listOf(exam) }
         remote.vacationsAnswer = { listOf(holiday) }
         remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
@@ -467,6 +469,7 @@ class VulcanRepositoryTest {
             SyncDomain.TermGrades to ("term_summary" to { termSummariesAnswer = { offline() } }),
             SyncDomain.Behaviour to ("behaviour_grade" to { notesAnswer = { offline() } }),
             SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
+            SyncDomain.SchoolInfo to ("school_info" to { schoolInfoAnswer = { offline() } }),
             SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
             SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
             SyncDomain.DaysOff to ("day_off" to { vacationsAnswer = { offline() } }),
@@ -495,6 +498,33 @@ class VulcanRepositoryTest {
 
         assertEquals(1, repository.exams.first().size)
         assertEquals(SyncFailure.Network, status(SyncDomain.Exams).failure)
+    }
+
+    @Test
+    fun failedSchoolInfoKeepsRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+        assertEquals(listOf(5), db.schoolInfoDao().observeAll().first().map { it.id })
+
+        remote.schoolInfoAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(listOf(5), db.schoolInfoDao().observeAll().first().map { it.id })
+        assertEquals(SyncFailure.Network, status(SyncDomain.SchoolInfo).failure)
+    }
+
+    @Test
+    fun anEmptySchoolInfoAnswerReplacesWithNone() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.schoolInfoAnswer = { emptyList() }
+        repository.sync()
+
+        assertEquals(0, repository.schoolInfo.first().size)
+        assertNull(status(SyncDomain.SchoolInfo).failure)
     }
 
     @Test

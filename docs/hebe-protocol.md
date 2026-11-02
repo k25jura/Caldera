@@ -69,6 +69,7 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Tests | `mobile/exam/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Lucky number | `mobile/school/lucky` | `pupilId`, `constituentId`, `day` |
 | Holidays | `mobile/school/vacation` | `pupilId`, `constituentId`, `dateFrom`, `dateTo` |
+| School information | `mobile/school/info` | `pupilId` |
 
 `constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
 `unitId`, which iris does not send either.
@@ -151,6 +152,17 @@ equals present lessons over all marked lessons.
 
 **Unavailable here.** `mobile/announcements/byPupil` answers 404. `mobile/lesson/planned/byPupil`
 returned no rows despite `PLANNED_VISIBLE`.
+
+## School information and the class teacher, 2026-11-02
+
+`mobile/school/info` answers with `Id`, `Topic`, `Content`, `DateAt`, `ModifiedAt`, `Availability` and
+`UnitId`. Its rows are school-wide text, so they are logged as counts only. A successful answer with
+no rows replaces the cache with none. `ModifiedAt` carries no zone and is read as Polish wall time.
+
+No field names this pupil's class teacher. `mobile/teacher/byPeriod` returned 149 rows with 25
+distinct `Description` values; 3 contain `wychowawc`, and between them they cover the whole school.
+None of the 7 `EducatorsList` names carries a marker. The app therefore shows no class teacher, only
+the educators from `EducatorsList`.
 
 ## Verified through the app, 2026-10-31
 

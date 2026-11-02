@@ -29,6 +29,7 @@ import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemotePresenceType
 import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteRoom
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubstitution
 import io.github.expressivevulcan.hebe.RemoteTimeSlot
@@ -36,7 +37,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class RemoteMappersTest {
@@ -693,5 +696,32 @@ class RemoteMappersTest {
         val other = plannedLesson.copy(id = 101, change = RemoteChange(id = 2, type = 2))
 
         assertEquals(2, listOf(plannedLesson, other).toLessonEntities(changes, ownGroup).size)
+    }
+
+    @Test
+    fun `school information keeps its text and reads its times as Polish wall time`() {
+        val row = listOf(
+            RemoteSchoolInfo(
+                id = 5,
+                topic = "Zebranie",
+                content = "W piątek",
+                date = LocalDate.of(2026, 10, 20),
+                modifiedAt = LocalDateTime.of(2026, 10, 21, 8, 30),
+            ),
+        ).toSchoolInfoEntities().single()
+
+        assertEquals(5, row.id)
+        assertEquals("Zebranie", row.topic)
+        assertEquals("W piątek", row.content)
+        assertEquals(LocalDate.of(2026, 10, 20), row.date)
+        assertEquals(Instant.parse("2026-10-21T06:30:00Z"), row.modifiedAt)
+    }
+
+    @Test
+    fun `school information with no dates leaves them null`() {
+        val row = listOf(RemoteSchoolInfo(id = 1)).toSchoolInfoEntities().single()
+
+        assertNull(row.date)
+        assertNull(row.modifiedAt)
     }
 }

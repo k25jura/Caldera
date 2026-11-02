@@ -220,6 +220,7 @@ enum class SyncDomain {
     Exams,
     LuckyNumber,
     DaysOff,
+    SchoolInfo,
 }
 
 enum class SyncFailure { Network, ServerBusy, BadResponse, DeviceNotPaired, AppUnsupported, Rejected }

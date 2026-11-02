@@ -11,6 +11,7 @@ import io.github.expressivevulcan.data.db.GradeReadEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
@@ -57,6 +58,7 @@ class VulcanRepository(
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
     private val gradeReadDao = database.gradeReadDao()
+    private val schoolInfoDao = database.schoolInfoDao()
 
     private val accountSync = AccountSync(database, remote, clock, backoff, wait, onAccountRefreshed)
     private val syncLock = Mutex()
@@ -80,6 +82,7 @@ class VulcanRepository(
     val periods: Flow<List<PeriodEntity>> = accountDao.observePeriods()
     val exams: Flow<List<ExamEntity>> = examDao.observeAll()
     val daysOff: Flow<List<DayOffEntity>> = dayOffDao.observeAll()
+    val schoolInfo: Flow<List<SchoolInfoEntity>> = schoolInfoDao.observeAll()
     val allPresenceMonths: Flow<List<PresenceMonthEntity>> = presenceMonthDao.observeAll()
 
     fun lessons(from: LocalDate, to: LocalDate): Flow<List<LessonEntity>> = lessonDao.observeBetween(from, to)
@@ -210,6 +213,7 @@ class VulcanRepository(
         luckyNumberDao.deleteAll()
         dayOffDao.deleteAll()
         presenceMonthDao.deleteAll()
+        schoolInfoDao.deleteAll()
         gradeReadDao.deleteAll()
     }
 }

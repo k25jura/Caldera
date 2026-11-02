@@ -162,6 +162,15 @@ class HebeClient(
         query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
     )
 
+    suspend fun schoolInfo(account: Account): List<RemoteSchoolInfo> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.SCHOOL_INFO_PATH,
+        serializer = RemoteSchoolInfo.serializer(),
+        cursor = RemoteSchoolInfo::id,
+        rowKey = RemoteSchoolInfo::id,
+        query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
+    )
+
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> = fetchAllPages(
         account = account,
         path = HebeProtocol.EXAMS_PATH,

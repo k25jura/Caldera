@@ -12,6 +12,7 @@ import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.LuckyNumberEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
@@ -21,6 +22,7 @@ import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -34,6 +36,7 @@ import io.github.expressivevulcan.hebe.RemoteTimeSlot
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 // Change.Type as recorded on a real account, 2026-10-30. See docs/hebe-protocol.md.
@@ -273,6 +276,19 @@ internal fun List<RemoteNote>.toBehaviourEntities(terms: List<Period>, current: 
         createdAt = date,
     )
 }
+
+/** VULCAN gives these times with no zone; its schools are Polish, so they are read as Polish wall time. */
+internal fun List<RemoteSchoolInfo>.toSchoolInfoEntities() = map {
+    SchoolInfoEntity(
+        id = it.id,
+        topic = it.topic,
+        content = it.content,
+        date = it.date,
+        modifiedAt = it.modifiedAt?.atZone(SCHOOL_ZONE)?.toInstant(),
+    )
+}
+
+private val SCHOOL_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
 
 internal fun List<RemoteExam>.toExamEntities() = map {
     ExamEntity(

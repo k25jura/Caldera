@@ -45,6 +45,19 @@ class ShellUiStateTest {
         assertNull(shellUiState(account().copy(classDisplay = null, schoolName = null), emptyList(), false).subtitle)
     }
 
+    @Test
+    fun `schoolInfoFailureRaisesNoWarning`() {
+        val state = state(
+            listOf(
+                status(SyncDomain.Grades, "2026-11-02T08:00:00Z"),
+                status(SyncDomain.SchoolInfo, null, SyncFailure.Network),
+            ),
+        )
+
+        assertNull(state.failure)
+        assertEquals(Instant.parse("2026-11-02T08:00:00Z"), state.lastSyncedAt)
+    }
+
     private fun stored(id: String, name: String, isParent: Boolean?, picture: String? = null) =
         StoredAccount(id, 1, 1, "", null, name, "3A", "$id.db", "key-$id", isParent, picture, 0)
 

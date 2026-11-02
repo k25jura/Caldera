@@ -324,6 +324,42 @@ class HebeDataEndpointsTest {
     }
 
     @Test
+    fun `school information sends only the pupil`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.schoolInfo(account)
+
+        assertEquals("$root/school/info?pupilId=777&$firstPage", server.takeRequest().target)
+    }
+
+    @Test
+    fun `school information reads its topic, content and dates`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":5,"Topic":"Zebranie","Content":"W piątek","DateAt":"2026-10-20","ModifiedAt":"2026-10-21 08:30:00",
+            "Availability":1,"UnitId":12}]""",
+        )
+
+        val row = client.schoolInfo(account).single()
+
+        assertEquals(5, row.id)
+        assertEquals("Zebranie", row.topic)
+        assertEquals("W piątek", row.content)
+        assertEquals(LocalDate.of(2026, 10, 20), row.date)
+        assertEquals(java.time.LocalDateTime.of(2026, 10, 21, 8, 30), row.modifiedAt)
+    }
+
+    @Test
+    fun `school information tolerates missing fields`() = runTest {
+        enqueueEnvelope("""[{"Id":1}]""")
+
+        val row = client.schoolInfo(account).single()
+
+        assertEquals("", row.topic)
+        assertNull(row.date)
+        assertNull(row.modifiedAt)
+    }
+
+    @Test
     fun `exams send the pupil and date range`() = runTest {
         enqueueEnvelope("[]")
 

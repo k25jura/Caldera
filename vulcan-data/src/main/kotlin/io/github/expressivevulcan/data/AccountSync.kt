@@ -42,6 +42,7 @@ internal class AccountSync(
     private val luckyNumberDao = database.luckyNumberDao()
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
+    private val schoolInfoDao = database.schoolInfoDao()
 
     /** Set once a run has exhausted its retries on the network, so the rest fail fast. */
     private var networkDown = false
@@ -100,6 +101,10 @@ internal class AccountSync(
         )
         syncDomain(SyncDomain.Exams) {
             examDao.replaceAll(remote.exams(account, startOfYear, endOfYear).toExamEntities())
+        }
+        // School-wide text, so a successful answer with no rows really does mean none.
+        syncDomain(SyncDomain.SchoolInfo) {
+            schoolInfoDao.replaceAll(remote.schoolInfo(account).toSchoolInfoEntities())
         }
         // Only missing when the first account refresh after an upgrade failed; the next one fills it.
         if (account.constituentUnit != null) {

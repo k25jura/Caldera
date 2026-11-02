@@ -7,6 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /*
@@ -202,6 +203,18 @@ data class RemoteNote(
     @SerialName("Content") val content: String? = null,
     @SerialName("Category") val category: RemoteNoteCategory? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
+)
+
+/** `Availability` and `UnitId` are left out: nothing here filters on them. */
+@Serializable
+data class RemoteSchoolInfo(
+    @SerialName("Id") val id: Int,
+    @SerialName("Topic") val topic: String = "",
+    @SerialName("Content") val content: String = "",
+    @SerialName("DateAt") @Serializable(with = HebeOptionalDateSerializer::class) val date: LocalDate? = null,
+    @SerialName("ModifiedAt")
+    @Serializable(with = HebeOptionalDateTimeSerializer::class)
+    val modifiedAt: LocalDateTime? = null,
 )
 
 @Serializable
