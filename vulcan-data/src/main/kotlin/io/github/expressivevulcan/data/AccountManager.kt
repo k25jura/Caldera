@@ -12,6 +12,8 @@ import io.github.expressivevulcan.hebe.HebeException
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -284,8 +286,9 @@ class AccountManager(
             // A registry that cannot be written must not stop the sync that found the news.
             try {
                 dao.all().firstOrNull { it.databaseName == databaseName }?.let { keepRegistryCurrent(it, fresh) }
-            } catch (e: CancellationException) {
-                throw e
+            } catch (_: CancellationException) {
+                // A closed Room database throws this from its own scope; only our own cancellation may stop the sync.
+                currentCoroutineContext().ensureActive()
             } catch (_: SQLiteException) {
             } catch (_: IllegalStateException) {
             }
