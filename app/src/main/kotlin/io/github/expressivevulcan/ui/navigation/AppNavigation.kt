@@ -181,6 +181,7 @@ private fun SignedInStack(
                             onOpenAbout = { backStack.pushIfNew(Route.About) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                             onBack = { backStack.popIfNotRoot() },
+                            pictureFailures = home.pictureFailures,
                         )
                     }
                 }

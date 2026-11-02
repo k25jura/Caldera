@@ -87,6 +87,10 @@
     <string name="account_term_ends">Term %1$d, ends %2$s</string>
     <string name="account_sync_now">Sync now</string>
     <string name="account_device">This device</string>
+    <string name="account_picture_edit">Change picture</string>
+    <string name="account_picture_choose">Choose a picture</string>
+    <string name="account_picture_remove">Remove picture</string>
+    <string name="account_picture_failed">That picture could not be used. The current one stays.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

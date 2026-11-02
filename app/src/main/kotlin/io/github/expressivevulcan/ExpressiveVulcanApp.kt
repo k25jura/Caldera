@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.expressivevulcan.data.AccountManager
+import io.github.expressivevulcan.data.AvatarStore
 import io.github.expressivevulcan.data.HebeRemote
 import io.github.expressivevulcan.data.SettingsRepository
 import io.github.expressivevulcan.data.SyncCoordinator
@@ -41,6 +42,8 @@ class AppContainer(application: Application) {
         remoteFor = { HebeRemote(Build.MODEL, it) },
         clock = clock,
     )
+
+    val avatars = AvatarStore(application, Dispatchers.IO)
 
     val settings = SettingsRepository(
         PreferenceDataStoreFactory.create { application.preferencesDataStoreFile("settings") },

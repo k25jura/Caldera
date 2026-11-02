@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.home
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
@@ -33,7 +34,9 @@ import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -66,6 +70,8 @@ sealed interface HomeEvent {
     data class ShowYear(val months: List<YearMonth>) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
     data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
+    data class ChoosePicture(val uri: Uri) : HomeEvent
+    data object RemovePicture : HomeEvent
 }
 
 class HomeViewModel(private val container: AppContainer, private val repository: VulcanRepository) : ViewModel() {
@@ -224,8 +230,43 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             is HomeEvent.ShowYear -> months.showAll(event.months)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
             is HomeEvent.MarkGradesRead -> viewModelScope.launch { repository.markGradesRead(event.ids) }
+            is HomeEvent.ChoosePicture -> choosePicture(event.uri)
+            HomeEvent.RemovePicture -> removePicture()
         }
     }
+
+    private val pictureFailed = Channel<Unit>(Channel.BUFFERED)
+
+    /** Fires when a chosen picture could not be used. The picture the account had stays. */
+    val pictureFailures: Flow<Unit> = pictureFailed.receiveAsFlow()
+
+    // The account is read once, before the slow part: a switch in the meantime must not move the picture.
+    private fun choosePicture(uri: Uri) {
+        val id = container.accounts.activeAccountId.value ?: return
+        viewModelScope.launch {
+            val previous = currentPicture(id)
+            val path = container.avatars.save(id, uri)
+            if (path == null) {
+                pictureFailed.trySend(Unit)
+            } else if (!container.accounts.setPicture(id, path)) {
+                container.avatars.delete(path)
+            } else if (previous != null && previous != path) {
+                container.avatars.delete(previous)
+            }
+        }
+    }
+
+    private fun removePicture() {
+        val id = container.accounts.activeAccountId.value ?: return
+        viewModelScope.launch {
+            val previous = currentPicture(id)
+            container.accounts.setPicture(id, null)
+            previous?.let { container.avatars.delete(it) }
+        }
+    }
+
+    private suspend fun currentPicture(id: String) =
+        container.accounts.accounts.first().firstOrNull { it.id == id }?.picturePath
 
     private data class Rows(
         val account: AccountEntity?,

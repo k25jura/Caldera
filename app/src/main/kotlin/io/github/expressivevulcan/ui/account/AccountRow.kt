@@ -13,6 +13,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,15 +30,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.GlassMenu
+import io.github.expressivevulcan.ui.components.GlassMenuItem
 import io.github.expressivevulcan.ui.components.pressScale
 import io.github.expressivevulcan.ui.shell.AccountChip
 
 private val ActiveSize = 104.dp
 private val OtherSize = 48.dp
+private val BadgeSize = 36.dp
 
 /**
  * The accounts at the top of the account page: the active one large, the others smaller, then a
  * plus. With one account only the large avatar and the plus show, and on sample data no plus.
+ * The pencil on the large avatar shows only when [canEditPicture] is set, and removing only when [hasPicture].
  */
 @Composable
 fun AccountRow(
@@ -42,6 +52,10 @@ fun AccountRow(
     canAdd: Boolean,
     onSwitch: (String) -> Unit,
     onAdd: () -> Unit,
+    canEditPicture: Boolean = false,
+    hasPicture: Boolean = false,
+    onChoosePicture: () -> Unit = {},
+    onRemovePicture: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -53,7 +67,7 @@ fun AccountRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         modifier = modifier.animateContentSize(motion.defaultSpatialSpec()),
     ) {
-        AccountAvatar(active?.initials ?: fallbackInitials, active?.picturePath, ActiveSize, Modifier.testTag("account_active"))
+        ActiveAvatar(active?.initials ?: fallbackInitials, active?.picturePath, canEditPicture, hasPicture, onChoosePicture, onRemovePicture)
         others.forEach { chip ->
             val source = remember { MutableInteractionSource() }
             AccountAvatar(
@@ -89,4 +103,50 @@ fun AccountRow(
             }
         }
     }
+}
+
+/** The large avatar. A pencil badge on it opens the menu for the picture, where the account has a row to keep it in. */
+@Composable
+private fun ActiveAvatar(
+    initials: String,
+    picturePath: String?,
+    canEdit: Boolean,
+    hasPicture: Boolean,
+    onChoose: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf(Rect.Zero) }
+    Box {
+        AccountAvatar(initials, picturePath, ActiveSize, Modifier.testTag("account_active"))
+        if (canEdit) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(BadgeSize)
+                    .onGloballyPositioned { anchor = it.boundsInRoot() }
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .testTag("account_picture_edit")
+                    .clickable(onClickLabel = stringResource(R.string.account_picture_edit), role = Role.Button) { open = true },
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_edit),
+                    stringResource(R.string.account_picture_edit),
+                    Modifier.size(18.dp),
+                    MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+    GlassMenu(
+        expanded = open,
+        anchor = anchor,
+        onDismiss = { open = false },
+        items = buildList {
+            add(GlassMenuItem(stringResource(R.string.account_picture_choose), onClick = onChoose))
+            if (hasPicture) add(GlassMenuItem(stringResource(R.string.account_picture_remove), onClick = onRemove))
+        },
+    )
 }

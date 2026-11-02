@@ -1,5 +1,9 @@
 package io.github.expressivevulcan.ui.account
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +48,8 @@ import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun AccountScreen(
@@ -54,10 +61,18 @@ fun AccountScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
+    pictureFailures: Flow<Unit> = emptyFlow(),
 ) {
     val shell = state.shell
     // Keyed on the account so a dialog for one never answers for another, whatever restores the state.
     var confirmingSignOut by rememberSaveable(shell.activeAccountId) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onEvent(HomeEvent.ChoosePicture(uri))
+    }
+    LaunchedEffect(pictureFailures) {
+        pictureFailures.collect { Toast.makeText(context, R.string.account_picture_failed, Toast.LENGTH_SHORT).show() }
+    }
 
     SubPageScaffold(stringResource(R.string.account_title), onBack, modifier) {
         LazyColumn(
@@ -65,7 +80,15 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { PupilHeader(shell, onSwitch = { onEvent(HomeEvent.SwitchAccount(it)) }, onAddAccount) }
+            item {
+                PupilHeader(
+                    shell,
+                    onSwitch = { onEvent(HomeEvent.SwitchAccount(it)) },
+                    onAddAccount = onAddAccount,
+                    onChoosePicture = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onRemovePicture = { onEvent(HomeEvent.RemovePicture) },
+                )
+            }
             item { SchoolGroup(state.term, shell.pupilNumber) }
             // Sample data has nothing to sync and no paired device.
             if (!shell.isSample) {
@@ -120,7 +143,14 @@ fun AccountScreen(
 }
 
 @Composable
-private fun PupilHeader(shell: ShellUiState, onSwitch: (String) -> Unit, onAddAccount: () -> Unit, modifier: Modifier = Modifier) {
+private fun PupilHeader(
+    shell: ShellUiState,
+    onSwitch: (String) -> Unit,
+    onAddAccount: () -> Unit,
+    onChoosePicture: () -> Unit,
+    onRemovePicture: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val resources = LocalContext.current.resources
     val roleLine = shell.roleLine(
         pupil = stringResource(R.string.account_role_pupil),
@@ -138,6 +168,11 @@ private fun PupilHeader(shell: ShellUiState, onSwitch: (String) -> Unit, onAddAc
             canAdd = !shell.isSample,
             onSwitch = onSwitch,
             onAdd = onAddAccount,
+            // Sample data has no row to keep a picture in.
+            canEditPicture = !shell.isSample && shell.accounts.any { it.id == shell.activeAccountId },
+            hasPicture = shell.accounts.firstOrNull { it.id == shell.activeAccountId }?.picturePath != null,
+            onChoosePicture = onChoosePicture,
+            onRemovePicture = onRemovePicture,
         )
         Text(shell.pupilName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         (roleLine ?: shell.subtitle)?.let {

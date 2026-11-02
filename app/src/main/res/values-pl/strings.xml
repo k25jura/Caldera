@@ -85,6 +85,10 @@
     <string name="account_term_ends">Okres %1$d, do %2$s</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_device">To urządzenie</string>
+    <string name="account_picture_edit">Zmień zdjęcie</string>
+    <string name="account_picture_choose">Wybierz zdjęcie</string>
+    <string name="account_picture_remove">Usuń zdjęcie</string>
+    <string name="account_picture_failed">Nie udało się użyć tego zdjęcia. Obecne zostaje.</string>
 
     <string name="settings_title">Ustawienia</string>
     <string name="settings_appearance">Wygląd</string>

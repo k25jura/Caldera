@@ -178,6 +178,21 @@ class AccountManagerTest {
     }
 
     @Test
+    fun setPictureStoresAndClearsThePath() = runBlocking {
+        twoAccounts()
+        val manager = manager()
+        manager.start()
+
+        assertTrue(manager.setPicture("a", "avatars/a.jpg"))
+        assertEquals("avatars/a.jpg", dao.byId("a")!!.picturePath)
+        assertNull(dao.byId("b")!!.picturePath)
+
+        assertTrue(manager.setPicture("a", null))
+        assertNull(dao.byId("a")!!.picturePath)
+        assertFalse(manager.setPicture("gone", "avatars/gone.jpg"))
+    }
+
+    @Test
     fun syncFillsRegistryDetails() = runBlocking {
         twoAccounts()
         dao.updatePicture("a", "pictures/a.jpg")

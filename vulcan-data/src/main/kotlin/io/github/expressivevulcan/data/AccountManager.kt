@@ -93,6 +93,18 @@ class AccountManager(
         }
     }
 
+    /** False when [id] has no row any more, so the caller can delete the file it just wrote. */
+    suspend fun setPicture(id: String, path: String?): Boolean = withContext(NonCancellable) {
+        lock.withLock {
+            if (dao.byId(id) == null) {
+                false
+            } else {
+                dao.updatePicture(id, path)
+                true
+            }
+        }
+    }
+
     fun repository(id: String): VulcanRepository = requireNotNull(opened[id]) { "Account $id is not open" }.repository
 
     /**
