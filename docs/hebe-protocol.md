@@ -131,6 +131,20 @@ rows, so it means something else. Joining attendance to the timetable on date an
 28 of 29. Over a whole term, only `obecność` (`●`) and `nieob. uspraw.` (`u`) appeared. Lateness,
 exemptions and school reasons have not been seen.
 
+**Trips.** Recorded through the app on 2026-11-01, logging key names and booleans only. On a
+timetable row for a trip day (2026-10-30), the trip's name sits in `Substitution.Reason`, and nowhere
+else: it was the only string field containing it. `Event` stayed null. The row has the usual keys
+(`Change`, `Substitution` with `ClassAbsence`, `Change.Type` 4) and nothing trip-specific. Attendance
+had no rows at all for that day: the term's rows ran from 2026-09-01 to 2026-10-29, so the trip day is
+absent from `mobile/lesson/byPupil` and its name cannot come from there.
+
+**Substituted lessons.** For `Change.Type` 2 rows, top-level `Subject.Id` is compared with `Subject.Id`
+on the `schedule/changes` row that has the same `Change.Id`. The two never matched: of 10 rows, 8
+differed (6 finished before 2026-11-01 and 2 upcoming) and 2 finished ones had `Subject` missing on
+one side. So both subjects are available whether the lesson is upcoming or finished, one in the
+`withchanges` row and one in the `changes` row. Which of the two is the plan was not checked, because
+that needs values.
+
 **Monthly attendance.** `perMonth` returns a row with `Month` 0 holding the term total, beside one
 row per real month, so summing the rows counts everything twice. The total's `PresencePercentage`
 equals present lessons over all marked lessons.

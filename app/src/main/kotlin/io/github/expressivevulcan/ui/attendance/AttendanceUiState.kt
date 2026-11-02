@@ -46,20 +46,48 @@ fun attendanceUiState(
     initialDate = today.coerceIn(range.start, range.endInclusive),
     today = today,
     marks = attendanceMarks(rows, daysOff),
-    days = rows.groupBy { it.date }.mapValues { (_, day) -> day.sortedBy { it.position } },
+    days = (rows + tripRows(rows, lessons, today)).groupBy { it.date }.mapValues { (_, day) -> day.sortedBy { it.position } },
     lessons = lessons.associateBy { it.date to it.position },
     monthsLoaded = monthsLoaded,
     monthsFailed = monthsFailed,
     year = year,
 )
 
+/**
+ * VULCAN shows a trip as a present lesson, though it sends no attendance for it. These rows are for display
+ * only: they stay out of [AttendanceUiState.marks] and of [attendancePercent], which read the real rows.
+ * A trip still to come is not present yet, so only those up to [today] show.
+ */
+private fun tripRows(rows: List<AttendanceEntity>, lessons: List<LessonEntity>, today: LocalDate): List<AttendanceEntity> {
+    val marked = rows.mapNotNull { row -> row.position?.let { row.date to it } }.toSet()
+    return lessons
+        .filter { it.tripName != null && it.date <= today && (it.date to it.position) !in marked }
+        .distinctBy { it.date to it.position }
+        .map { trip ->
+            AttendanceEntity(
+                id = -trip.id,
+                date = trip.date,
+                position = trip.position,
+                subjectName = trip.tripName,
+                topic = null,
+                teacherName = trip.teacherName,
+                presenceName = null,
+                presenceSymbol = null,
+                status = AttendanceStatus.Present,
+                startTime = trip.startTime,
+                endTime = trip.endTime,
+                groupName = trip.groupName,
+            )
+        }
+}
+
 /** A weekend or a day to come never reads as failed: there is nothing to have failed to load. */
 fun AttendanceUiState.pageFor(date: LocalDate): AttendancePage {
     val month = YearMonth.from(date)
     val holiday = marks[date]?.holiday
     return when {
-        date in days -> AttendancePage.Entries(days.getValue(date))
         holiday != null -> AttendancePage.Holiday(holiday)
+        date in days -> AttendancePage.Entries(days.getValue(date))
         date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY -> AttendancePage.NothingMarked
         date > today -> AttendancePage.NothingMarked
         month in monthsFailed -> AttendancePage.NotLoaded

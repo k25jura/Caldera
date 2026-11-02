@@ -15,6 +15,7 @@ data class ShellUiState(
     val lastSyncedAt: Instant?,
     val failure: SyncFailure?,
     val failureDetail: String?,
+    val pupilNumber: Int? = null,
 )
 
 // Most urgent first: what the pupil must act on outranks what will pass by itself.
@@ -48,6 +49,7 @@ fun shellUiState(account: AccountEntity, statuses: List<SyncStatusEntity>, isSyn
         subtitle = listOfNotNull(account.classDisplay, account.schoolName).joinToString(" · ").ifEmpty { null },
         isSample = account.isSample,
         isSyncing = isSyncing,
+        pupilNumber = account.pupilNumber,
         lastSyncedAt = oldestSync(shown),
         failure = worst?.failure,
         failureDetail = worst?.failureDetail,

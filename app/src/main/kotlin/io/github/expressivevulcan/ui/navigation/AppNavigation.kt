@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -23,9 +24,6 @@ import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
-import io.github.expressivevulcan.ui.grades.BehaviourScreen
-import io.github.expressivevulcan.ui.grades.SubjectScreen
-import io.github.expressivevulcan.ui.grades.subjectUiState
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
 import io.github.expressivevulcan.ui.pairing.PairingScreen
@@ -41,12 +39,6 @@ sealed interface Route : NavKey {
     data object Home : Route
 
     @Serializable
-    data class Subject(val name: String) : Route
-
-    @Serializable
-    data object Behaviour : Route
-
-    @Serializable
     data object Account : Route
 
     @Serializable
@@ -56,9 +48,12 @@ sealed interface Route : NavKey {
     data object About : Route
 }
 
-/** Pairing replaces everything when no pupil is stored, and the stack takes over once one is. */
+/**
+ * Pairing replaces everything when no pupil is stored, and the stack takes over once one is.
+ * [onReady] fires when there is something to show: the pairing form, or Home with its first data.
+ */
 @Composable
-fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier) {
+fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier, onReady: () -> Unit = {}) {
     val appViewModel: AppViewModel = viewModel(
         factory = viewModelFactory { initializer { AppViewModel(container.repository) } },
     )
@@ -73,14 +68,15 @@ fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier) {
                 factory = viewModelFactory { initializer { PairingViewModel(container.repository) } },
             )
             val state by pairing.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { onReady() }
             PairingScreen(state, pairing::onEvent, modifier)
         }
-        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, modifier)
+        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, onReady, modifier)
     }
 }
 
 @Composable
-private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifier = Modifier) {
+private fun SignedInStack(container: AppContainer, visit: Int, onReady: () -> Unit, modifier: Modifier = Modifier) {
     val home: HomeViewModel = viewModel(
         key = "home-$visit",
         factory = viewModelFactory { initializer { HomeViewModel(container) } },
@@ -88,6 +84,10 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
     val state by home.state.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(Route.Home)
     val motion = MaterialTheme.motionScheme
+
+    LaunchedEffect(state != null) {
+        if (state != null) onReady()
+    }
 
     LifecycleStartEffect(home) {
         home.onAppOpened()
@@ -116,20 +116,7 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
                         state = it,
                         onEvent = home::onEvent,
                         onOpenAccount = { backStack.pushIfNew(Route.Account) },
-                        onOpenSubject = { name -> backStack.pushIfNew(Route.Subject(name)) },
-                        onOpenBehaviour = { backStack.pushIfNew(Route.Behaviour) },
                     ) }
-            }
-            entry<Route.Subject> { route ->
-                state?.let {
-                    SubjectScreen(
-                        state = subjectUiState(route.name, it.grades.subjects.flatMap { subject -> subject.grades }, it.allGrades, it.grades.results),
-                        onBack = { backStack.popIfNotRoot() },
-                    )
-                }
-            }
-            entry<Route.Behaviour> {
-                state?.let { BehaviourScreen(it.grades.behaviour, onBack = { backStack.popIfNotRoot() }) }
             }
             entry<Route.Account> {
                 state?.let {

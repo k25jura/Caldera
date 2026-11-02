@@ -1,14 +1,18 @@
 package io.github.expressivevulcan.ui.navigation
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -16,6 +20,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
+import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -38,12 +44,22 @@ class AppNavigationTest {
         }
     }
 
+    /** Today's title is the date, so it is compared with the phone's own rendering of it. */
+    private fun assertTodayTitle() {
+        val locale = compose.activity.resources.configuration.locales[0]
+        compose.waitUntil(WAIT_MILLIS) {
+            // Read the date on every try, so a midnight during the wait can't strand the test on yesterday.
+            val date = weekdayDayMonth(LocalDate.now(), locale).replaceFirstChar { it.titlecase(locale) }
+            runCatching { compose.onNodeWithTag("page_title").assertTextEquals(date) }.isSuccess
+        }
+    }
+
     @Before
     fun loadSamplePupil() {
         runBlocking {
             ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container.repository.loadSampleData()
         }
-        assertTitle(R.string.tab_today)
+        assertTodayTitle()
     }
 
     @After
@@ -75,7 +91,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun aSubjectOpensAndBackReturns() {
+    fun aSubjectExpandsInPlace() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
@@ -83,21 +99,24 @@ class AppNavigationTest {
         compose.waitUntil(WAIT_MILLIS) {
             compose.onAllNodesWithText("Praca domowa").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("page_title").assertTextEquals("Matematyka")
 
-        Espresso.pressBack()
+        compose.onNodeWithText("Praca domowa").assertIsDisplayed()
         assertTitle(R.string.tab_grades)
     }
 
     @Test
-    fun behaviourOpensAndBackReturns() {
+    fun behaviourExpandsInPlace() {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 
-        compose.onNodeWithText(text(R.string.grades_behaviour)).performClick()
-        assertTitle(R.string.grades_behaviour)
+        val prefix = text(R.string.grades_behaviour_total).substringBefore("%")
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText(prefix, substring = true))
+        compose.onNodeWithText(prefix, substring = true).performClick()
+        compose.waitForIdle()
 
-        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        list.performScrollToNode(hasText("Punkty na początek semestru", substring = true))
+        compose.onNodeWithText("Punkty na początek semestru", substring = true).assertIsDisplayed()
         assertTitle(R.string.tab_grades)
     }
 
@@ -109,7 +128,7 @@ class AppNavigationTest {
         compose.waitForIdle()
 
         compose.onNodeWithContentDescription(text(R.string.tab_today)).performClick()
-        assertTitle(R.string.tab_today)
+        assertTodayTitle()
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
         assertTitle(R.string.tab_grades)
 

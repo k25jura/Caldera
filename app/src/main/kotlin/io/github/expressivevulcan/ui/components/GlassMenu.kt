@@ -109,7 +109,7 @@ fun GlassMenu(expanded: Boolean, anchor: Rect, onDismiss: () -> Unit, items: Lis
                     }
                     .widthIn(min = MenuMinWidth, max = MenuMaxWidth),
             ) {
-                Column(Modifier.width(IntrinsicSize.Max).padding(6.dp)) {
+                Column(Modifier.width(IntrinsicSize.Max).padding(6.dp).widthIn(min = MenuMinWidth - 12.dp)) {
                     items.forEach { item ->
                         MenuRow(
                             item = item,

@@ -152,6 +152,12 @@ private fun RemoteLesson.toEntities(detail: RemoteScheduleChange?): List<LessonE
         ).firstOrNull { !it.isNullOrBlank() },
         changeGroup = (detail?.distribution ?: change?.distribution)?.name,
         changeId = lesson.change?.id ?: change?.id ?: 0,
+        // `withchanges` holds the plan and `schedule/changes` the replacement.
+        plannedSubject = lesson.subject?.name?.takeIf {
+            status == LessonStatus.Substituted && detail?.subject?.name.let { replacement -> replacement != null && replacement != it }
+        },
+        // The trip's name travels only in the reason of a class absence.
+        tripName = change?.reason?.takeIf { lesson.isClassAbsence() && it.isNotBlank() },
     )
     val hasDestination = change?.changeDate != null || change?.timeSlot != null
     return if (status == LessonStatus.Moved && hasDestination) {
@@ -172,6 +178,8 @@ private fun LessonEntity.movedTo(newDate: LocalDate, slot: RemoteTimeSlot?) = co
     position = slot?.position ?: 0,
     status = LessonStatus.MovedHere,
 )
+
+private fun RemoteLesson.isClassAbsence() = (change?.type ?: substitution?.change?.type) == CHANGE_CLASS_ABSENT
 
 // The top level is read first, and the type before ClassAbsence: a split lesson's rows share one
 // substitution, so its flags can belong to the other row.

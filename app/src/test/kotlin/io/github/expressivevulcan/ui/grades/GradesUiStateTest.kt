@@ -1,10 +1,17 @@
 package io.github.expressivevulcan.ui.grades
 
+import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.grade
+import io.github.expressivevulcan.ui.TODAY
+import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.lesson
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -35,7 +42,6 @@ class GradesUiStateTest {
         val summary = gradesUiState(emptyList(), behaviour = rows).behaviour!!
 
         assertEquals(260, summary.total)
-        assertEquals(listOf("230p", "10p", "10p"), summary.latest)
         assertEquals(4, summary.rows.size)
     }
 
@@ -52,7 +58,52 @@ class GradesUiStateTest {
         val results = gradesUiState(emptyList(), summaries = summaries).results
 
         assertEquals(listOf("Biologia", "Fizyka"), results.map { it.subject })
-        assertEquals(TermResult("Fizyka", "5", null, 4.5), results.last())
+        assertEquals(TermResult("Fizyka", "5", null), results.last())
+    }
+
+    private val september = PeriodEntity(1, 1, true, TODAY.minusDays(30), TODAY.plusDays(30))
+
+    private fun planned(id: Int, subject: String, date: LocalDate = TODAY, status: LessonStatus = LessonStatus.Planned) =
+        lesson(id, date = date, status = status).copy(subjectName = subject)
+
+    @Test
+    fun `term results list subjects with no summary`() {
+        val summaries = listOf(TermSummaryEntity(1, 1, "Fizyka", 0, "5", "5", null))
+        val grades = listOf(grade(1, subject = "Chemia"))
+        val lessons = listOf(planned(1, "Plastyka"))
+
+        val results = gradesUiState(grades, listOf(september), september, summaries, lessons = lessons).results
+
+        assertEquals(
+            listOf(TermResult("Fizyka", "5", "5"), TermResult("Chemia", null, null), TermResult("Plastyka", null, null)),
+            results,
+        )
+    }
+
+    @Test
+    fun `term results ignore cancelled and out of term lessons`() {
+        val lessons = listOf(
+            planned(1, "Wycieczka do Krakowa", status = LessonStatus.Cancelled),
+            planned(2, "Historia", date = TODAY.plusDays(90)),
+            planned(3, "Geografia", date = TODAY.minusDays(90)),
+        )
+
+        val results = gradesUiState(emptyList(), listOf(september), september, lessons = lessons).results
+
+        assertEquals(emptyList<TermResult>(), results)
+    }
+
+    @Test
+    fun `summary subjects keep their order with extras after them`() {
+        val summaries = listOf(
+            TermSummaryEntity(1, 1, "Zoologia", 0, null, null, null),
+            TermSummaryEntity(1, 2, "Biologia", 1, null, null, null),
+        )
+        val lessons = listOf(planned(1, "Łacina"), planned(2, "Chemia"), planned(3, "Zoologia"))
+
+        val results = gradesUiState(emptyList(), listOf(september), september, summaries, lessons = lessons).results
+
+        assertEquals(listOf("Zoologia", "Biologia", "Chemia", "Łacina"), results.map { it.subject })
     }
 
     @Test
@@ -166,5 +217,57 @@ class GradesUiStateTest {
 
         assertEquals(4, preview.shown.size)
         assertEquals(0, preview.hiddenCount)
+    }
+
+    @Test
+    fun `grade from six days ago is unread`() =
+        assertTrue(grade(1, createdAt = TODAY.minusDays(6)).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `grade from seven days ago counts as read`() =
+        assertFalse(grade(1, createdAt = TODAY.minusDays(7)).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `grade in the read set is not unread`() =
+        assertFalse(grade(1).isUnread(setOf(1), TODAY))
+
+    @Test
+    fun `grade with no date counts as read`() =
+        assertFalse(grade(1, createdAt = null).isUnread(emptySet(), TODAY))
+
+    @Test
+    fun `subject lists its unread grades`() {
+        val subject = gradesUiState(listOf(grade(1), grade(2), grade(3, createdAt = TODAY.minusDays(30))), read = setOf(2), today = TODAY)
+            .subjects.single()
+
+        assertEquals(setOf(1), subject.unread)
+    }
+
+    @Test
+    fun `subject carries its year average`() {
+        val termGrades = listOf(grade(2, "Fizyka", value = 4.0))
+        val yearGrades = listOf(grade(1, "Fizyka", value = 6.0), grade(2, "Fizyka", value = 4.0))
+
+        val subject = gradesUiState(termGrades, allGrades = yearGrades).subjects.single()
+
+        assertEquals(4.0, subject.average!!, 0.0001)
+        assertEquals(5.0, subject.yearAverage!!, 0.0001)
+    }
+
+    @Test
+    fun `an open subject splits its neighbours into two groups`() {
+        val positions = List(5) { subjectPosition(it, 5, open = 2) }
+
+        assertEquals(
+            listOf(RowPosition.First, RowPosition.Last, RowPosition.Middle, RowPosition.First, RowPosition.Last),
+            positions,
+        )
+    }
+
+    @Test
+    fun `nothing open keeps one group`() {
+        assertEquals(RowPosition.First, subjectPosition(0, 3, open = -1))
+        assertEquals(RowPosition.Middle, subjectPosition(1, 3, open = -1))
+        assertEquals(RowPosition.Last, subjectPosition(2, 3, open = -1))
     }
 }

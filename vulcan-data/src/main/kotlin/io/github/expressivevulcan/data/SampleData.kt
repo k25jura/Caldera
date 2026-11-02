@@ -126,12 +126,14 @@ internal class SampleData(private val today: LocalDate) {
             val subjects = TIMETABLE[date.dayOfWeek.value - 1]
             subjects.forEachIndexed { index, subject ->
                 val start = FIRST_LESSON.plusMinutes(index * LESSON_SLOT_MINUTES)
+                // VULCAN sends a trip as a cancelled slot, with the trip's name as the reason.
+                val trip = dayOffset == 0 && index == SAMPLE_TRIP_SLOT
                 val status = when (date.dayOfWeek to index) {
                     DayOfWeek.TUESDAY to 1 -> LessonStatus.Substituted
                     DayOfWeek.WEDNESDAY to 3 -> LessonStatus.Cancelled
                     DayOfWeek.THURSDAY to 2 -> LessonStatus.Moved
                     DayOfWeek.FRIDAY to 1 -> LessonStatus.MovedHere
-                    else -> LessonStatus.Planned
+                    else -> if (trip) LessonStatus.Cancelled else LessonStatus.Planned
                 }
                 add(
                     LessonEntity(
@@ -153,6 +155,7 @@ internal class SampleData(private val today: LocalDate) {
                         changeGroup = if (status == LessonStatus.Cancelled) "Grupa 1" else null,
                         movedTo = date.plusDays(1).takeIf { status == LessonStatus.Moved },
                         movedFrom = date.minusDays(1).takeIf { status == LessonStatus.MovedHere },
+                        tripName = "Wycieczka do Krakowa".takeIf { trip },
                     ),
                 )
             }
@@ -220,6 +223,8 @@ internal class SampleData(private val today: LocalDate) {
         const val LESSON_SLOT_MINUTES = 55L
         const val ATTENDANCE_DAYS_BACK = 14
         const val ATTENDANCE_LESSONS_PER_DAY = 4
+        /** After the lessons that have attendance, so the trip shows without a real row. */
+        const val SAMPLE_TRIP_SLOT = 4
         val FIRST_LESSON: LocalTime = LocalTime.of(8, 0)
         val SCHOOL_DAYS = setOf(
             DayOfWeek.MONDAY,

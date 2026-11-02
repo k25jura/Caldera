@@ -1,5 +1,7 @@
 package io.github.expressivevulcan.ui.calendar
 
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -19,16 +21,24 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.ui.theme.AppSpring
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private const val DAYS_IN_WEEK = 7
 
 enum class CalendarPaging { Day, Week }
 
@@ -60,6 +70,7 @@ fun CalendarPage(
     contentPadding: PaddingValues,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    pickDays: Boolean = true,
     page: @Composable (date: LocalDate, padding: PaddingValues) -> Unit,
 ) {
     val unit = if (paging == CalendarPaging.Day) ChronoUnit.DAYS else ChronoUnit.WEEKS
@@ -70,15 +81,29 @@ fun CalendarPage(
 
     // Pages count from the range's start, so a new start needs a new pager or the day would shift.
     val pager = key(first) { rememberPagerState(initialPage = pageOf(calendar.selected)) { pageCount } }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val spec = AppSpring.page<Float>()
     val direction = LocalLayoutDirection.current
     val top = contentPadding.calculateTopPadding()
     // A count, because a tap during a slide starts the new jump before the old one's finally runs.
     var jumps by remember { mutableIntStateOf(0) }
+    // Drags of the calendar itself, which reach the pager as raw deltas and so aren't scrolls to it.
+    var holds by remember { mutableIntStateOf(0) }
+    // The day a scroll passed through, which the scroll owns and nothing should jump to.
+    var stepped by remember { mutableStateOf<LocalDate?>(null) }
+    // Where a day pager sat when the calendar's drag began. The drag moves a whole week, so for its
+    // length the pages beside this one stand in for the days it would land on.
+    var weekDrag by remember { mutableStateOf<Int?>(null) }
+    var standIns by remember { mutableStateOf(emptyMap<Int, LocalDate>()) }
+    // A week chosen in the open month. The sheet folds onto it, so the week line stays out of the page's slide.
+    var pickedInSheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
+    fun position() = pager.currentPage + pager.currentPageOffsetFraction
+    fun fingerOwned() = (pager.isScrollInProgress || holds > 0) && jumps == 0
 
     // Waits for every scroll to end, because a finger can stop a jump on the page it started from.
     LaunchedEffect(pager, first) {
-        snapshotFlow { Triple(pager.isScrollInProgress, jumps, pager.settledPage) }.collect { (scrolling, active, settled) ->
+        snapshotFlow { Triple(pager.isScrollInProgress || holds > 0, jumps, pager.settledPage) }.collect { (scrolling, active, settled) ->
             if (scrolling || active > 0) return@collect
             when {
                 paging == CalendarPaging.Day -> calendar.select(dateOf(settled))
@@ -86,16 +111,31 @@ fun CalendarPage(
             }
         }
     }
+    // Quick swipes pile up before any of them settles, and the selection has to keep up with them.
+    LaunchedEffect(pager, first) {
+        snapshotFlow { if (fingerOwned() && standIns.isEmpty()) pagerStep(position(), pageOf(calendar.selected)) else null }.collect { page ->
+            if (page == null) return@collect
+            val landing = if (paging == CalendarPaging.Day) dateOf(page) else weekLanding(dateOf(page), today, range)
+            landing?.let {
+                stepped = it
+                calendar.select(it)
+            }
+        }
+    }
     LaunchedEffect(pager, calendar.selected) {
+        if (calendar.selected == stepped && fingerOwned()) return@LaunchedEffect
         val target = pageOf(calendar.selected)
         // The offset counts too: a slide cut short in its first half is still on the page it left.
         if (target == pager.currentPage && pager.currentPageOffsetFraction == 0f) return@LaunchedEffect
         jumps++
+        pickedInSheet = calendar.expansion.value > 0f
         try {
-            if (target != pager.currentPage) pager.scrollToPage(pageJump(pager.currentPage, target))
+            // A neighbour needs no snap, which would also pull a held page out from under the finger.
+            if (abs(target - pager.currentPage) > 1) pager.scrollToPage(pageJump(pager.currentPage, target))
             pager.animateScrollToPage(target, animationSpec = spec)
         } finally {
             jumps--
+            if (jumps == 0) pickedInSheet = false
         }
     }
 
@@ -113,6 +153,102 @@ fun CalendarPage(
         if (newDay || untouched) calendar.select(initialDate)
     }
 
+    fun mondayPage() = unit.between(first, weekOf(calendar.selected).first()).toInt()
+
+    // A day pager can't show a week change that lands mid-week, because it snaps there past the edge.
+    val weekCarried: () -> Boolean = remember(pager, pageCount) {
+        {
+            val monday = mondayPage()
+            val sunday = monday + DAYS_IN_WEEK - 1
+            val page = pageOf(calendar.selected)
+            val at = position()
+            paging == CalendarPaging.Week || holds > 0 || at >= monday && at <= sunday || at < monday && page == monday ||
+                at > sunday && page == sunday
+        }
+    }
+    val weekOffset: () -> Float = remember(pager, pageCount) {
+        {
+            when {
+                pickedInSheet -> 0f
+                paging == CalendarPaging.Week ->
+                    pagerWeekOffset(pager.currentPage, pager.currentPageOffsetFraction, pageOf(calendar.selected))
+                weekDrag != null -> position() - (weekDrag ?: 0)
+                holds > 0 -> 0f
+                weekCarried() -> mondayPage().let { monday ->
+                    pagerDayOffset(pager.currentPage, pager.currentPageOffsetFraction, monday, monday + DAYS_IN_WEEK - 1)
+                }
+                else -> 0f
+            }
+        }
+    }
+    // The same motion as a swipe of the page, and the only one a closed calendar has.
+    val pageDrag = remember(pager, first, pageCount, threshold, paging, today, range) {
+        var from = 0f
+        PageDrag(
+            start = {
+                pager.stopScroll()
+                holds++
+                if (paging == CalendarPaging.Day) {
+                    val page = position().roundToInt()
+                    pager.scrollToPage(page)
+                    weekDrag = page
+                    standIns = listOf(-1, 1).mapNotNull { side ->
+                        weekTarget(calendar.selected, side, today, range)?.let { page + side to it }
+                    }.toMap()
+                }
+                from = position()
+            },
+            move = { delta ->
+                val held = weekDrag
+                // A week has nowhere to go past the year's ends, however many days are left.
+                val allowed = if (held == null) {
+                    -delta
+                } else {
+                    val lowest = if (held - 1 in standIns) held - 1f else held.toFloat()
+                    val highest = if (held + 1 in standIns) held + 1f else held.toFloat()
+                    val size = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+                    ((position() - delta / size).coerceIn(lowest, highest) - position()) * size
+                }
+                pager.dispatchRawDelta(allowed)
+            },
+            stop = { velocity ->
+                scope.launch {
+                    try {
+                        val at = position()
+                        val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+                        val travel = (at - from) * pageSize
+                        val start = from.roundToInt()
+                        val forward = if (travel != 0f) travel > 0 else velocity < 0
+                        val moved = abs(travel) > threshold || abs(velocity) > FLING_VELOCITY
+                        val next = (if (moved) start + (if (forward) 1 else -1) else start).coerceIn(0, pageCount - 1)
+                        val target = if (weekDrag != null && next !in standIns) start else next
+                        // By hand, because animateScrollToPage drops the finger's speed.
+                        pager.scroll {
+                            var scrolled = 0f
+                            animate(0f, (target - at) * pageSize, -velocity, spec) { value, _ ->
+                                scrolled += scrollBy(value - scrolled)
+                            }
+                        }
+                        val landing = standIns[target]
+                        weekDrag = null
+                        if (landing != null) {
+                            // The page on show already holds this day, so moving under it changes nothing.
+                            stepped = landing
+                            calendar.select(landing)
+                            pager.scrollToPage(pageOf(landing))
+                        } else {
+                            pager.scrollToPage(target)
+                        }
+                    } finally {
+                        weekDrag = null
+                        standIns = emptyMap()
+                        holds--
+                    }
+                }
+            },
+        )
+    }
+
     MorphingCalendar(
         state = calendar,
         marks = marks,
@@ -120,13 +256,17 @@ fun CalendarPage(
         today = today,
         onMonthShown = onMonthShown,
         modifier = Modifier.padding(top = top),
+        pickDays = pickDays,
+        weekOffset = weekOffset,
+        weekCarried = weekCarried,
+        pageDrag = pageDrag,
     )
     HorizontalPager(
         state = pager,
         modifier = modifier.fillMaxSize().padding(top = top + CalendarClosedHeight).clipToBounds(),
     ) { index ->
         page(
-            dateOf(index),
+            standIns[index] ?: dateOf(index),
             PaddingValues(
                 start = contentPadding.calculateStartPadding(direction),
                 end = contentPadding.calculateEndPadding(direction),

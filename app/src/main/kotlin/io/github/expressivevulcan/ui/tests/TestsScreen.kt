@@ -32,6 +32,7 @@ import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.TestSheet
 import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.theme.testTypeColor
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -57,6 +58,7 @@ fun TestsScreen(
         contentPadding = contentPadding,
         onMonthShown = onMonthShown,
         modifier = modifier,
+        pickDays = false,
     ) { monday, padding ->
         WeekPage(
             monday = monday,
@@ -112,7 +114,8 @@ private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (ExamEntit
         position = rowPosition(index, count),
         onClick = { onOpen(exam, bounds.value) },
         title = exam.subjectName,
-        subtitle = listOf(exam.type, exam.description).filter { it.isNotBlank() }.joinToString(": ").ifEmpty { null },
+        titleColor = testTypeColor(exam.type),
+        subtitle = exam.description.ifBlank { null },
         modifier = Modifier.trackBounds(bounds),
     )
 }

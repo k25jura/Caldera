@@ -898,4 +898,31 @@ class VulcanRepositoryTest {
 
         assertEquals(LessonStatus.Planned, repository.lessons(day, day).first().single().status)
     }
+
+    @Test
+    fun readMarksSurviveAGradeSync() = runBlocking {
+        remote.gradesAnswer = { listOf(grade(1), grade(2)) }
+        paired()
+        repository.sync()
+
+        repository.markGradesRead(listOf(1))
+        remote.gradesAnswer = { listOf(grade(2)) }
+        repository.sync()
+        assertEquals(listOf(2), gradeIds())
+
+        remote.gradesAnswer = { listOf(grade(1), grade(2)) }
+        repository.sync()
+
+        assertEquals(setOf(1), repository.readGrades.first())
+    }
+
+    @Test
+    fun signOutClearsReadMarks() = runBlocking {
+        paired()
+        repository.markGradesRead(listOf(1, 2))
+
+        repository.signOut()
+
+        assertEquals(emptySet<Int>(), repository.readGrades.first())
+    }
 }

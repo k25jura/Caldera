@@ -62,6 +62,7 @@
 
     <string name="account_title">Account</string>
     <string name="account_term">Current term</string>
+    <string name="account_journal_number">Journal number</string>
     <string name="account_term_value">Term %1$d</string>
     <string name="account_term_ends">Term %1$d, ends %2$s</string>
     <string name="account_sync_now">Sync now</string>
@@ -93,7 +94,6 @@
 
     <string name="grades_empty">No grades this term yet.</string>
     <string name="grades_calculated">Calculated average</string>
-    <string name="grades_subject_average">Average %1$s</string>
     <string name="grades_weight">Weight %1$s</string>
     <string name="grades_more">+%1$d</string>
 
@@ -101,7 +101,9 @@
     <string name="timetable_month_failed">Couldn\'t load this month</string>
     <string name="lesson_cancelled">Cancelled</string>
     <string name="lesson_changed">Changed</string>
-    <string name="lesson_substituted">Substituted</string>
+    <string name="lesson_substituted">Substitution</string>
+    <string name="lesson_substituted_for">Substitution for %1$s</string>
+    <string name="lesson_replaced">Replaced %1$s</string>
     <string name="lesson_moved">Moved</string>
     <string name="lesson_moved_here">Moved here</string>
     <string name="lesson_time">%1$s–%2$s</string>
@@ -123,6 +125,7 @@
     <string name="lesson_planned">Planned</string>
     <string name="lesson_took_place">Took place</string>
     <string name="lesson_finished">Finished</string>
+    <string name="detail_topic">Topic</string>
     <string name="detail_time">Time</string>
     <string name="detail_status">Status</string>
     <string name="detail_reason">Reason</string>
@@ -148,20 +151,23 @@
     <string name="grades_may_differ">May count differently</string>
     <string name="grades_view_grades">Grades</string>
     <string name="grades_view_results">Term results</string>
-    <string name="grades_result_line">Proposed: %1$s, final: %2$s, average: %3$s</string>
+    <string name="grades_subject">Subject</string>
     <string name="grades_no_value">–</string>
-    <string name="grades_behaviour">Behaviour</string>
-    <string name="grades_behaviour_total">%1$d points</string>
+    <string name="grades_behaviour_total">Behaviour: %1$d</string>
     <string name="grades_term_average">Term average</string>
     <string name="grades_year_average">Year average</string>
+    <string name="row_expanded">Expanded</string>
+    <string name="row_collapsed">Collapsed</string>
     <string name="grades_was">was %1$s</string>
     <string name="grades_proposed">Proposed</string>
     <string name="grades_final">Final</string>
     <string name="today_current">%1$s, current lesson:</string>
-    <string name="today_next">%1$s, next lesson:</string>
+    <string name="today_next_class">Next class, %1$s</string>
+    <string name="today_mark_all_read">Mark all read</string>
     <string name="today_finished">%1$s, no more lessons</string>
     <string name="today_no_lessons">%1$s, no lessons</string>
     <string name="today_lucky_number">Lucky number</string>
+    <string name="today_lucky_yours">You\'re lucky!</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Lessons</string>
     <string name="today_chip_tests">Tests</string>

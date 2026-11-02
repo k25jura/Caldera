@@ -38,21 +38,29 @@ fun lessonTimeRoom(lesson: LessonEntity): String? {
     return if (time != null && room != null) stringResource(R.string.lesson_time_room, time, room) else time ?: room
 }
 
-/** Null for a lesson running as planned. */
+/**
+ * Null for a lesson running as planned, for a trip, and for a substitution that is already [isFinished],
+ * which VULCAN shows like any other lesson.
+ */
 @Composable
 @ReadOnlyComposable
-fun lessonStatusLine(lesson: LessonEntity): String? {
+fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String? {
+    if (lesson.tripName != null) return null
     val label = when (lesson.status) {
         LessonStatus.Planned -> return null
-        LessonStatus.Cancelled -> R.string.lesson_cancelled
-        LessonStatus.Substituted -> R.string.lesson_substituted
-        LessonStatus.Moved -> R.string.lesson_moved
-        LessonStatus.MovedHere -> R.string.lesson_moved_here
-        LessonStatus.Changed -> R.string.lesson_changed
+        LessonStatus.Cancelled -> stringResource(R.string.lesson_cancelled)
+        LessonStatus.Substituted -> when {
+            isFinished -> return null
+            lesson.plannedSubject != null -> stringResource(R.string.lesson_substituted_for, lesson.plannedSubject.orEmpty())
+            else -> stringResource(R.string.lesson_substituted)
+        }
+        LessonStatus.Moved -> stringResource(R.string.lesson_moved)
+        LessonStatus.MovedHere -> stringResource(R.string.lesson_moved_here)
+        LessonStatus.Changed -> stringResource(R.string.lesson_changed)
     }
     val otherDate = lesson.movedTo ?: lesson.movedFrom
     return listOfNotNull(
-        stringResource(label),
+        label,
         otherDate?.let { shortDate(it) },
         lesson.changeGroup,
         lesson.note,
@@ -64,11 +72,20 @@ fun lessonStatusLine(lesson: LessonEntity): String? {
 fun shortDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale()))
 
+private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
+
+/** Day and month as `02.11`, for rows whose year is obvious. */
+fun dayMonth(date: LocalDate): String = date.format(DAY_MONTH)
+
 fun monthTitle(month: YearMonth, locale: Locale): String =
     DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month).replaceFirstChar { it.titlecase(locale) }
 
 fun dayDescription(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+
+/** Weekday, day and month with no year, as `Sunday 1 November`, short enough for the top bar at large text. */
+fun weekdayDayMonth(date: LocalDate, locale: Locale): String =
+    date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
 
 @Composable
 @ReadOnlyComposable

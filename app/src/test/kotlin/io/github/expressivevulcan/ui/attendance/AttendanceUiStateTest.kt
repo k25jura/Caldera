@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.attendance
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.ui.TODAY
@@ -186,6 +187,47 @@ class AttendanceUiStateTest {
     }
 
     @Test
+    fun `present comes from the month's rows`() {
+        val rows = List(3) { presence(it + 1, AttendanceStatus.Present, LocalDate.of(2026, 10, 5)) }
+        val month = attendanceYear(listOf(month(10)), term, null, rows, year, setOf(YearMonth.of(2026, 10))).months.single()
+
+        assertEquals(3, month.present)
+    }
+
+    @Test
+    fun `a month not loaded yet has an unknown present count, and so has the total`() {
+        val state = attendanceYear(listOf(month(10), month(9)), term, null, emptyList(), year, setOf(YearMonth.of(2026, 10)))
+
+        assertEquals(listOf(0, null), state.months.map { it.present })
+        assertNull(state.total.present)
+    }
+
+    @Test
+    fun `only a month past New Year shows its year`() {
+        val state = attendanceYear(listOf(month(1), month(12)), term, null, emptyList(), LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 6, 30))
+
+        assertEquals(listOf(2027, null), state.months.map { it.yearShown })
+    }
+
+    @Test
+    fun `the total adds every month`() {
+        val total = AttendanceYear(null, listOf(AttendanceMonth(9, 3, 2, 1, 4, 10), AttendanceMonth(10, 1, 1, 0, 2, 20))).total
+
+        assertEquals(AttendanceMonth(0, 4, 3, 1, 6, 30), total)
+    }
+
+    @Test
+    fun `the months so far stop at today and at the year's end`() {
+        val range = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 6, 30)
+
+        assertEquals(
+            listOf(YearMonth.of(2026, 9), YearMonth.of(2026, 10), YearMonth.of(2026, 11)),
+            monthsSoFar(range, LocalDate.of(2026, 11, 2)),
+        )
+        assertEquals(YearMonth.of(2027, 6), monthsSoFar(range, LocalDate.of(2027, 8, 1)).last())
+    }
+
+    @Test
     fun `a month number the calendar doesn't have is left out`() =
         assertEquals(listOf(9), attendanceYear(listOf(month(9), month(13)), term, null).months.map { it.month })
 
@@ -196,5 +238,62 @@ class AttendanceUiStateTest {
 
         assertEquals(lesson, state.lessonFor(presence(3, AttendanceStatus.Present)))
         assertNull(state.lessonFor(presence(4, AttendanceStatus.Present)))
+    }
+
+    private val trip = lesson(5, status = LessonStatus.Cancelled, tripName = "Wycieczka")
+
+    private fun withTrip(rows: List<AttendanceEntity> = emptyList()) =
+        attendanceUiState(rows, listOf(trip), emptyList(), year, TODAY, emptySet(), emptySet())
+
+    @Test
+    fun `a trip shows as a present row named after the trip`() {
+        val row = (withTrip().pageFor(TODAY) as AttendancePage.Entries).rows.single()
+
+        assertEquals("Wycieczka", row.subjectName)
+        assertEquals(AttendanceStatus.Present, row.status)
+        assertEquals(5, row.position)
+    }
+
+    @Test
+    fun `a trip on a day to come shows nothing`() {
+        val future = lesson(5, TODAY.plusDays(1), status = LessonStatus.Cancelled, tripName = "Wycieczka")
+        val state = attendanceUiState(emptyList(), listOf(future), emptyList(), year, TODAY, emptySet(), emptySet())
+
+        assertEquals(AttendancePage.NothingMarked, state.pageFor(TODAY.plusDays(1)))
+    }
+
+    @Test
+    fun `a holiday shows its name over a trip on the same day`() {
+        val holiday = DayOffEntity(1, "Wszystkich Świętych", TODAY, TODAY)
+        val state = attendanceUiState(emptyList(), listOf(trip), listOf(holiday), year, TODAY, emptySet(), emptySet())
+
+        assertEquals(AttendancePage.Holiday("Wszystkich Świętych"), state.pageFor(TODAY))
+    }
+
+    @Test
+    fun `trip rows don't count towards totals`() {
+        val state = withTrip(listOf(presence(1, AttendanceStatus.Absent)))
+        val rows = (state.pageFor(TODAY) as AttendancePage.Entries).rows
+
+        assertEquals(listOf(1, 5), rows.map { it.position })
+        assertEquals(AttendanceStatus.Absent, state.marks.getValue(TODAY).attendance)
+        assertEquals(listOf(AttendanceStatus.Absent), state.legend(YearMonth.from(TODAY)))
+        assertEquals(0.0, attendancePercent(listOf(presence(1, AttendanceStatus.Absent), presence(2, AttendanceStatus.Absent)))!!, 0.001)
+        assertNull(withTrip().marks[TODAY]?.attendance)
+    }
+
+    @Test
+    fun `a real attendance row wins over a trip in the same slot`() {
+        val rows = (withTrip(listOf(presence(5, AttendanceStatus.Late))).pageFor(TODAY) as AttendancePage.Entries).rows
+
+        assertEquals(listOf(AttendanceStatus.Late), rows.map { it.status })
+    }
+
+    @Test
+    fun `a trip row opens its lesson`() {
+        val state = withTrip()
+        val row = (state.pageFor(TODAY) as AttendancePage.Entries).rows.single()
+
+        assertEquals(trip, state.lessonFor(row))
     }
 }

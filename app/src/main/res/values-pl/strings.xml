@@ -60,6 +60,7 @@
 
     <string name="account_title">Konto</string>
     <string name="account_term">Bieżący okres</string>
+    <string name="account_journal_number">Numer w dzienniku</string>
     <string name="account_term_value">Okres %1$d</string>
     <string name="account_term_ends">Okres %1$d, do %2$s</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
@@ -88,7 +89,6 @@
 
     <string name="grades_empty">W tym okresie nie ma jeszcze ocen.</string>
     <string name="grades_calculated">Obliczona średnia</string>
-    <string name="grades_subject_average">Średnia %1$s</string>
     <string name="grades_weight">Waga %1$s</string>
     <string name="grades_more">+%1$d</string>
 
@@ -97,6 +97,8 @@
     <string name="lesson_cancelled">Odwołana</string>
     <string name="lesson_changed">Zmiana</string>
     <string name="lesson_substituted">Zastępstwo</string>
+    <string name="lesson_substituted_for">Zastępstwo za %1$s</string>
+    <string name="lesson_replaced">Zamiast %1$s</string>
     <string name="lesson_moved">Przeniesiona</string>
     <string name="lesson_moved_here">Przeniesiona tutaj</string>
     <string name="lesson_time">%1$s–%2$s</string>
@@ -118,6 +120,7 @@
     <string name="lesson_planned">Zaplanowana</string>
     <string name="lesson_took_place">Odbyła się</string>
     <string name="lesson_finished">Zakończona</string>
+    <string name="detail_topic">Temat</string>
     <string name="detail_time">Czas</string>
     <string name="detail_status">Status</string>
     <string name="detail_reason">Powód</string>
@@ -143,20 +146,23 @@
     <string name="grades_may_differ">Szkoła może liczyć inaczej</string>
     <string name="grades_view_grades">Oceny</string>
     <string name="grades_view_results">Oceny okresowe</string>
-    <string name="grades_result_line">Przewidywana: %1$s, końcowa: %2$s, średnia: %3$s</string>
+    <string name="grades_subject">Przedmiot</string>
     <string name="grades_no_value">–</string>
-    <string name="grades_behaviour">Zachowanie</string>
-    <string name="grades_behaviour_total">Punkty: %1$d</string>
+    <string name="grades_behaviour_total">Zachowanie: %1$d</string>
     <string name="grades_term_average">Średnia z okresu</string>
     <string name="grades_year_average">Średnia roczna</string>
+    <string name="row_expanded">Rozwinięte</string>
+    <string name="row_collapsed">Zwinięte</string>
     <string name="grades_was">było %1$s</string>
     <string name="grades_proposed">Przewidywana</string>
     <string name="grades_final">Końcowa</string>
     <string name="today_current">%1$s, obecna lekcja:</string>
-    <string name="today_next">%1$s, następna lekcja:</string>
+    <string name="today_next_class">Następna lekcja, %1$s</string>
+    <string name="today_mark_all_read">Oznacz wszystkie jako przeczytane</string>
     <string name="today_finished">%1$s, koniec lekcji</string>
     <string name="today_no_lessons">%1$s, brak lekcji</string>
     <string name="today_lucky_number">Szczęśliwy numerek</string>
+    <string name="today_lucky_yours">Masz szczęście!</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Lekcje</string>
     <string name="today_chip_tests">Sprawdziany</string>

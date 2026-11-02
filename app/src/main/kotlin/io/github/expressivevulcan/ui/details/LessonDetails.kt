@@ -8,6 +8,7 @@ import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.components.DetailRow
 import io.github.expressivevulcan.ui.components.DetailSheet
 import io.github.expressivevulcan.ui.format.attendanceLabel
@@ -36,26 +37,33 @@ data class LessonDetails(
     val presenceName: String?,
     val room: String?,
     val teacher: String?,
+    /** The planned lesson a substitute stands in for, shown after its status. */
+    val replaced: String? = null,
+    /** What the lesson covered, which only attendance records. */
+    val topic: String? = null,
 )
 
 fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonDetails(
-    subject = lesson.subjectName,
+    subject = lesson.title,
     date = lesson.date,
     position = lesson.position.takeIf { it > 0 },
     start = lesson.startTime,
     end = lesson.endTime,
-    state = when (lesson.status) {
+    state = when (if (lesson.tripName != null) LessonStatus.Planned else lesson.status) {
         LessonStatus.Cancelled -> LessonState.Cancelled
         LessonStatus.Substituted -> LessonState.Substituted
         LessonStatus.Moved, LessonStatus.MovedHere -> LessonState.Moved
         LessonStatus.Planned, LessonStatus.Changed -> if (attendance != null) LessonState.TookPlace else LessonState.Planned
     },
     movedDate = lesson.movedTo ?: lesson.movedFrom,
-    reason = lesson.note,
+    // A trip says its own name and nothing more, so its note would only repeat it.
+    reason = lesson.note.takeIf { lesson.tripName == null },
     attendance = attendance?.status,
     presenceName = attendance?.presenceName,
     room = lesson.room,
     teacher = lesson.teacherName,
+    replaced = lesson.plannedSubject,
+    topic = attendance?.topic,
 )
 
 /** For a past lesson that fell outside the cached timetable. */
@@ -72,6 +80,7 @@ fun lessonDetails(attendance: AttendanceEntity) = LessonDetails(
     presenceName = attendance.presenceName,
     room = null,
     teacher = attendance.teacherName,
+    topic = attendance.topic,
 )
 
 @Composable
@@ -91,13 +100,18 @@ fun LessonSheet(details: LessonDetails, anchor: Rect, onDismiss: () -> Unit) {
         title = details.subject.orEmpty(),
         subtitle = dayDescription(details.date, rememberLocale()),
         rows = listOfNotNull(
+            details.topic?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_topic), it) },
             when {
                 details.position != null && time != null -> stringResource(R.string.lesson_number_time, details.position, time)
                 else -> time
             }?.let { DetailRow(stringResource(R.string.detail_time), it) },
             DetailRow(
                 stringResource(R.string.detail_status),
-                listOfNotNull(state, details.movedDate?.let { shortDate(it) }).joinToString(", "),
+                listOfNotNull(
+                    state,
+                    details.movedDate?.let { shortDate(it) },
+                    details.replaced?.let { stringResource(R.string.lesson_replaced, it) },
+                ).joinToString(", "),
             ),
             details.reason?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_reason), it) },
             details.attendance?.let {

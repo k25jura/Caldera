@@ -7,6 +7,7 @@ import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.data.db.GradeReadEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
@@ -52,6 +54,7 @@ class VulcanRepository(
     private val luckyNumberDao = database.luckyNumberDao()
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
+    private val gradeReadDao = database.gradeReadDao()
 
     private val accountSync = AccountSync(database, remote, clock, backoff, wait)
     private val syncLock = Mutex()
@@ -65,6 +68,7 @@ class VulcanRepository(
     val currentPeriod: Flow<PeriodEntity?> = accountDao.observeCurrentPeriod()
     val grades: Flow<List<GradeEntity>> = gradeDao.observeCurrentPeriod()
     val allGrades: Flow<List<GradeEntity>> = gradeDao.observeAll()
+    val readGrades: Flow<Set<Int>> = gradeReadDao.observeAll().map { it.toSet() }
     val attendance: Flow<List<AttendanceEntity>> = attendanceDao.observeAll()
     val syncStatus: Flow<List<SyncStatusEntity>> = syncStatusDao.observeAll()
     val periods: Flow<List<PeriodEntity>> = accountDao.observePeriods()
@@ -118,6 +122,9 @@ class VulcanRepository(
         }
     }
 
+    /** Read marks sit in their own table, so a sync that replaces a period's grades leaves them. */
+    suspend fun markGradesRead(ids: Collection<Int>) = gradeReadDao.insert(ids.map(::GradeReadEntity))
+
     /** Waits for a running sync, which would otherwise write its rows back after the wipe. */
     suspend fun signOut() = syncLock.withLock {
         val wasSample = accountDao.account()?.isSample ?: true
@@ -163,5 +170,6 @@ class VulcanRepository(
         luckyNumberDao.deleteAll()
         dayOffDao.deleteAll()
         presenceMonthDao.deleteAll()
+        gradeReadDao.deleteAll()
     }
 }

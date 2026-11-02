@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.calendar
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -12,8 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -24,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
@@ -49,6 +54,10 @@ import java.time.YearMonth
 
 private const val MID_FOLD_MILLIS = 120L
 private const val MAX_FOLD_DRIFT = 12f
+private const val MID_SWIPE_MILLIS = 100L
+private val MAX_RELEASE_DRIFT = 8.dp
+private const val OPEN_FRAMES = 40
+private const val FLICK_PX = 60f
 
 @RunWith(AndroidJUnit4::class)
 class MorphingCalendarTest {
@@ -64,7 +73,7 @@ class MorphingCalendarTest {
     private lateinit var state: CalendarState
     private var shown by mutableStateOf(true)
 
-    private fun show(initial: LocalDate = today, fontScale: Float = 1f, width: Int = 400) {
+    private fun show(initial: LocalDate = today, fontScale: Float = 1f, width: Int = 400, pickDays: Boolean = true) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 val density = LocalDensity.current
@@ -73,7 +82,12 @@ class MorphingCalendarTest {
                         PageScaffold(rememberHazeState()) {
                             Text("List", Modifier.fillMaxSize())
                             state = rememberCalendarState(initial)
-                            if (shown) MorphingCalendar(state, marks, range, today, onMonthShown = {}, modifier = Modifier.statusBarsPadding())
+                            if (shown) {
+                                MorphingCalendar(
+                                    state, marks, range, today, onMonthShown = {},
+                                    modifier = Modifier.statusBarsPadding(), pickDays = pickDays,
+                                )
+                            }
                         }
                     }
                 }
@@ -172,6 +186,64 @@ class MorphingCalendarTest {
         compose.waitForIdle()
 
         assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun daysAreNotTappableWithoutPicking() {
+        show(pickDays = false)
+        val other = today.plusDays(1)
+
+        cell(other).performClick()
+        compose.waitForIdle()
+
+        assertEquals(today, state.selected)
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun arrowsStillMoveWeeksWithoutPicking() {
+        show(pickDays = false)
+        open()
+
+        compose.onNodeWithContentDescription(text(R.string.calendar_next_month)).performClick()
+        compose.waitForIdle()
+        assertEquals(YearMonth.of(2026, 12), state.shownMonth)
+        assertEquals(today, state.selected)
+
+    }
+
+    @Test
+    fun aDayInTheOpenMonthJumpsToItsWeekWithoutPicking() {
+        show(pickDays = false)
+        open()
+        val tapped = LocalDate.of(2026, 11, 26)
+
+        cell(tapped).performClick()
+        compose.waitForIdle()
+
+        assertEquals(weekOf(tapped), weekOf(state.selected))
+        assertFalse(state.isOpen)
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun openingOvershootsAndSettles() {
+        show()
+        compose.mainClock.autoAdvance = false
+        handle().performClick()
+        var furthest = 0f
+        var lowest = 0.dp
+        repeat(OPEN_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            furthest = maxOf(furthest, state.expansion.value)
+            lowest = maxOf(lowest, handle().getBoundsInRoot().bottom)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertTrue("It never ran past open: $furthest", furthest > 1f)
+        assertEquals(1f, state.expansion.value)
+        assertTrue("The sheet never stretched", lowest > handle().getBoundsInRoot().bottom)
     }
 
     @Test
@@ -318,6 +390,218 @@ class MorphingCalendarTest {
         compose.waitForIdle()
 
         assertEquals(YearMonth.of(2027, 2), state.shownMonth)
+    }
+
+    /** Past the touch slop, then a quarter of the way to the next panel, with the finger left down. */
+    private fun holdDrag(towards: Float) {
+        compose.onNodeWithTag("calendar").performTouchInput {
+            down(center)
+            moveBy(Offset(towards * width / 8f, 0f))
+            moveBy(Offset(towards * width / 8f, 0f))
+        }
+        compose.waitForIdle()
+    }
+
+    private fun release() {
+        compose.onNodeWithTag("calendar").performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun neighbourWeekIsDrawnWhileSliding() {
+        show()
+        val next = weekOf(today).first().plusWeeks(1)
+        cell(next).assertDoesNotExist()
+
+        holdDrag(-1f)
+
+        cell(today).assertIsDisplayed()
+        cell(next).assertIsDisplayed()
+        assertTrue(cell(today).getBoundsInRoot().right < cell(next).getBoundsInRoot().left)
+        release()
+    }
+
+    @Test
+    fun neighbourMonthIsDrawnWhileSliding() {
+        show()
+        open()
+
+        holdDrag(-1f)
+
+        cell(LocalDate.of(2026, 11, 18)).assertIsDisplayed()
+        cell(LocalDate.of(2026, 12, 7)).assertIsDisplayed()
+        release()
+    }
+
+    @Test
+    fun aShortDragSpringsBackAndDropsTheNeighbour() {
+        show()
+        val left = cell(today).getBoundsInRoot().left
+
+        compose.onNodeWithTag("calendar").performTouchInput {
+            down(center)
+            moveBy(Offset(-viewConfiguration.touchSlop - 1f, 0f))
+            moveBy(Offset(-1f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(today, state.selected)
+        assertEquals(left, cell(today).getBoundsInRoot().left)
+        cell(today.plusWeeks(1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aReleasedDragLandsWithoutTheOldWeek() {
+        show()
+
+        holdDrag(-1f)
+        release()
+
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+        cell(today).assertDoesNotExist()
+    }
+
+    @Test
+    fun theFirstWeekHasNothingToItsLeft() {
+        show(LocalDate.of(2026, 9, 2))
+        val left = cell(LocalDate.of(2026, 9, 2)).getBoundsInRoot().left
+
+        holdDrag(1f)
+
+        assertEquals(left, cell(LocalDate.of(2026, 9, 2)).getBoundsInRoot().left)
+        cell(LocalDate.of(2026, 8, 26)).assertDoesNotExist()
+        release()
+    }
+
+    @Test
+    fun aReleaseCarriesOnFromWhereTheFingerLeft() {
+        show()
+        val next = weekOf(today).first().plusWeeks(1)
+        holdDrag(-1f)
+        val held = cell(next).getBoundsInRoot().left
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("calendar").performTouchInput { up() }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        val released = cell(next).getBoundsInRoot().left
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val landed = cell(next).getBoundsInRoot().left
+
+        assertTrue("It jumped back from $held to $released", released <= held + MAX_RELEASE_DRIFT)
+        assertTrue("It jumped past $landed to $released", released >= landed - MAX_RELEASE_DRIFT)
+    }
+
+    private fun showPage(paging: CalendarPaging) {
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today)
+                    CalendarPage(
+                        calendar = state, paging = paging, range = range, initialDate = today, today = today,
+                        marks = marks, contentPadding = PaddingValues(), onMonthShown = {}, pickDays = false,
+                    ) { date, _ -> Text("page $date", Modifier.fillMaxSize().testTag("page")) }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun draggingTheCalendarMovesThePage() {
+        showPage(CalendarPaging.Week)
+        val monday = weekOf(today).first()
+
+        holdDrag(-1f)
+
+        compose.onNodeWithText("page $monday").assertIsDisplayed()
+        compose.onNodeWithText("page ${monday.plusWeeks(1)}").assertIsDisplayed()
+        release()
+        assertEquals(monday.plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun draggingTheCalendarOverDaysShowsTheNextWeeksFirstDay() {
+        showPage(CalendarPaging.Day)
+        val nextMonday = weekOf(today).first().plusWeeks(1)
+
+        holdDrag(-1f)
+
+        compose.onNodeWithText("page $today").assertIsDisplayed()
+        compose.onNodeWithText("page $nextMonday").assertIsDisplayed()
+        release()
+        assertEquals(nextMonday, state.selected)
+        compose.onNodeWithText("page $nextMonday").assertIsDisplayed()
+        compose.onNodeWithText("page $today").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDayPickedInTheOpenMonthFoldsWithoutASlideOverWeeks() {
+        showPage(CalendarPaging.Week)
+        open()
+        val picked = LocalDate.of(2026, 11, 26)
+
+        compose.mainClock.autoAdvance = false
+        cell(picked).performClick()
+        val lefts = List(OPEN_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            cell(picked).getBoundsInRoot().left
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        val landed = cell(picked).getBoundsInRoot().left.value
+        lefts.forEach { assertEquals(landed, it.value, MAX_FOLD_DRIFT) }
+    }
+
+    @Test
+    fun aQuickFlickOfTheCalendarMovesAWeek() {
+        showPage(CalendarPaging.Day)
+
+        compose.onNodeWithTag("calendar").performTouchInput {
+            swipe(center, center - Offset(FLICK_PX, 0f), durationMillis = 40)
+        }
+        compose.waitForIdle()
+
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun twoQuickSwipesOfThePageBothCount() {
+        showPage(CalendarPaging.Week)
+        val monday = weekOf(today).first()
+        val page = compose.onNodeWithText("page $monday")
+        compose.mainClock.autoAdvance = false
+
+        page.performTouchInput { swipeLeft(durationMillis = 100) }
+        compose.mainClock.advanceTimeBy(MID_SWIPE_MILLIS)
+        compose.onRoot().performTouchInput { swipeLeft(durationMillis = 100) }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals(monday.plusWeeks(2), state.selected)
+    }
+
+    @Test
+    fun theWeekOffsetDrivesTheClosedGrid() {
+        var offset by mutableStateOf(0f)
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today)
+                    MorphingCalendar(state, marks, range, today, onMonthShown = {}, weekOffset = { offset })
+                }
+            }
+        }
+        val next = weekOf(today).first().plusWeeks(1)
+        cell(next).assertDoesNotExist()
+
+        offset = 0.25f
+        compose.waitForIdle()
+
+        cell(today).assertIsDisplayed()
+        cell(next).assertIsDisplayed()
     }
 
     @Test

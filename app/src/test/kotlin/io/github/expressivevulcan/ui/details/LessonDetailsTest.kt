@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.details
 
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.isStruckOut
 import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.lesson
 import io.github.expressivevulcan.ui.presence
@@ -24,6 +25,23 @@ class LessonDetailsTest {
     @Test
     fun `a substituted lesson stays substituted once complete`() =
         assertEquals(LessonState.Substituted, lessonDetails(lesson(1, status = LessonStatus.Substituted), present).state)
+
+    @Test
+    fun `a trip is named after the trip and gives no reason`() {
+        val trip = lesson(1, status = LessonStatus.Cancelled, tripName = "Wycieczka").copy(note = "Wycieczka")
+
+        val details = lessonDetails(trip, null)
+
+        assertEquals("Wycieczka", details.subject)
+        assertNull(details.reason)
+    }
+
+    @Test
+    fun `a trip is not struck out but a cancelled lesson is`() {
+        assertEquals(false, lesson(1, status = LessonStatus.Cancelled, tripName = "Wycieczka").isStruckOut)
+        assertEquals(true, lesson(1, status = LessonStatus.Cancelled).isStruckOut)
+        assertEquals(false, lesson(1, status = LessonStatus.Substituted).isStruckOut)
+    }
 
     @Test
     fun `a cancelled lesson stays cancelled`() =

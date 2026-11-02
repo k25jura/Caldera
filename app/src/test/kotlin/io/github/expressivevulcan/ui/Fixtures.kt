@@ -50,6 +50,8 @@ fun lesson(
     start: LocalTime? = LocalTime.of(8, 0),
     end: LocalTime? = LocalTime.of(8, 45),
     status: LessonStatus = LessonStatus.Planned,
+    plannedSubject: String? = null,
+    tripName: String? = null,
 ) = LessonEntity(
     id = id,
     date = date,
@@ -62,6 +64,8 @@ fun lesson(
     groupName = null,
     status = status,
     note = null,
+    plannedSubject = plannedSubject,
+    tripName = tripName,
 )
 
 fun presence(id: Int, status: AttendanceStatus, date: LocalDate = TODAY) = AttendanceEntity(

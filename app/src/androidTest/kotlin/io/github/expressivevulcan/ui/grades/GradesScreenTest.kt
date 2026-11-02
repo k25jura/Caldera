@@ -4,6 +4,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performScrollToNode
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -16,11 +26,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import java.util.Locale
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -65,7 +82,7 @@ class GradesScreenTest {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
                     Box(Modifier.width(380.dp).testTag("page")) {
-                        GradesScreen(state, PaddingValues(14.dp), {}, {}, {})
+                        GradesScreen(state, null, {}, PaddingValues(14.dp), {})
                     }
                 }
             }
@@ -85,27 +102,212 @@ class GradesScreenTest {
     private val first = PeriodEntity(1, 1, true, null, null)
     private val second = PeriodEntity(2, 2, false, null, null)
     private var events = emptyList<HomeEvent>()
-    private var opened = emptyList<String>()
+    private var current by mutableStateOf(gradesUiState(emptyList()))
+    private var openKey by mutableStateOf<String?>(null)
+    private var reveal by mutableIntStateOf(0)
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(state: GradesUiState) {
+    private fun show(state: GradesUiState, open: String? = null) {
+        current = state
+        openKey = open
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
-                    GradesScreen(state, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), { events = events + it }, { opened = opened + it }, {})
+                    GradesScreen(
+                        state = current,
+                        openSubject = openKey,
+                        onOpenSubject = { openKey = it },
+                        revealRequest = reveal,
+                        contentPadding = PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
+                        onEvent = {
+                            events = events + it
+                            // What the repository does with a mark, so the dots can be seen to hold.
+                            if (it is HomeEvent.MarkGradesRead) {
+                                markedRead = markedRead + it.ids
+                                current = withRead(markedRead)
+                            }
+                        },
+                    )
                 }
             }
         }
     }
 
+    private val today = LocalDate.of(2026, 10, 29)
+    private var allGrades = emptyList<GradeEntity>()
+    private var markedRead = emptySet<Int>()
+
+    private fun withRead(read: Set<Int>) = gradesUiState(allGrades, read = read, today = today)
+
+    private fun dated(id: Int, subject: String) =
+        grade(id).copy(subjectName = subject, columnName = "Zadanie $id", createdAt = today)
+
+    private fun behaviourRow(id: Int, content: String, name: String) =
+        BehaviourGradeEntity(id, 1, content, name, null, null, today)
+
     @Test
-    fun tappingASubjectOpensItsPage() {
-        show(gradesUiState(listOf(grade(1))))
+    fun tappingASubjectExpandsItsGrades() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
 
-        compose.onNodeWithText(LONG_NAME).performClick()
+        compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
 
-        assertEquals(listOf(LONG_NAME), opened)
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun theAverageShowsOnlyInTheOpenSubject() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
+        val average = text(R.string.grades_term_average)
+
+        compose.onNodeWithText(average, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText(average, substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun openingAnotherSubjectClosesTheFirst() {
+        allGrades = listOf(dated(1, "Fizyka"), dated(2, "Historia"))
+        show(withRead(emptySet()), open = "Fizyka")
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
+
+        compose.onNodeWithText("Historia").performClick()
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Zadanie 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun expandingMarksItsGradesReadAndTheDotsStayUntilItCloses() {
+        allGrades = listOf(dated(1, "Fizyka"), dated(2, "Fizyka"))
+        show(withRead(emptySet()))
+        val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
+
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+
+        val marked = events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() }
+        assertEquals(listOf(setOf(1, 2)), marked)
+        // The state now reports both read, yet the two preview chips and the two rows still show their dots.
+        assertEquals(emptySet<Int>(), current.subjects.single().unread)
+        assertTrue("The dots went before the subject closed", dots.fetchSemanticsNodes().size >= 4)
+
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndKeepTheirDots() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()), open = "Fizyka")
+        compose.waitForIdle()
+        val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
+        val before = dots.fetchSemanticsNodes().size
+
+        // A term switch back to the same subject name brings other grades.
+        compose.runOnIdle {
+            allGrades = listOf(dated(3, "Fizyka"), dated(4, "Fizyka"))
+            current = withRead(markedRead)
+        }
+        compose.waitForIdle()
+
+        assertEquals(listOf(setOf(1), setOf(3, 4)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
+        assertTrue("The new grades lost their dots", dots.fetchSemanticsNodes().size > before)
+    }
+
+    @Test
+    fun behaviourRowShowsTotalAndExpands() {
+        show(gradesUiState(emptyList(), behaviour = listOf(behaviourRow(1, "20p", "Pochwała"), behaviourRow(2, "10p", "Konkurs"))))
+
+        val total = text(R.string.grades_behaviour_total).format(30)
+        compose.onNodeWithText(total).assertIsDisplayed()
+        compose.onNodeWithText("Pochwała").assertDoesNotExist()
+        compose.onNodeWithText(total).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Pochwała").assertIsDisplayed()
+        compose.onNodeWithText("Konkurs").assertIsDisplayed()
+    }
+
+    @Test
+    fun openSubjectMissingFromTermShowsNothingOpen() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()), open = "Nieistniejący")
+
+        compose.onNodeWithText("Fizyka").assertIsDisplayed()
+        compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun expandingALastSubjectRevealsItsGrades() {
+        allGrades = List(14) { dated(it + 1, "Przedmiot " + ('A' + it)) } + List(4) { dated(90 + it, "Zoologia") }
+        show(withRead(emptySet()))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Zoologia"))
+        compose.onNodeWithText("Zoologia").assertIsDisplayed()
+
+        compose.onNodeWithText("Zoologia").performClick()
+
+        // No scrolling from the test, so the list itself has to follow the expansion.
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithText("Zadanie 93").assertIsDisplayed() }.isSuccess
+        }
+    }
+
+    @Test
+    fun openSubjectArrivingLaterOpensAndScrolls() {
+        allGrades = List(12) { dated(it + 1, "Przedmiot " + ('A' + it)) } + dated(99, "Zoologia")
+        show(gradesUiState(emptyList()), open = "Zoologia")
+
+        compose.onNodeWithText("Zoologia").assertDoesNotExist()
+        compose.runOnIdle { current = withRead(emptySet()) }
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 99").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Zadanie 99").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRevealRequestLeavesTermResultsAndOpensTheSubject() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertIsDisplayed()
+
+        // What the shell does when Today's grade is tapped.
+        compose.runOnIdle {
+            openKey = "Fizyka"
+            reveal++
+        }
+
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Zadanie 1").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertDoesNotExist()
+        assertEquals(listOf(setOf(1)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
+    }
+
+    @Test
+    fun aRevealRequestScrollsToASubjectThatIsAlreadyOpen() {
+        allGrades = List(14) { dated(it + 1, "Przedmiot " + ('A' + it)) } + List(4) { dated(90 + it, "Zoologia") }
+        show(withRead(emptySet()), open = "Zoologia")
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 93").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Przedmiot A"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Zadanie 93").assertDoesNotExist()
+
+        compose.runOnIdle { reveal++ }
+
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithText("Zoologia").assertIsDisplayed() }.isSuccess
+        }
+        assertEquals("Zoologia", openKey)
     }
 
     @Test
@@ -128,14 +330,19 @@ class GradesScreenTest {
     }
 
     @Test
-    fun termResultsShowDashes() {
+    fun termResultsShowHeaderAndDashes() {
         val summary = TermSummaryEntity(1, 1, "Fizyka", 0, "5", null, null)
         show(gradesUiState(emptyList(), listOf(first), first, listOf(summary)))
 
         compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.grades_result_line).format("5", "–", "–")).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_subject)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_proposed)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_final)).assertIsDisplayed()
+        compose.onNodeWithText("Fizyka").assertIsDisplayed()
+        compose.onNodeWithText("5").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.grades_no_value)).assertIsDisplayed()
     }
 
     @Test
@@ -146,8 +353,81 @@ class GradesScreenTest {
         compose.onNodeWithTag("view_switch_1").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.grades_result_line).format("4", "–", "–")).assertIsDisplayed()
+        compose.onNodeWithText("4").assertIsDisplayed()
+        compose.onNodeWithText("5").assertIsDisplayed()
     }
+
+    @Test
+    fun longSubjectWrapsAndKeepsGradeColumns() {
+        val subject = "Wychowanie do życia w rodzinie i zajęcia dodatkowe z fizyki"
+        val summary = TermSummaryEntity(1, 1, subject, 0, "5 [3-]", "5", null)
+        val state = gradesUiState(emptyList(), listOf(first), first, listOf(summary))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                    Box(Modifier.width(380.dp).testTag("page")) {
+                        GradesScreen(state, null, {}, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        val page = compose.onNodeWithTag("page").getBoundsInRoot()
+        val proposed = compose.onNodeWithText("5 [3-]", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val final = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        compose.onNodeWithText(subject, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue("Grades ran past the page", final.right <= page.right && proposed.right <= final.left)
+        assertFalse("The proposed grade was cut off", overflows("5 [3-]"))
+    }
+
+    private fun overflows(text: String): Boolean {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single().hasVisualOverflow
+    }
+
+    private fun headersFit(language: String) {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val localized = base.createConfigurationContext(
+            Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) },
+        )
+        val summary = TermSummaryEntity(1, 1, "Fizyka", 0, "5", "5", null)
+        val state = gradesUiState(emptyList(), listOf(first), first, listOf(summary))
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides localized) {
+                ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = language) {
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.3f)) {
+                        Box(Modifier.width(380.dp)) {
+                            GradesScreen(state, null, {}, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), {})
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+        for (header in listOf(R.string.grades_subject, R.string.grades_proposed, R.string.grades_final)) {
+            val label = localized.getString(header)
+            compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+            assertFalse("$label overflows in $language", overflows(label))
+            val height = compose.onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot().height
+            assertTrue("$label grew to $height in $language", height <= MAX_HEADER_HEIGHT)
+        }
+    }
+
+    @Test
+    fun englishHeadersFitTheirColumns() = headersFit("en")
+
+    @Test
+    fun polishHeadersFitTheirColumns() = headersFit("pl")
+
+    @Test
+    fun ukrainianHeadersFitTheirColumns() = headersFit("uk")
 
     @Test
     fun oneTermShowsAsText() {
@@ -162,5 +442,7 @@ class GradesScreenTest {
     private companion object {
         const val LONG_NAME = "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie"
         val MIN_NAME_WIDTH = 110.dp
+        const val WAIT_MILLIS = 5_000L
+        val MAX_HEADER_HEIGHT = 24.dp
     }
 }

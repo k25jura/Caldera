@@ -27,6 +27,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -55,6 +57,8 @@ import io.github.expressivevulcan.ui.components.NavPillItem
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
+import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.grades.GradesScreen
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
@@ -82,11 +86,12 @@ fun HomeShell(
     state: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
-    onOpenSubject: (String) -> Unit,
-    onOpenBehaviour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
+    var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
+    // Raised on each tap of a Today grade, so Grades shows the subject even when it is already open.
+    var revealRequest by rememberSaveable { mutableIntStateOf(0) }
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
@@ -95,12 +100,19 @@ fun HomeShell(
     var moreOpen by remember { mutableStateOf(false) }
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
 
+    val locale = rememberLocale()
+    // Today is headed by the date, with the name of a day off under it.
+    val onToday = tab == HomeTab.Today
+    val title = if (onToday) weekdayDayMonth(state.today.date, locale).replaceFirstChar { it.titlecase(locale) } else stringResource(tab.title)
+    val subtitle = state.today.holiday.takeIf { onToday }
+
     PageScaffold(
         hazeState = hazeState,
         modifier = modifier,
         chrome = {
             HomeTopBar(
-                title = stringResource(tab.title),
+                title = title,
+                subtitle = subtitle,
                 shell = state.shell,
                 banner = banner,
                 hazeState = hazeState,
@@ -179,13 +191,17 @@ fun HomeShell(
                                 // Today lists the current term, so the page must not open on another.
                                 onOpenGrade = { grade ->
                                     onEvent(HomeEvent.SelectTerm(grade.periodId))
-                                    onOpenSubject(grade.subjectName)
+                                    onEvent(HomeEvent.MarkGradesRead(state.today.newGrades.filter { it.subjectName == grade.subjectName }.map { it.id }))
+                                    openSubject = grade.subjectName
+                                    revealRequest++
+                                    tab = HomeTab.Grades
                                 },
+                                onMarkAllRead = { onEvent(HomeEvent.MarkGradesRead(state.today.newGrades.map { it.id })) },
                                 contentPadding = padding,
                             )
-                            HomeTab.Grades -> GradesScreen(state.grades, padding, onEvent, onOpenSubject, onOpenBehaviour)
+                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent, revealRequest = revealRequest)
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
-                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) })
+                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) }, onYearShown = { onEvent(HomeEvent.ShowYear(it)) })
                             HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                         }
                     }
@@ -201,6 +217,7 @@ private fun HomeTab.navItem() = NavPillItem(icon, selectedIcon, stringResource(t
 @Composable
 private fun HomeTopBar(
     title: String,
+    subtitle: String?,
     shell: ShellUiState,
     banner: String?,
     hazeState: HazeState,
@@ -215,8 +232,26 @@ private fun HomeTopBar(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             AvatarButton(shell.initials, stringResource(R.string.action_open_account), onOpenAccount)
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("page_title"))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("page_title"),
+                )
+                subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("page_subtitle"),
+                    )
+                }
             }
             GlassCircleButton(
                 icon = R.drawable.ic_refresh,

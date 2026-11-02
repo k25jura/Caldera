@@ -1,6 +1,8 @@
 package io.github.expressivevulcan.data.db
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -263,6 +265,19 @@ interface DayOffDao {
         deleteAll()
         upsert(rows)
     }
+}
+
+@Dao
+interface GradeReadDao {
+
+    @Query("SELECT gradeId FROM grade_read")
+    fun observeAll(): Flow<List<Int>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(rows: List<GradeReadEntity>)
+
+    @Query("DELETE FROM grade_read")
+    suspend fun deleteAll()
 }
 
 @Dao

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -341,5 +342,58 @@ class TimetableScreenTest {
 
         compose.onNodeWithText("School trip").assertIsDisplayed()
         compose.onNodeWithText("0").assertDoesNotExist()
+    }
+
+    private fun substitution(planned: String?) = lesson(6, thursday, "Substitute lesson")
+        .copy(status = LessonStatus.Substituted, plannedSubject = planned)
+
+    private fun showWith(lesson: LessonEntity, attendance: List<AttendanceEntity> = emptyList()) = show(
+        timetableUiState(
+            listOf(lesson), emptyList(), emptyList(), year, thursday, setOf(YearMonth.of(2026, 10)), emptySet(), attendance,
+        ),
+    )
+
+    private fun presentAt(lesson: LessonEntity) = AttendanceEntity(
+        id = lesson.id,
+        date = lesson.date,
+        position = lesson.position,
+        subjectName = lesson.subjectName,
+        topic = null,
+        teacherName = null,
+        presenceName = null,
+        presenceSymbol = null,
+        status = AttendanceStatus.Present,
+    )
+
+    @Test
+    fun finishedSubstitutionHasNoStatusLine() {
+        val lesson = substitution("Geografia")
+        showWith(lesson, listOf(presentAt(lesson)))
+
+        compose.onNodeWithText("Substitute lesson").assertIsDisplayed()
+        compose.onAllNodesWithText(text(R.string.lesson_substituted), substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun upcomingSubstitutionNamesThePlannedLesson() {
+        showWith(substitution("Geografia"))
+
+        val expected = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.lesson_substituted_for, "Geografia")
+        compose.onNodeWithText(expected, substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun substitutionWithUnknownPlanSaysSubstitution() {
+        showWith(substitution(null))
+
+        compose.onNodeWithText(text(R.string.lesson_substituted), substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aTripShowsItsNameWithNoStatusLine() {
+        showWith(lesson(7, thursday, "Cancelled slot").copy(status = LessonStatus.Cancelled, tripName = "Wycieczka"))
+
+        compose.onNodeWithText("Wycieczka").assertIsDisplayed()
+        compose.onAllNodesWithText(text(R.string.lesson_cancelled), substring = true).assertCountEquals(0)
     }
 }

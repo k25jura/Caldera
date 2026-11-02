@@ -12,6 +12,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.pow
 
 private const val DAYS_IN_WEEK = 7L
 private const val YEAR_FALLBACK_MONTHS = 6L
@@ -102,11 +105,39 @@ fun weekLanding(monday: LocalDate, today: LocalDate, range: ClosedRange<LocalDat
 fun weekTarget(selected: LocalDate, direction: Int, today: LocalDate, range: ClosedRange<LocalDate>): LocalDate? =
     weekLanding(weekOf(selected).first().plusWeeks(direction.toLong()), today, range)
 
+private const val HANDLE_EXPONENT = 1.6f
+
+/** How far the sheet opens for a finger [pull] of 0..1: little at first, so the start resists. */
+fun handleResponse(pull: Float): Float = pull.coerceIn(0f, 1f).pow(HANDLE_EXPONENT)
+
+/** How fast the sheet opens per unit of finger speed at [pull], so a release keeps its speed along the curve. */
+fun handleSlope(pull: Float): Float = HANDLE_EXPONENT * pull.coerceIn(0f, 1f).pow(HANDLE_EXPONENT - 1f)
+
+/** The finger's pull that [handleResponse] turns into [expansion], so a grab mid-settle carries on from there. */
+fun handlePull(expansion: Float): Float = expansion.coerceIn(0f, 1f).pow(1f / HANDLE_EXPONENT)
+
 /** The page to snap to before animating, so a far jump slides the right way past no other pages. */
 fun pageJump(from: Int, to: Int): Int = when {
     to > from -> to - 1
     to < from -> to + 1
     else -> from
+}
+
+/** How far the pager sits past [selectedPage], in pages, held to one page either way. */
+fun pagerWeekOffset(currentPage: Int, offset: Float, selectedPage: Int): Float =
+    pagerDayOffset(currentPage, offset, selectedPage, selectedPage)
+
+/** The same for days: the week only moves while the pager crosses [monday] or [sunday], the selected week's edges. */
+fun pagerDayOffset(currentPage: Int, offset: Float, monday: Int, sunday: Int): Float {
+    val position = currentPage + offset
+    return (position - sunday).coerceIn(0f, 1f) + (position - monday).coerceIn(-1f, 0f)
+}
+
+/** The whole page a scroll at [position] has reached past [selectedPage], or null while it is within one page. */
+fun pagerStep(position: Float, selectedPage: Int): Int? = when {
+    position - selectedPage >= 1f -> floor(position).toInt()
+    selectedPage - position >= 1f -> ceil(position).toInt()
+    else -> null
 }
 
 /** The selected row sits at the top when closed, and every row sits in its own place when open. */

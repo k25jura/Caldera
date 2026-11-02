@@ -52,6 +52,7 @@ import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
 import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.format.lessonTime
+import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import java.time.YearMonth
 
@@ -61,12 +62,13 @@ fun AttendanceScreen(
     contentPadding: PaddingValues,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    onYearShown: (List<YearMonth>) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
     // Above the switch, because the calendar leaves composition while Year is showing.
     val calendar = rememberCalendarState(state.initialDate)
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val spec = AppSpring.sheetClose<Float>()
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
@@ -76,6 +78,7 @@ fun AttendanceScreen(
 
     LaunchedEffect(view) {
         if (view != 0 && calendar.isOpen) calendar.close(spec)
+        if (view != 0) onYearShown(monthsSoFar(state.range, state.today))
     }
 
     Box(modifier.fillMaxSize()) {

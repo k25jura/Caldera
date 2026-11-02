@@ -226,4 +226,58 @@ class CalendarLogicTest {
         assertEquals(day.minusMonths(6), year.start)
         assertEquals(day.plusMonths(6), year.endInclusive)
     }
+
+    @Test
+    fun `the handle gives nothing at the ends of the pull and less than a straight line between`() {
+        assertEquals(0f, handleResponse(0f), 0f)
+        assertEquals(1f, handleResponse(1f), 0f)
+        assertTrue(handleResponse(0.5f) < 0.5f)
+    }
+
+    @Test
+    fun `the slope is the handle response's derivative`() {
+        listOf(0.1f, 0.5f, 0.9f).forEach { pull ->
+            val step = 0.001f
+            val measured = (handleResponse(pull + step) - handleResponse(pull - step)) / (2 * step)
+            assertEquals(measured, handleSlope(pull), 0.01f)
+        }
+        assertEquals(0f, handleSlope(0f), 0f)
+    }
+
+    @Test
+    fun `the pull is recovered from the response`() {
+        listOf(0f, 0.2f, 0.5f, 0.8f, 1f).forEach { pull ->
+            assertEquals(pull, handlePull(handleResponse(pull)), 0.001f)
+        }
+    }
+
+    @Test
+    fun `the week offset follows the pager`() = assertEquals(0.25f, pagerWeekOffset(5, 0.25f, 5), 0f)
+
+    @Test
+    fun `the week offset stops one week either side`() {
+        assertEquals(1f, pagerWeekOffset(9, 0f, 5), 0f)
+        assertEquals(-1f, pagerWeekOffset(1, 0f, 5), 0f)
+    }
+
+    @Test
+    fun `a day pager moves the week only across its edges`() {
+        assertEquals(0f, pagerDayOffset(12, 0.5f, 10, 16), 0f)
+        assertEquals(0.25f, pagerDayOffset(16, 0.25f, 10, 16), 0f)
+        assertEquals(-0.25f, pagerDayOffset(9, 0.75f, 10, 16), 0f)
+        assertEquals(1f, pagerDayOffset(17, 0f, 10, 16), 0f)
+    }
+
+    @Test
+    fun `a scroll steps the selection only past a whole page`() {
+        assertNull(pagerStep(5.5f, 5))
+        assertNull(pagerStep(4.5f, 5))
+        assertEquals(6, pagerStep(6f, 5))
+        assertEquals(7, pagerStep(7.2f, 5))
+        assertEquals(3, pagerStep(2.6f, 5))
+    }
+
+    @Test
+    fun `the week offset carries across the page flip`() =
+        assertEquals(pagerWeekOffset(5, 0.5f, 5), pagerWeekOffset(6, -0.5f, 5), 0f)
 }

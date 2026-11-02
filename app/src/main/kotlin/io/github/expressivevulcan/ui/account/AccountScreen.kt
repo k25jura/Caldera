@@ -30,12 +30,12 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
-import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.syncTime
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -63,7 +63,11 @@ fun AccountScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             item { PupilHeader(shell) }
-            item { SchoolGroup(state.term, shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
+            item { SchoolGroup(state.term, shell.pupilNumber) }
+            // Sample data has nothing to sync and no paired device.
+            if (!shell.isSample) {
+                item { DeviceGroup(shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
+            }
             item {
                 RowGroup {
                     GroupRow(
@@ -86,6 +90,7 @@ fun AccountScreen(
                     onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut) else confirmingSignOut = true },
                     title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out),
                     leading = { RowIcon(R.drawable.ic_logout, tone = GlyphTone.Error) },
+                    indicator = RowIndicator.None,
                 )
             }
         }
@@ -131,27 +136,31 @@ private fun PupilHeader(shell: ShellUiState, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class SchoolRow { Term, Sync, Device }
+@Composable
+private fun SchoolGroup(term: PeriodEntity?, pupilNumber: Int?) {
+    if (term == null && pupilNumber == null) return
+    RowGroup {
+        term?.let { TermRow(it, if (pupilNumber == null) RowPosition.Only else RowPosition.First) }
+        pupilNumber?.let { JournalRow(it, if (term == null) RowPosition.Only else RowPosition.Last) }
+    }
+}
 
 @Composable
-private fun SchoolGroup(term: PeriodEntity?, shell: ShellUiState, deviceModel: String, onSync: () -> Unit) {
-    // Sample data has nothing to sync and no paired device, so only the term row applies to it.
-    val rows = buildList {
-        if (term != null) add(SchoolRow.Term)
-        if (!shell.isSample) {
-            add(SchoolRow.Sync)
-            add(SchoolRow.Device)
-        }
-    }
+private fun JournalRow(number: Int, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = stringResource(R.string.account_journal_number),
+        subtitle = number.toString(),
+        leading = { RowIcon(R.drawable.ic_tag) },
+    )
+}
+
+@Composable
+private fun DeviceGroup(shell: ShellUiState, deviceModel: String, onSync: () -> Unit) {
     RowGroup {
-        rows.forEachIndexed { index, row ->
-            val position = rowPosition(index, rows.size)
-            when (row) {
-                SchoolRow.Term -> term?.let { TermRow(it, position) }
-                SchoolRow.Sync -> SyncRow(shell, position, onSync)
-                SchoolRow.Device -> DeviceRow(deviceModel, position)
-            }
-        }
+        SyncRow(shell, RowPosition.First, onSync)
+        DeviceRow(deviceModel, RowPosition.Last)
     }
 }
 
@@ -182,6 +191,7 @@ private fun SyncRow(shell: ShellUiState, position: RowPosition, onSync: () -> Un
             ?: stringResource(R.string.never_synced),
         statusLine = syncFailureText(shell),
         leading = { RowIcon(R.drawable.ic_sync) },
+        indicator = RowIndicator.None,
         trailing = if (shell.isSyncing) ({ LoadingIndicator(Modifier.size(36.dp)) }) else null,
     )
 }

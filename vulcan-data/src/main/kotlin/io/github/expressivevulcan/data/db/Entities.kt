@@ -88,11 +88,27 @@ data class LessonEntity(
     val movedFrom: LocalDate? = null,
     /** 0 for a lesson with no change. */
     @ColumnInfo(defaultValue = "0") val changeId: Int = 0,
+    /** The subject on the plan, kept only when a substitute replaces it. */
+    val plannedSubject: String? = null,
+    /** The name of a school trip, from the reason a class is absent. */
+    val tripName: String? = null,
 )
+
+/** Grade ids the pupil has seen. Survives syncs, which replace the grades themselves. */
+@Entity(tableName = "grade_read")
+data class GradeReadEntity(@PrimaryKey val gradeId: Int)
 
 /** False when the pupil should not expect this lesson in this slot. */
 val LessonEntity.takesPlace: Boolean
     get() = status != LessonStatus.Cancelled && status != LessonStatus.Moved
+
+/** What a row calls the lesson: the trip's name when it is one, else the subject. */
+val LessonEntity.title: String?
+    get() = tripName ?: subjectName
+
+/** A trip is sent as a cancelled lesson, so only a lesson that is neither a trip nor taking place is struck out. */
+val LessonEntity.isStruckOut: Boolean
+    get() = !takesPlace && tripName == null
 
 enum class AttendanceStatus { Present, Absent, Excused, Late, ExcusedLate, Exempt, SchoolReason, Other, Unmarked }
 

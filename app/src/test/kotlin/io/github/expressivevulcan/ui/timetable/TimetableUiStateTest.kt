@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 
 class TimetableUiStateTest {
@@ -42,6 +43,38 @@ class TimetableUiStateTest {
     @Test
     fun `a lesson with no attendance row is not complete`() =
         assertFalse(lesson(1, status = LessonStatus.Planned).isComplete(null))
+
+    private fun at(hour: Int, minute: Int = 0) = monday.atTime(hour, minute)
+
+    @Test
+    fun `a lesson is finished once its end time has passed`() {
+        val lesson = lesson(1, monday, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
+
+        assertFalse(lesson.isFinished(at(8, 44)))
+        assertTrue(lesson.isFinished(at(8, 45)))
+    }
+
+    @Test
+    fun `a lesson on an earlier day is finished and one on a later day is not`() {
+        assertTrue(lesson(1, monday.minusDays(1)).isFinished(at(7)))
+        assertFalse(lesson(1, monday.plusDays(1)).isFinished(at(23)))
+    }
+
+    @Test
+    fun `a lesson with no end time lasts its whole day`() {
+        val lesson = lesson(1, monday, start = null, end = null)
+
+        assertFalse(lesson.isFinished(at(23)))
+        assertTrue(lesson.isFinished(monday.plusDays(1).atStartOfDay()))
+    }
+
+    @Test
+    fun `an attendance row finishes a lesson whatever the clock says`() =
+        assertTrue(lesson(1, monday).isFinished(at(7), presence(1, AttendanceStatus.Present, monday)))
+
+    @Test
+    fun `a cancelled lesson is never finished`() =
+        assertFalse(lesson(1, monday.minusDays(1), status = LessonStatus.Cancelled).isFinished(at(9), presence(1, AttendanceStatus.Present)))
 
     @Test
     fun `attendance joins on date and position`() {
