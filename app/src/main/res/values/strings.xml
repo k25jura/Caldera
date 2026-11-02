@@ -42,6 +42,11 @@
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>
+    <string name="action_add_account">Add account</string>
+    <string name="action_account_page">Account page</string>
+    <string name="action_switch_account">Switch account</string>
+    <string name="account_role_pupil">Pupil</string>
+    <string name="account_role_parent_of">Parent of %1$s</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_leave_sample">Leave sample data</string>

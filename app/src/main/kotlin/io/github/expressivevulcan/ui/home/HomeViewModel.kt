@@ -25,6 +25,7 @@ import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.shellUiState
+import io.github.expressivevulcan.ui.shell.withAccounts
 import io.github.expressivevulcan.ui.tests.TestsUiState
 import io.github.expressivevulcan.ui.tests.testsUiState
 import io.github.expressivevulcan.ui.timetable.TimetableUiState
@@ -60,6 +61,7 @@ data class HomeUiState(
 sealed interface HomeEvent {
     data object Refresh : HomeEvent
     data object SignOut : HomeEvent
+    data class SwitchAccount(val id: String) : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
     data class ShowYear(val months: List<YearMonth>) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
@@ -178,10 +180,14 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             }
         }
 
+    private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
+        state?.copy(shell = state.shell.withAccounts(stored, activeId))
+    }
+
     /** Null only before the first read from Room, just after signing out, or once another account is active. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<HomeUiState?> = isCurrent
-        .flatMapLatest { current -> if (current) currentState else flowOf(null) }
+        .flatMapLatest { current -> if (current) accountsAware else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     init {
@@ -213,6 +219,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 val id = container.accounts.activeAccountId.value
                 if (id == null) viewModelScope.launch { container.accounts.leaveSample() } else container.sync.signOut(id)
             }
+            is HomeEvent.SwitchAccount -> viewModelScope.launch { container.accounts.switchTo(event.id) }
             is HomeEvent.ShowMonth -> months.show(event.month)
             is HomeEvent.ShowYear -> months.showAll(event.months)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId

@@ -40,6 +40,11 @@
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>
+    <string name="action_add_account">Додати обліковий запис</string>
+    <string name="action_account_page">Сторінка облікового запису</string>
+    <string name="action_switch_account">Змінити обліковий запис</string>
+    <string name="account_role_pupil">Учень</string>
+    <string name="account_role_parent_of">Батьки учня: %1$s</string>
     <string name="action_refresh">Оновити</string>
     <string name="action_sign_out">Вийти</string>
     <string name="action_leave_sample">Закрити приклад даних</string>

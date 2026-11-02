@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.shell
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.SyncStatusEntity
+import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.ui.account
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,6 +43,55 @@ class ShellUiStateTest {
     fun `subtitle joins what is known`() {
         assertEquals("3A · SP 1", state().subtitle)
         assertNull(shellUiState(account().copy(classDisplay = null, schoolName = null), emptyList(), false).subtitle)
+    }
+
+    private fun stored(id: String, name: String, isParent: Boolean?, picture: String? = null) =
+        StoredAccount(id, 1, 1, "", null, name, "3A", "$id.db", "key-$id", isParent, picture, 0)
+
+    private fun withRole(isParent: Boolean?, classDisplay: String? = "3A"): ShellUiState {
+        val rows = listOf(stored("a", "Jan Kowalski", isParent))
+        return shellUiState(account().copy(classDisplay = classDisplay), emptyList(), false, rows, "a")
+    }
+
+    private fun ShellUiState.line() = roleLine(pupil = "Pupil", parentOf = { "Parent of $it" })
+
+    @Test
+    fun `a pupil's role line names the role and the class`() {
+        assertEquals("Pupil, 3A", withRole(isParent = false).line())
+    }
+
+    @Test
+    fun `a parent's role line names the child and the class`() {
+        assertEquals("Parent of Jan, 3A", withRole(isParent = true).line())
+    }
+
+    @Test
+    fun `an unknown role leaves the role word out`() {
+        assertEquals("3A", withRole(isParent = null).line())
+        assertNull(withRole(isParent = null, classDisplay = null).line())
+    }
+
+    @Test
+    fun `a known role without a class stands alone`() {
+        assertEquals("Pupil", withRole(isParent = false, classDisplay = null).line())
+    }
+
+    @Test
+    fun `the chips list every stored account with its initials and the active one`() {
+        val rows = listOf(stored("a", "Jan Kowalski", false), stored("b", "Anna Nowak", true, "avatars/b.jpg"))
+
+        val shell = shellUiState(account(), emptyList(), false, rows, "b")
+
+        assertEquals(listOf("a", "b"), shell.accounts.map { it.id })
+        assertEquals(listOf("JK", "AN"), shell.accounts.map { it.initials })
+        assertEquals("avatars/b.jpg", shell.accounts[1].picturePath)
+        assertEquals("b", shell.activeAccountId)
+        assertEquals(true, shell.isParent)
+    }
+
+    @Test
+    fun `sample data has no stored role`() {
+        assertNull(state().isParent)
     }
 
     @Test

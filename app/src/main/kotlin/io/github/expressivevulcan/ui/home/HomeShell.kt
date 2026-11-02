@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -87,6 +89,7 @@ fun HomeShell(
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddAccount: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
@@ -99,6 +102,8 @@ fun HomeShell(
     val (extraTabs, pillTabs) = HomeTab.entries.partition { it.isExtra }
     var moreOpen by remember { mutableStateOf(false) }
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
+    var switcherOpen by remember { mutableStateOf(false) }
+    var switcherAnchor by remember { mutableStateOf(Rect.Zero) }
 
     val locale = rememberLocale()
     // Today is headed by the date, with the name of a day off under it.
@@ -117,6 +122,10 @@ fun HomeShell(
                 banner = banner,
                 hazeState = hazeState,
                 onOpenAccount = onOpenAccount,
+                onOpenSwitcher = { bounds ->
+                    switcherAnchor = bounds
+                    switcherOpen = true
+                },
                 onRefresh = { onEvent(HomeEvent.Refresh) },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -145,6 +154,12 @@ fun HomeShell(
                     hazeState = hazeState,
                 )
             }
+            GlassMenu(
+                expanded = switcherOpen,
+                anchor = switcherAnchor,
+                onDismiss = { switcherOpen = false },
+                items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount),
+            )
             GlassMenu(
                 expanded = moreOpen,
                 anchor = moreAnchor,
@@ -222,6 +237,7 @@ private fun HomeTopBar(
     banner: String?,
     hazeState: HazeState,
     onOpenAccount: () -> Unit,
+    onOpenSwitcher: (Rect) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -231,7 +247,17 @@ private fun HomeTopBar(
         modifier = modifier.statusBarsPadding().padding(horizontal = ScreenMargin, vertical = 8.dp).fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            AvatarButton(shell.initials, stringResource(R.string.action_open_account), onOpenAccount)
+            var avatarBounds by remember { mutableStateOf(Rect.Zero) }
+            val active = shell.accounts.firstOrNull { it.id == shell.activeAccountId }
+            AvatarButton(
+                initials = shell.initials,
+                picturePath = active?.picturePath,
+                contentDescription = stringResource(R.string.action_open_account),
+                onClick = onOpenAccount,
+                onLongClick = { onOpenSwitcher(avatarBounds) },
+                longClickLabel = stringResource(R.string.action_switch_account),
+                modifier = Modifier.testTag("avatar_button").onGloballyPositioned { avatarBounds = it.boundsInRoot() },
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(
                     text = title,
@@ -272,4 +298,19 @@ private fun HomeTopBar(
             }
         }
     }
+}
+
+/** The accounts with a tick on the active one, then the two ways out. Sample data can't add. */
+@Composable
+private fun switcherItems(
+    shell: ShellUiState,
+    onEvent: (HomeEvent) -> Unit,
+    onOpenAccount: () -> Unit,
+    onAddAccount: () -> Unit,
+): List<GlassMenuItem> = buildList {
+    shell.accounts.forEach { chip ->
+        add(GlassMenuItem(chip.label, selected = chip.id == shell.activeAccountId, onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) }))
+    }
+    add(GlassMenuItem(stringResource(R.string.action_account_page), onClick = onOpenAccount))
+    if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), R.drawable.ic_add, onClick = onAddAccount))
 }

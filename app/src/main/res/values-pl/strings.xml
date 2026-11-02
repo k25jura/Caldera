@@ -40,6 +40,11 @@
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>
+    <string name="action_add_account">Dodaj konto</string>
+    <string name="action_account_page">Strona konta</string>
+    <string name="action_switch_account">Zmień konto</string>
+    <string name="account_role_pupil">Uczeń</string>
+    <string name="account_role_parent_of">Rodzic ucznia: %1$s</string>
     <string name="action_refresh">Odśwież</string>
     <string name="action_sign_out">Wyloguj się</string>
     <string name="action_leave_sample">Zamknij przykładowe dane</string>

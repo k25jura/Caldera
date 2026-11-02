@@ -8,8 +8,10 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.theme.AppSpring
 import kotlin.math.abs
 import kotlin.math.floor
@@ -226,19 +229,34 @@ fun GlassCircleButton(
     }
 }
 
-/** The pupil's initials, used as the way into Account. */
+/** The active account's avatar: a tap opens Account, a long press opens the switcher. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AvatarButton(initials: String, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AvatarButton(
+    initials: String,
+    picturePath: String?,
+    contentDescription: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    longClickLabel: String,
+    modifier: Modifier = Modifier,
+) {
     val source = remember { MutableInteractionSource() }
-    Box(
-        contentAlignment = Alignment.Center,
+    AccountAvatar(
+        initials = initials,
+        picturePath = picturePath,
+        size = 48.dp,
         modifier = modifier
             .pressScale(source)
-            .size(48.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(source, null, onClickLabel = contentDescription, role = Role.Button, onClick = onClick),
-    ) {
-        Text(initials, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
-    }
+            .combinedClickable(
+                interactionSource = source,
+                indication = null,
+                onClickLabel = contentDescription,
+                onLongClickLabel = longClickLabel,
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    )
 }

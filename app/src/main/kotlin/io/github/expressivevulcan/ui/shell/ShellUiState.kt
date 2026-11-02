@@ -4,6 +4,7 @@ import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.SyncStatusEntity
+import io.github.expressivevulcan.data.registry.StoredAccount
 import java.time.Instant
 
 data class ShellUiState(
@@ -16,7 +17,27 @@ data class ShellUiState(
     val failure: SyncFailure?,
     val failureDetail: String?,
     val pupilNumber: Int? = null,
-)
+    val accounts: List<AccountChip> = emptyList(),
+    val activeAccountId: String? = null,
+    val isParent: Boolean? = null,
+    val classDisplay: String? = null,
+    val schoolName: String? = null,
+) {
+    private val firstName get() = pupilName.trim().split(Regex("\\s+")).first()
+
+    /** "Pupil, 3A" or "Parent of Jan, 3A". With the role unknown, only the class. */
+    fun roleLine(pupil: String, parentOf: (String) -> String): String? {
+        val role = when (isParent) {
+            null -> null
+            true -> parentOf(firstName)
+            false -> pupil
+        }
+        return listOfNotNull(role, classDisplay).joinToString(", ").ifEmpty { null }
+    }
+}
+
+/** One stored account as the switcher shows it. [picturePath] is unused until pictures can be chosen. */
+data class AccountChip(val id: String, val initials: String, val picturePath: String?, val label: String)
 
 // Most urgent first: what the pupil must act on outranks what will pass by itself.
 private val FAILURE_PRIORITY = listOf(
@@ -40,7 +61,13 @@ private val SHOWN_DOMAINS = setOf(
     SyncDomain.LuckyNumber,
 )
 
-fun shellUiState(account: AccountEntity, statuses: List<SyncStatusEntity>, isSyncing: Boolean): ShellUiState {
+fun shellUiState(
+    account: AccountEntity,
+    statuses: List<SyncStatusEntity>,
+    isSyncing: Boolean,
+    stored: List<StoredAccount> = emptyList(),
+    activeId: String? = null,
+): ShellUiState {
     val shown = statuses.filter { it.domain in SHOWN_DOMAINS }
     val worst = shown.filter { it.failure != null }.minByOrNull { FAILURE_PRIORITY.indexOf(it.failure) }
     return ShellUiState(
@@ -53,8 +80,17 @@ fun shellUiState(account: AccountEntity, statuses: List<SyncStatusEntity>, isSyn
         lastSyncedAt = oldestSync(shown),
         failure = worst?.failure,
         failureDetail = worst?.failureDetail,
-    )
+        classDisplay = account.classDisplay,
+        schoolName = account.schoolName,
+    ).withAccounts(stored, activeId)
 }
+
+/** The switcher's accounts, and the role of the active one, which only the registry knows. */
+fun ShellUiState.withAccounts(stored: List<StoredAccount>, activeId: String?) = copy(
+    accounts = stored.map { AccountChip(it.id, initialsOf(it.pupilName), it.picturePath, it.pupilName) },
+    activeAccountId = activeId,
+    isParent = stored.firstOrNull { it.id == activeId }?.isParent,
+)
 
 private fun initialsOf(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }

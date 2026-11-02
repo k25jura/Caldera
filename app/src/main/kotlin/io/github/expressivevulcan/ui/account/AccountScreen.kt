@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,9 +53,11 @@ fun AccountScreen(
     onOpenAbout: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddAccount: () -> Unit = {},
 ) {
     val shell = state.shell
-    var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
+    // Keyed on the account so a dialog for one never answers for another, whatever restores the state.
+    var confirmingSignOut by rememberSaveable(shell.activeAccountId) { mutableStateOf(false) }
 
     SubPageScaffold(stringResource(R.string.account_title), onBack, modifier) {
         LazyColumn(
@@ -62,7 +65,7 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { PupilHeader(shell) }
+            item { PupilHeader(shell, onSwitch = { onEvent(HomeEvent.SwitchAccount(it)) }, onAddAccount) }
             item { SchoolGroup(state.term, shell.pupilNumber) }
             // Sample data has nothing to sync and no paired device.
             if (!shell.isSample) {
@@ -117,21 +120,32 @@ fun AccountScreen(
 }
 
 @Composable
-private fun PupilHeader(shell: ShellUiState, modifier: Modifier = Modifier) {
+private fun PupilHeader(shell: ShellUiState, onSwitch: (String) -> Unit, onAddAccount: () -> Unit, modifier: Modifier = Modifier) {
+    val resources = LocalContext.current.resources
+    val roleLine = shell.roleLine(
+        pupil = stringResource(R.string.account_role_pupil),
+        parentOf = { resources.getString(R.string.account_role_parent_of, it) },
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(104.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-        ) {
-            Text(shell.initials, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimary)
-        }
+        AccountRow(
+            accounts = shell.accounts,
+            activeId = shell.activeAccountId,
+            fallbackInitials = shell.initials,
+            canAdd = !shell.isSample,
+            onSwitch = onSwitch,
+            onAdd = onAddAccount,
+        )
         Text(shell.pupilName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        shell.subtitle?.let {
+        (roleLine ?: shell.subtitle)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // The role line carries the class, so the school is all that is left of the subtitle.
+        shell.schoolName?.takeIf { roleLine != null }?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }

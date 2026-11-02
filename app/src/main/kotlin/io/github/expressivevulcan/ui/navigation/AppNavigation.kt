@@ -168,6 +168,7 @@ private fun SignedInStack(
                             state = it,
                             onEvent = home::onEvent,
                             onOpenAccount = { backStack.pushIfNew(Route.Account) },
+                            onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                         ) }
                 }
                 entry<Route.Account> {
@@ -178,6 +179,7 @@ private fun SignedInStack(
                             onEvent = home::onEvent,
                             onOpenSettings = { backStack.pushIfNew(Route.Settings) },
                             onOpenAbout = { backStack.pushIfNew(Route.About) },
+                            onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                             onBack = { backStack.popIfNotRoot() },
                         )
                     }
