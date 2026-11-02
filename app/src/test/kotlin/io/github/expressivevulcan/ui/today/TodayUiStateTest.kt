@@ -12,6 +12,7 @@ import io.github.expressivevulcan.ui.grade
 import io.github.expressivevulcan.ui.lesson
 import io.github.expressivevulcan.ui.presence
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -120,24 +121,33 @@ class TodayUiStateTest {
     }
 
     @Test
+    fun `the lucky number is mine only when it matches my journal number`() {
+        val lucky = { number: Int? -> todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 12, at(9), emptySet(), number).isLucky }
+
+        assertTrue(lucky(12))
+        assertFalse(lucky(13))
+        assertFalse(lucky(null))
+    }
+
+    @Test
     fun `nothing synced is empty`() = assertEquals(TodayHero.Empty, state().hero)
 
     @Test
     fun `the lucky number passes through`() = assertEquals(8, state(lucky = 8).luckyNumber)
 
     @Test
-    fun `the lessons chip leaves out the hero and finished lessons but keeps cancelled ones`() {
+    fun `the lessons chip keeps the hero and cancelled lessons but leaves out finished ones`() {
         val third = lesson(3, start = LocalTime.of(9, 50), end = LocalTime.of(10, 35))
         val cancelled = lesson(4, status = LessonStatus.Cancelled, start = LocalTime.of(10, 45), end = LocalTime.of(11, 30))
 
         val lessons = state(listOf(first, second, third, cancelled), at(8, 50)).lessons
 
-        assertEquals(listOf(3, 4), lessons.map { it.id })
+        assertEquals(listOf(2, 3, 4), lessons.map { it.id })
     }
 
     @Test
     fun `another day's lessons are not in the lessons chip`() =
-        assertTrue(state(listOf(first, tomorrow), at(7)).lessons.isEmpty())
+        assertEquals(listOf(first), state(listOf(first, tomorrow), at(7)).lessons)
 
     @Test
     fun `the window runs from today to this Sunday on a weekday`() {

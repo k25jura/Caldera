@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,6 +34,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Month
+import java.time.format.TextStyle
 
 @RunWith(AndroidJUnit4::class)
 class AttendanceScreenTest {
@@ -125,6 +128,9 @@ class AttendanceScreenTest {
         compose.onNodeWithTag("calendar").assertDoesNotExist()
     }
 
+    private val locale: java.util.Locale
+        get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0]
+
     @Test
     fun theYearShowsThePercentAndMonths() {
         val year = AttendanceYear(74.4, listOf(AttendanceMonth(10, 22, 22, 0, 0)))
@@ -142,13 +148,37 @@ class AttendanceScreenTest {
 
     @Test
     fun tappingARowOpensItsDetails() {
-        show(row(1, AttendanceStatus.Late))
+        show(row(1, AttendanceStatus.Late).copy(topic = "Ułamki"))
 
         compose.onNodeWithText("Subject 1").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithTag("detail_sheet").assertIsDisplayed()
         compose.onNodeWithText("Anna Nowak").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.detail_topic)).assertIsDisplayed()
+        compose.onNodeWithText("Ułamki").assertIsDisplayed()
+    }
+
+    @Test
+    fun theArrowsStepThroughTheMonthsWithPresentCounts() {
+        val year = AttendanceYear(90.0, listOf(AttendanceMonth(1, 1, 1, 0, 0, present = 41, yearShown = 2027), AttendanceMonth(12, 2, 1, 1, 0, present = 37)))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    YearView(year, PaddingValues(top = 48.dp))
+                }
+            }
+        }
+        val january = Month.JANUARY.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
+
+        compose.onNodeWithText("$january 2027").assertIsDisplayed()
+        compose.onNodeWithText("41").assertIsDisplayed()
+        compose.onNodeWithText("78").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("37").assertIsDisplayed()
     }
 
     @Test

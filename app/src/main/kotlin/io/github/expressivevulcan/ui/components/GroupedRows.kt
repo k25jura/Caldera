@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 
@@ -62,12 +63,14 @@ sealed interface RowIndicator {
     data class Expand(val open: Boolean) : RowIndicator
 }
 
-fun rowShape(position: RowPosition): Shape = when (position) {
-    RowPosition.Only -> RoundedCornerShape(OuterCorner)
-    RowPosition.First -> RoundedCornerShape(OuterCorner, OuterCorner, InnerCorner, InnerCorner)
-    RowPosition.Middle -> RoundedCornerShape(InnerCorner)
-    RowPosition.Last -> RoundedCornerShape(InnerCorner, InnerCorner, OuterCorner, OuterCorner)
-}
+fun rowShape(position: RowPosition): Shape =
+    RoundedCornerShape(topCorner(position), topCorner(position), bottomCorner(position), bottomCorner(position))
+
+fun topCorner(position: RowPosition): Dp =
+    if (position == RowPosition.Only || position == RowPosition.First) OuterCorner else InnerCorner
+
+fun bottomCorner(position: RowPosition): Dp =
+    if (position == RowPosition.Only || position == RowPosition.Last) OuterCorner else InnerCorner
 
 /** Stacks rows with the tiny gap that makes a group read as one piece. */
 @Composable

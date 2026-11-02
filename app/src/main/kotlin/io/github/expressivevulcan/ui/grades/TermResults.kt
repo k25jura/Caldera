@@ -80,7 +80,7 @@ private fun HeaderCell(text: String, modifier: Modifier, align: TextAlign) {
         textAlign = align,
         // One line that shrinks to fit, so a long header never splits mid-word.
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize),
         modifier = modifier,
     )
 }

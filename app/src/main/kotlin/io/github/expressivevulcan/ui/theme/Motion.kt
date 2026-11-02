@@ -12,6 +12,12 @@ object AppSpring {
     /** Moving between pages. Critically damped, so the nav indicator never runs past the first or last tab. */
     fun <T> nav(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 420f)
 
-    /** A handle following a finger. */
-    fun <T> handle(): SpringSpec<T> = spring(dampingRatio = 0.85f, stiffness = 500f)
+    /** A page settling, and everything that moves with one. It matches the pager's own fling, which never bounces. */
+    fun <T> page(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+
+    /** A sheet opening past its end and settling back. */
+    fun <T> sheetOpen(): SpringSpec<T> = spring(dampingRatio = 0.62f, stiffness = 420f)
+
+    /** A sheet closing. It stops without overshoot, because nothing can show past the closed line. */
+    fun <T> sheetClose(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 500f)
 }

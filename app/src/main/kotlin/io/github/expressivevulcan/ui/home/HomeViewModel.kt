@@ -60,6 +60,7 @@ sealed interface HomeEvent {
     data object Refresh : HomeEvent
     data object SignOut : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
+    data class ShowYear(val months: List<YearMonth>) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
     data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
 }
@@ -140,7 +141,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing),
                     term = rows.term,
-                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now, read),
+                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now, read, account.pupilNumber),
                     grades = gradesUiState(
                         grades = term.grades,
                         terms = yearTerms,
@@ -165,6 +166,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                             months = rows.presenceMonths.filter { it.periodId in yearTermIds },
                             term = rows.term,
                             calculated = attendancePercent(rows.attendance, rows.term),
+                            rows = rows.attendance,
+                            range = timetable.range,
+                            loaded = loads.loaded,
                         ),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
@@ -196,6 +200,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 container.sync.signOut()
             }
             is HomeEvent.ShowMonth -> months.show(event.month)
+            is HomeEvent.ShowYear -> months.showAll(event.months)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
             is HomeEvent.MarkGradesRead -> viewModelScope.launch { repository.markGradesRead(event.ids) }
         }

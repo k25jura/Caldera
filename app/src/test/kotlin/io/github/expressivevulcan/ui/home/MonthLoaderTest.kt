@@ -39,6 +39,17 @@ class MonthLoaderTest {
     }
 
     @Test
+    fun `a whole year loads alongside the month on show, skipping what is loaded`() = runTest {
+        val loader = loader()
+
+        loader.show(november)
+        loader.showAll(listOf(november, december))
+
+        assertEquals(listOf(november, december), started)
+        assertEquals(setOf(november, december), loader.loads.value.loaded)
+    }
+
+    @Test
     fun `a failed month is marked and fetched again when next shown`() = runTest {
         val loader = loader()
         answer = { false }

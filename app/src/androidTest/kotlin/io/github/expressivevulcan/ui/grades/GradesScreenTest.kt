@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.ThemeMode
@@ -157,6 +158,19 @@ class GradesScreenTest {
 
         compose.onNodeWithText("Fizyka").performClick()
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun theAverageShowsOnlyInTheOpenSubject() {
+        allGrades = listOf(dated(1, "Fizyka"))
+        show(withRead(emptySet()))
+        val average = text(R.string.grades_term_average)
+
+        compose.onNodeWithText(average, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Fizyka").performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText(average, substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -401,6 +415,8 @@ class GradesScreenTest {
             val label = localized.getString(header)
             compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
             assertFalse("$label overflows in $language", overflows(label))
+            val height = compose.onNodeWithText(label, useUnmergedTree = true).getBoundsInRoot().height
+            assertTrue("$label grew to $height in $language", height <= MAX_HEADER_HEIGHT)
         }
     }
 
@@ -427,5 +443,6 @@ class GradesScreenTest {
         const val LONG_NAME = "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie"
         val MIN_NAME_WIDTH = 110.dp
         const val WAIT_MILLIS = 5_000L
+        val MAX_HEADER_HEIGHT = 24.dp
     }
 }

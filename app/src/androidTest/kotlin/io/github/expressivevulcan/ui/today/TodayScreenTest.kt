@@ -7,12 +7,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,7 +93,8 @@ class TodayScreenTest {
     fun theHeroShowsTheLessonWithoutTheTeacher() {
         show(state())
 
-        compose.onNodeWithText("Matematyka").assertIsDisplayed()
+        // Once in the hero and once in the list below it.
+        compose.onAllNodesWithText("Matematyka").assertCountEquals(2)
         compose.onNodeWithText("Anna Nowak", substring = true).assertDoesNotExist()
     }
 
@@ -122,6 +128,15 @@ class TodayScreenTest {
     }
 
     @Test
+    fun myOwnLuckyNumberSaysSo() {
+        val mine = todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 12, now, emptySet(), pupilNumber = 12)
+        show(mine)
+
+        compose.onNodeWithText(context.getString(R.string.today_lucky_yours)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.today_lucky_number)).assertDoesNotExist()
+    }
+
+    @Test
     fun noLuckyNumberLeavesNoGap() {
         show(state())
 
@@ -138,6 +153,29 @@ class TodayScreenTest {
 
         compose.onNodeWithText("Chemia").assertIsDisplayed()
         compose.onNodeWithText("Biologia").assertDoesNotExist()
+    }
+
+    @Test
+    fun swipingChangesTheChip() {
+        show(state())
+
+        compose.onNodeWithTag("today_pages").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Chemia").assertIsDisplayed()
+        compose.onNodeWithTag("today_chip_Tests").assertIsSelected()
+    }
+
+    @Test
+    fun aChangeRowUsesTheSameDateAsTests() {
+        val moved = lesson(3, "Geografia", 12).copy(date = today.plusDays(1), status = LessonStatus.Changed)
+        val state = todayUiState(listOf(moved), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet())
+        show(state)
+
+        compose.onNodeWithTag("today_chip_Changes").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(dayMonth(today.plusDays(1)), substring = true, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

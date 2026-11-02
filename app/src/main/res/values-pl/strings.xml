@@ -60,6 +60,7 @@
 
     <string name="account_title">Konto</string>
     <string name="account_term">Bieżący okres</string>
+    <string name="account_journal_number">Numer w dzienniku</string>
     <string name="account_term_value">Okres %1$d</string>
     <string name="account_term_ends">Okres %1$d, do %2$s</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
@@ -88,7 +89,6 @@
 
     <string name="grades_empty">W tym okresie nie ma jeszcze ocen.</string>
     <string name="grades_calculated">Obliczona średnia</string>
-    <string name="grades_subject_average">Średnia %1$s</string>
     <string name="grades_weight">Waga %1$s</string>
     <string name="grades_more">+%1$d</string>
 
@@ -120,6 +120,7 @@
     <string name="lesson_planned">Zaplanowana</string>
     <string name="lesson_took_place">Odbyła się</string>
     <string name="lesson_finished">Zakończona</string>
+    <string name="detail_topic">Temat</string>
     <string name="detail_time">Czas</string>
     <string name="detail_status">Status</string>
     <string name="detail_reason">Powód</string>
@@ -161,6 +162,7 @@
     <string name="today_finished">%1$s, koniec lekcji</string>
     <string name="today_no_lessons">%1$s, brak lekcji</string>
     <string name="today_lucky_number">Szczęśliwy numerek</string>
+    <string name="today_lucky_yours">Masz szczęście!</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Lekcje</string>
     <string name="today_chip_tests">Sprawdziany</string>

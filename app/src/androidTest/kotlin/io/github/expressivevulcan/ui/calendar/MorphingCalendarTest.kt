@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
@@ -55,6 +56,8 @@ private const val MID_FOLD_MILLIS = 120L
 private const val MAX_FOLD_DRIFT = 12f
 private const val MID_SWIPE_MILLIS = 100L
 private val MAX_RELEASE_DRIFT = 8.dp
+private const val OPEN_FRAMES = 40
+private const val FLICK_PX = 60f
 
 @RunWith(AndroidJUnit4::class)
 class MorphingCalendarTest {
@@ -207,10 +210,40 @@ class MorphingCalendarTest {
         assertEquals(YearMonth.of(2026, 12), state.shownMonth)
         assertEquals(today, state.selected)
 
-        cell(LocalDate.of(2026, 12, 10)).performClick()
+    }
+
+    @Test
+    fun aDayInTheOpenMonthJumpsToItsWeekWithoutPicking() {
+        show(pickDays = false)
+        open()
+        val tapped = LocalDate.of(2026, 11, 26)
+
+        cell(tapped).performClick()
         compose.waitForIdle()
-        assertEquals(today, state.selected)
-        assertTrue(state.isOpen)
+
+        assertEquals(weekOf(tapped), weekOf(state.selected))
+        assertFalse(state.isOpen)
+        compose.onAllNodes(isSelected()).assertCountEquals(0)
+    }
+
+    @Test
+    fun openingOvershootsAndSettles() {
+        show()
+        compose.mainClock.autoAdvance = false
+        handle().performClick()
+        var furthest = 0f
+        var lowest = 0.dp
+        repeat(OPEN_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            furthest = maxOf(furthest, state.expansion.value)
+            lowest = maxOf(lowest, handle().getBoundsInRoot().bottom)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertTrue("It never ran past open: $furthest", furthest > 1f)
+        assertEquals(1f, state.expansion.value)
+        assertTrue("The sheet never stretched", lowest > handle().getBoundsInRoot().bottom)
     }
 
     @Test
@@ -486,6 +519,52 @@ class MorphingCalendarTest {
         compose.onNodeWithText("page ${monday.plusWeeks(1)}").assertIsDisplayed()
         release()
         assertEquals(monday.plusWeeks(1), state.selected)
+    }
+
+    @Test
+    fun draggingTheCalendarOverDaysShowsTheNextWeeksFirstDay() {
+        showPage(CalendarPaging.Day)
+        val nextMonday = weekOf(today).first().plusWeeks(1)
+
+        holdDrag(-1f)
+
+        compose.onNodeWithText("page $today").assertIsDisplayed()
+        compose.onNodeWithText("page $nextMonday").assertIsDisplayed()
+        release()
+        assertEquals(nextMonday, state.selected)
+        compose.onNodeWithText("page $nextMonday").assertIsDisplayed()
+        compose.onNodeWithText("page $today").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDayPickedInTheOpenMonthFoldsWithoutASlideOverWeeks() {
+        showPage(CalendarPaging.Week)
+        open()
+        val picked = LocalDate.of(2026, 11, 26)
+
+        compose.mainClock.autoAdvance = false
+        cell(picked).performClick()
+        val lefts = List(OPEN_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            cell(picked).getBoundsInRoot().left
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        val landed = cell(picked).getBoundsInRoot().left.value
+        lefts.forEach { assertEquals(landed, it.value, MAX_FOLD_DRIFT) }
+    }
+
+    @Test
+    fun aQuickFlickOfTheCalendarMovesAWeek() {
+        showPage(CalendarPaging.Day)
+
+        compose.onNodeWithTag("calendar").performTouchInput {
+            swipe(center, center - Offset(FLICK_PX, 0f), durationMillis = 40)
+        }
+        compose.waitForIdle()
+
+        assertEquals(weekOf(today).first().plusWeeks(1), state.selected)
     }
 
     @Test

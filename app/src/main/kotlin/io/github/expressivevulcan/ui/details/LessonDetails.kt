@@ -39,6 +39,8 @@ data class LessonDetails(
     val teacher: String?,
     /** The planned lesson a substitute stands in for, shown after its status. */
     val replaced: String? = null,
+    /** What the lesson covered, which only attendance records. */
+    val topic: String? = null,
 )
 
 fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonDetails(
@@ -61,6 +63,7 @@ fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonD
     room = lesson.room,
     teacher = lesson.teacherName,
     replaced = lesson.plannedSubject,
+    topic = attendance?.topic,
 )
 
 /** For a past lesson that fell outside the cached timetable. */
@@ -77,6 +80,7 @@ fun lessonDetails(attendance: AttendanceEntity) = LessonDetails(
     presenceName = attendance.presenceName,
     room = null,
     teacher = attendance.teacherName,
+    topic = attendance.topic,
 )
 
 @Composable
@@ -96,6 +100,7 @@ fun LessonSheet(details: LessonDetails, anchor: Rect, onDismiss: () -> Unit) {
         title = details.subject.orEmpty(),
         subtitle = dayDescription(details.date, rememberLocale()),
         rows = listOfNotNull(
+            details.topic?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_topic), it) },
             when {
                 details.position != null && time != null -> stringResource(R.string.lesson_number_time, details.position, time)
                 else -> time

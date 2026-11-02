@@ -20,6 +20,8 @@ class MonthLoader(
     private val state = MutableStateFlow(MonthLoads())
     private var shown: YearMonth? = null
     private var running: Job? = null
+    private var year: List<YearMonth> = emptyList()
+    private var runningYear: Job? = null
 
     val loads: StateFlow<MonthLoads> = state.asStateFlow()
 
@@ -29,25 +31,38 @@ class MonthLoader(
         shown = month
         running?.cancel()
         if (month in state.value.loaded) return
-        running = scope.launch(dispatcher) {
-            val loaded = load(month)
-            state.update { months ->
-                if (loaded) {
-                    months.copy(loaded = months.loaded + month, failed = months.failed - month)
-                } else {
-                    months.copy(failed = months.failed + month)
-                }
+        running = scope.launch(dispatcher) { fetch(month) }
+    }
+
+    /** One after another and apart from [show], so the whole year can fill in behind the month on show. */
+    fun showAll(months: List<YearMonth>) {
+        year = months
+        if (runningYear?.isActive == true) return
+        runningYear = scope.launch(dispatcher) {
+            months.filterNot { it in state.value.loaded }.forEach { fetch(it) }
+        }
+    }
+
+    private suspend fun fetch(month: YearMonth) {
+        val loaded = load(month)
+        state.update { months ->
+            if (loaded) {
+                months.copy(loaded = months.loaded + month, failed = months.failed - month)
+            } else {
+                months.copy(failed = months.failed + month)
             }
         }
     }
 
     fun cancel() {
         running?.cancel()
+        runningYear?.cancel()
     }
 
     fun reload() {
         cancel()
         state.value = MonthLoads()
         shown?.let(::show)
+        if (year.isNotEmpty()) showAll(year)
     }
 }

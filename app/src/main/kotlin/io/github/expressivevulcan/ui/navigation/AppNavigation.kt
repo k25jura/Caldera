@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -47,9 +48,12 @@ sealed interface Route : NavKey {
     data object About : Route
 }
 
-/** Pairing replaces everything when no pupil is stored, and the stack takes over once one is. */
+/**
+ * Pairing replaces everything when no pupil is stored, and the stack takes over once one is.
+ * [onReady] fires when there is something to show: the pairing form, or Home with its first data.
+ */
 @Composable
-fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier) {
+fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier, onReady: () -> Unit = {}) {
     val appViewModel: AppViewModel = viewModel(
         factory = viewModelFactory { initializer { AppViewModel(container.repository) } },
     )
@@ -64,14 +68,15 @@ fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier) {
                 factory = viewModelFactory { initializer { PairingViewModel(container.repository) } },
             )
             val state by pairing.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { onReady() }
             PairingScreen(state, pairing::onEvent, modifier)
         }
-        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, modifier)
+        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, onReady, modifier)
     }
 }
 
 @Composable
-private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifier = Modifier) {
+private fun SignedInStack(container: AppContainer, visit: Int, onReady: () -> Unit, modifier: Modifier = Modifier) {
     val home: HomeViewModel = viewModel(
         key = "home-$visit",
         factory = viewModelFactory { initializer { HomeViewModel(container) } },
@@ -79,6 +84,10 @@ private fun SignedInStack(container: AppContainer, visit: Int, modifier: Modifie
     val state by home.state.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(Route.Home)
     val motion = MaterialTheme.motionScheme
+
+    LaunchedEffect(state != null) {
+        if (state != null) onReady()
+    }
 
     LifecycleStartEffect(home) {
         home.onAppOpened()

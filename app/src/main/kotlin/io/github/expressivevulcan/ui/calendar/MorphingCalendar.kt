@@ -108,7 +108,7 @@ private val SheetEdge = 8.dp
 private val HolidaysRoom = 120.dp
 internal val SwipeThreshold = 48.dp
 private val MonthInset = 16.dp
-private const val FLING_VELOCITY = 1_000f
+internal const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
 private const val OUTSIDE_MONTH_ALPHA = 0.38f
 private const val CIRCLE_START_SCALE = 0.6f
@@ -142,8 +142,9 @@ fun MorphingCalendar(
     pageDrag: PageDrag? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val handleSpec = AppSpring.handle<Float>()
-    val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val openSpec = AppSpring.sheetOpen<Float>()
+    val closeSpec = AppSpring.sheetClose<Float>()
+    val slideSpec = AppSpring.page<Float>()
     val density = LocalDensity.current
     val hazeState = LocalPageOverlay.current.hazeState
     val tabAlpha = LocalTabAlpha.current
@@ -165,7 +166,7 @@ fun MorphingCalendar(
     LaunchedEffect(state.shownMonth) { onMonthShown(state.shownMonth) }
 
     fun close() {
-        scope.launch { state.settle(open = false, handleSpec) }
+        scope.launch { state.settle(open = false, closeSpec) }
     }
 
     // Closed, panels run the page's full width, so a week arrives from the screen's edge like a page does.
@@ -279,7 +280,7 @@ fun MorphingCalendar(
                         onDragStopped = { velocity ->
                             val open = velocity > FLING_VELOCITY ||
                                 velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
-                            state.settle(open, handleSpec, velocity / travel * handleSlope(pull))
+                            state.settle(open, if (open) openSpec else closeSpec, velocity / travel * handleSlope(pull))
                         },
                     )
                     .draggable(
@@ -305,7 +306,7 @@ fun MorphingCalendar(
                             }
                             val travel = (sideways - swipeStart) * panelWidth()
                             val speed = -velocity / panelWidth()
-                            if (abs(travel) > with(density) { SwipeThreshold.toPx() }) {
+                            if (abs(travel) > with(density) { SwipeThreshold.toPx() } || abs(velocity) > FLING_VELOCITY) {
                                 move(if (travel > 0) 1 else -1, speed)
                             } else {
                                 scope.launch { slide.animateTo(0f, slideSpec, speed) }
@@ -333,7 +334,7 @@ fun MorphingCalendar(
                 if (lifted) Holidays(state, marks)
                 Handle(
                     open = state.isOpen,
-                    onClick = { scope.launch { state.settle(!state.isOpen, handleSpec) } },
+                    onClick = { scope.launch { state.settle(!state.isOpen, if (state.isOpen) closeSpec else openSpec) } },
                 )
             }
         }
@@ -467,6 +468,8 @@ private fun Grid(
     onPick: (LocalDate) -> Unit,
 ) {
     val fraction = { state.expansion.value.coerceIn(0f, 1f) }
+    // Not held at 1, so the month stretches past its height as the sheet overshoots.
+    val stretch = { state.expansion.value.coerceAtLeast(0f) }
     val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
     val sliding by remember(offset) { derivedStateOf { offset() != 0f } }
     val stacked by remember(offset) { derivedStateOf { abs(offset()) > 1f } }
@@ -488,6 +491,8 @@ private fun Grid(
                     range = range,
                     today = today,
                     pickDays = pickDays,
+                    // Without picking, the open month is still how to jump to a week.
+                    tappable = pickDays || state.isOpen,
                     fraction = fraction,
                     onPick = onPick,
                     modifier = Modifier.graphicsLayer {
@@ -521,13 +526,13 @@ private fun Grid(
                 lerp(rowCount, beside.toFloat(), abs(shift))
             }
         }
-        val height = lerp(rowHeight.toFloat(), rowHeight * rowCount, fraction()).roundToInt()
+        val height = lerp(rowHeight.toFloat(), rowHeight * rowCount, stretch()).roundToInt()
         val margin = bleed().roundToPx()
         val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth - margin * 2, rowHeight)) }
         layout(constraints.maxWidth, height) {
             placeables.forEachIndexed { index, placeable ->
                 val line = rows[index]
-                placeable.place(margin, morphRowY(line.row, line.anchor, rowHeight.toFloat(), fraction()).roundToInt())
+                placeable.place(margin, morphRowY(line.row, line.anchor, rowHeight.toFloat(), stretch()).roundToInt())
             }
         }
     }
@@ -542,6 +547,7 @@ private fun WeekRow(
     range: ClosedRange<LocalDate>,
     today: LocalDate,
     pickDays: Boolean,
+    tappable: Boolean,
     fraction: () -> Float,
     onPick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
@@ -568,7 +574,7 @@ private fun WeekRow(
             Day(
                 date = date,
                 isSelected = pickDays && date == selected,
-                pickable = pickDays,
+                pickable = tappable,
                 isToday = date == today,
                 isOutside = YearMonth.from(date) != month,
                 isInRange = date in range,

@@ -17,9 +17,9 @@ import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
+import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
-import io.github.expressivevulcan.ui.format.shortDate
 
 /**
  * A lesson as the Timetable and Today list it. [isFinished] plains a change that is over, and [showCheck]
@@ -42,7 +42,7 @@ fun LessonRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = lesson.title.orEmpty(),
-        subtitle = listOfNotNull(shortDate(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
+        subtitle = listOfNotNull(dayMonth(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
         statusLine = lessonStatusLine(lesson, isFinished),
         titleDecoration = if (lesson.isStruckOut) TextDecoration.LineThrough else null,
         containerColor = colors.container,

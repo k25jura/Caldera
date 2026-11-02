@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.grades
 
+import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
@@ -251,5 +252,22 @@ class GradesUiStateTest {
 
         assertEquals(4.0, subject.average!!, 0.0001)
         assertEquals(5.0, subject.yearAverage!!, 0.0001)
+    }
+
+    @Test
+    fun `an open subject splits its neighbours into two groups`() {
+        val positions = List(5) { subjectPosition(it, 5, open = 2) }
+
+        assertEquals(
+            listOf(RowPosition.First, RowPosition.Last, RowPosition.Middle, RowPosition.First, RowPosition.Last),
+            positions,
+        )
+    }
+
+    @Test
+    fun `nothing open keeps one group`() {
+        assertEquals(RowPosition.First, subjectPosition(0, 3, open = -1))
+        assertEquals(RowPosition.Middle, subjectPosition(1, 3, open = -1))
+        assertEquals(RowPosition.Last, subjectPosition(2, 3, open = -1))
     }
 }

@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.grades
 
+import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
@@ -125,3 +126,15 @@ fun visibleChipCount(widths: List<Int>, gap: Int, moreWidth: Int, maxWidth: Int,
 
 fun chipPreview(grades: List<GradeEntity>, max: Int = 4): ChipPreview =
     ChipPreview(shown = grades.take(max), hiddenCount = (grades.size - max).coerceAtLeast(0))
+
+/** A subject's place in the list, where the open one at [open] splits the rows around it into two groups. */
+fun subjectPosition(index: Int, count: Int, open: Int): RowPosition {
+    val opensGroup = index == 0 || index - 1 == open
+    val closesGroup = index == count - 1 || index + 1 == open
+    return when {
+        opensGroup && closesGroup -> RowPosition.Only
+        opensGroup -> RowPosition.First
+        closesGroup -> RowPosition.Last
+        else -> RowPosition.Middle
+    }
+}

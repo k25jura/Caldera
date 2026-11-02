@@ -1,6 +1,9 @@
 package io.github.expressivevulcan.ui.grades
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -53,7 +63,8 @@ import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
-import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.components.bottomCorner
+import io.github.expressivevulcan.ui.components.topCorner
 import io.github.expressivevulcan.ui.components.unreadDotBeyondEnd
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
@@ -62,6 +73,8 @@ import io.github.expressivevulcan.ui.home.HomeEvent
 private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
 private const val FOLLOW_MILLIS = 1_000L
+private const val HALF_LUMINANCE = 0.5f
+private val OpenGap = 9.dp
 
 /** The key of the Behaviour row among the open rows, kept apart from any subject's name. */
 const val BEHAVIOUR_KEY = "behaviour"
@@ -194,7 +207,7 @@ private fun SubjectList(
         itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
             SubjectItem(
                 subject = subject,
-                position = rowPosition(index, state.subjects.size),
+                position = subjectPosition(index, state.subjects.size, openIndex),
                 open = openSubject == subject.name,
                 held = held.toSet(),
                 onHold = { held = (held + it).distinct() },
@@ -241,28 +254,52 @@ private fun LazyListState.isFullyVisible(index: Int): Boolean {
     return item.offset >= layoutInfo.viewportStartOffset && item.offset + item.size <= layoutInfo.viewportEndOffset
 }
 
-/** An open header joins the rows below it, so it keeps only its upper outer corners. */
-private fun openedPosition(position: RowPosition) = when (position) {
-    RowPosition.Only, RowPosition.First -> RowPosition.First
-    RowPosition.Middle, RowPosition.Last -> RowPosition.Middle
+/** A darker step than the rows around it, in either theme, so the open subject stands apart from them. */
+@Composable
+private fun openCardColor(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.surface.luminance() > HALF_LUMINANCE) scheme.surfaceContainerHighest else scheme.surfaceContainerLow
 }
 
-/** The last row below a header takes the header's lower corners, and the others are inner. */
-private fun belowPosition(index: Int, count: Int, header: RowPosition): RowPosition {
-    val closesGroup = header == RowPosition.Only || header == RowPosition.Last
-    return if (index == count - 1 && closesGroup) RowPosition.Last else RowPosition.Middle
+/**
+ * One container for a row and what it opens, which grows as the content below its [header] comes in.
+ * Open, it lifts apart from the rows around it and rounds all four corners.
+ */
+@Composable
+private fun ExpandingCard(
+    position: RowPosition,
+    open: Boolean,
+    modifier: Modifier = Modifier,
+    header: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    val shown = if (open) RowPosition.Only else position
+    val top by animateDpAsState(topCorner(shown), motion.fastSpatialSpec())
+    val bottom by animateDpAsState(bottomCorner(shown), motion.fastSpatialSpec())
+    val gap by animateDpAsState(if (open) OpenGap else 0.dp, motion.defaultSpatialSpec())
+    val rest = MaterialTheme.colorScheme.surfaceContainerHigh
+    val color by animateColorAsState(if (open) openCardColor() else rest, motion.defaultEffectsSpec())
+    Column(
+        modifier
+            .padding(vertical = gap.coerceAtLeast(0.dp))
+            .clip(RoundedCornerShape(top.coerceAtLeast(0.dp), top.coerceAtLeast(0.dp), bottom.coerceAtLeast(0.dp), bottom.coerceAtLeast(0.dp)))
+            .drawBehind { drawRect(color) },
+    ) {
+        header()
+        AnimatedVisibility(
+            visible = open,
+            enter = expandVertically(motion.defaultSpatialSpec()),
+            exit = shrinkVertically(motion.defaultSpatialSpec()),
+        ) {
+            Column { content() }
+        }
+    }
 }
 
 @Composable
-private fun Expansion(open: Boolean, content: @Composable () -> Unit) {
-    val motion = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = open,
-        enter = expandVertically(motion.defaultSpatialSpec()),
-        exit = shrinkVertically(motion.defaultSpatialSpec()),
-    ) {
-        Column(Modifier.padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
-    }
+private fun CardDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -284,53 +321,58 @@ private fun SubjectItem(
             onEvent(HomeEvent.MarkGradesRead(subject.unread))
         }
     }
-    val hasAverages = subject.average != null || subject.yearAverage != null
-    val offset = if (hasAverages) 1 else 0
-    val count = subject.grades.size + offset
-
-    Column {
-        SubjectRow(subject, if (open && count > 0) openedPosition(position) else position, open, unread, onToggle)
-        Expansion(open) {
-            if (hasAverages) {
-                AveragesLine(subject.average, subject.yearAverage, belowPosition(0, count, position))
-            }
-            subject.grades.forEachIndexed { index, grade ->
-                GradeRow(grade, belowPosition(index + offset, count, position), unread = grade.id in unread)
-            }
+    ExpandingCard(
+        position = position,
+        open = open,
+        header = { SubjectRow(subject, open, unread, onToggle) },
+    ) {
+        if (subject.average != null || subject.yearAverage != null) {
+            AveragesLine(subject.average, subject.yearAverage)
+        }
+        subject.grades.forEach { grade ->
+            CardDivider()
+            GradeRow(grade, unread = grade.id in unread)
         }
     }
 }
 
 @Composable
 private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        GroupRow(
-            position = if (open && behaviour.rows.isNotEmpty()) RowPosition.First else RowPosition.Only,
-            onClick = onToggle,
-            title = stringResource(R.string.grades_behaviour_total, behaviour.total),
-            indicator = RowIndicator.Expand(open),
-        )
-        Expansion(open) {
-            behaviour.rows.forEachIndexed { index, row ->
-                BehaviourRow(row, belowPosition(index, behaviour.rows.size, RowPosition.Only))
-            }
+    ExpandingCard(
+        position = RowPosition.Only,
+        open = open,
+        modifier = modifier,
+        header = {
+            GroupRow(
+                position = RowPosition.Only,
+                onClick = onToggle,
+                title = stringResource(R.string.grades_behaviour_total, behaviour.total),
+                indicator = RowIndicator.Expand(open),
+                containerColor = Color.Transparent,
+            )
+        },
+    ) {
+        behaviour.rows.forEach { row ->
+            CardDivider()
+            BehaviourRow(row)
         }
     }
 }
 
 @Composable
-private fun SubjectRow(subject: SubjectGrades, position: RowPosition, open: Boolean, unread: Set<Int>, onClick: () -> Unit) {
-    val locale = rememberLocale()
+private fun SubjectRow(subject: SubjectGrades, open: Boolean, unread: Set<Int>, onClick: () -> Unit) {
+    // The preview repeats what the open list shows, so it steps aside.
+    val preview by animateFloatAsState(if (open) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Chips get a fixed share, so the name keeps its room however many or however wide they are.
         val chipBudget = maxWidth * CHIP_WIDTH_SHARE
         GroupRow(
-            position = position,
+            position = RowPosition.Only,
             onClick = onClick,
             title = subject.name,
-            subtitle = subject.average?.let { stringResource(R.string.grades_subject_average, decimal(it, locale, digits = 2)) },
-            trailing = { ChipRow(subject.grades, unread, Modifier.widthIn(max = chipBudget)) },
+            trailing = { ChipRow(subject.grades, unread, Modifier.widthIn(max = chipBudget).graphicsLayer { alpha = preview }) },
             indicator = RowIndicator.Expand(open),
+            containerColor = Color.Transparent,
         )
     }
 }

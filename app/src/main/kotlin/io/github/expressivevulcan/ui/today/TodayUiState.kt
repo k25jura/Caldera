@@ -39,7 +39,12 @@ data class TodayUiState(
     val lessonIndex: Map<Pair<LocalDate, Int>, LessonEntity> = emptyMap(),
     /** The name of a day off covering today, for the top bar. */
     val holiday: String? = null,
+    val pupilNumber: Int? = null,
 ) {
+    /** Whether today's lucky number is this pupil's own. */
+    val isLucky: Boolean
+        get() = luckyNumber != null && luckyNumber == pupilNumber
+
     val chips: List<TodayChip>
         get() = TodayChip.entries.filter { count(it) > 0 }
 
@@ -72,11 +77,11 @@ fun todayUiState(
     luckyNumber: Int?,
     now: LocalDateTime,
     read: Set<Int>,
+    pupilNumber: Int? = null,
 ): TodayUiState {
     val today = now.toLocalDate()
     val upcoming = lessons.filterNot { it.isOver(now) }.sortedWith(compareBy({ it.date }, { it.position }))
     val hero = hero(lessons, upcoming, daysOff, now)
-    val heroLesson = (hero as? TodayHero.Current)?.lesson ?: (hero as? TodayHero.Next)?.lesson
     val oldestRecent = today.minusDays(RECENT_DAYS)
     val window = todayWindow(today)
 
@@ -85,7 +90,7 @@ fun todayUiState(
         now = now,
         hero = hero,
         luckyNumber = luckyNumber,
-        lessons = upcoming.filter { it.date == today && it != heroLesson },
+        lessons = upcoming.filter { it.date == today },
         tests = exams.filter { it.deadline in window }.sortedWith(compareBy({ it.deadline }, { it.id })),
         newGrades = grades
             .filter { it.isUnread(read, today) }
@@ -98,6 +103,7 @@ fun todayUiState(
             .sortedWith(compareBy({ it.date }, { it.position })),
         lessonIndex = lessons.associateBy { it.date to it.position },
         holiday = daysOff.firstOrNull { today in it.start..it.end }?.name,
+        pupilNumber = pupilNumber,
     )
 }
 

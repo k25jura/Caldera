@@ -36,7 +36,6 @@ import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
-import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.syncTime
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -64,7 +63,11 @@ fun AccountScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             item { PupilHeader(shell) }
-            item { SchoolGroup(state.term, shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
+            item { SchoolGroup(state.term, shell.pupilNumber) }
+            // Sample data has nothing to sync and no paired device.
+            if (!shell.isSample) {
+                item { DeviceGroup(shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
+            }
             item {
                 RowGroup {
                     GroupRow(
@@ -133,27 +136,31 @@ private fun PupilHeader(shell: ShellUiState, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class SchoolRow { Term, Sync, Device }
+@Composable
+private fun SchoolGroup(term: PeriodEntity?, pupilNumber: Int?) {
+    if (term == null && pupilNumber == null) return
+    RowGroup {
+        term?.let { TermRow(it, if (pupilNumber == null) RowPosition.Only else RowPosition.First) }
+        pupilNumber?.let { JournalRow(it, if (term == null) RowPosition.Only else RowPosition.Last) }
+    }
+}
 
 @Composable
-private fun SchoolGroup(term: PeriodEntity?, shell: ShellUiState, deviceModel: String, onSync: () -> Unit) {
-    // Sample data has nothing to sync and no paired device, so only the term row applies to it.
-    val rows = buildList {
-        if (term != null) add(SchoolRow.Term)
-        if (!shell.isSample) {
-            add(SchoolRow.Sync)
-            add(SchoolRow.Device)
-        }
-    }
+private fun JournalRow(number: Int, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = stringResource(R.string.account_journal_number),
+        subtitle = number.toString(),
+        leading = { RowIcon(R.drawable.ic_tag) },
+    )
+}
+
+@Composable
+private fun DeviceGroup(shell: ShellUiState, deviceModel: String, onSync: () -> Unit) {
     RowGroup {
-        rows.forEachIndexed { index, row ->
-            val position = rowPosition(index, rows.size)
-            when (row) {
-                SchoolRow.Term -> term?.let { TermRow(it, position) }
-                SchoolRow.Sync -> SyncRow(shell, position, onSync)
-                SchoolRow.Device -> DeviceRow(deviceModel, position)
-            }
-        }
+        SyncRow(shell, RowPosition.First, onSync)
+        DeviceRow(deviceModel, RowPosition.Last)
     }
 }
 

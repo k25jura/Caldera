@@ -1,7 +1,6 @@
 package io.github.expressivevulcan.ui.today
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
@@ -20,12 +19,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -49,9 +55,9 @@ import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.ui.calendar.pageJump
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
@@ -63,13 +69,15 @@ import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import io.github.expressivevulcan.ui.format.rememberLocale
-import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.weekdayName
+import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.testTypeColor
 import io.github.expressivevulcan.ui.timetable.LessonRow
 import io.github.expressivevulcan.ui.timetable.isFinished
 import java.time.LocalDate
+import kotlin.math.abs
 
 private val LuckyWidth = 72.dp
 
@@ -84,10 +92,34 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
 ) {
     var savedChip by rememberSaveable { mutableStateOf<TodayChip?>(null) }
+    // The chip a tap is sliding to, which leads the pager until it arrives.
+    var tapped by remember { mutableStateOf<TodayChip?>(null) }
     var openLesson by remember { mutableStateOf<OpenLesson?>(null) }
     var openTest by remember { mutableStateOf<OpenTest?>(null) }
     val chips = state.chips
-    val chip = shownChip(savedChip, chips)
+    val pager = rememberPagerState(chips.indexOf(shownChip(savedChip, chips)).coerceAtLeast(0)) { chips.size.coerceAtLeast(1) }
+    val chip = tapped?.takeIf { it in chips } ?: chips.getOrNull(pager.currentPage)
+    // Chips come and go, and the pager has to stay on the same chip when they do.
+    LaunchedEffect(chips) {
+        val page = chips.indexOf(shownChip(savedChip, chips))
+        if (page >= 0 && page != pager.currentPage) pager.scrollToPage(page)
+    }
+    LaunchedEffect(pager.settledPage) {
+        if (tapped == null) chips.getOrNull(pager.settledPage)?.let { savedChip = it }
+    }
+    LaunchedEffect(tapped) {
+        val target = tapped ?: return@LaunchedEffect
+        try {
+            val page = chips.indexOf(target)
+            if (page >= 0) {
+                if (abs(page - pager.currentPage) > 1) pager.scrollToPage(pageJump(pager.currentPage, page))
+                pager.animateScrollToPage(page, animationSpec = AppSpring.page())
+                savedChip = target
+            }
+        } finally {
+            if (tapped == target) tapped = null
+        }
+    }
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
@@ -105,17 +137,17 @@ fun TodayScreen(
         ) {
             Hero(state, Modifier.padding(sides))
             if (chips.isNotEmpty()) {
-                ChipRow(state, chips, chip, sides, onSelect = { savedChip = it })
+                ChipRow(state, chips, chip, sides, onSelect = { tapped = it })
             }
         }
         // With no chip the list is empty but still there, so a pull to refresh has something to drag.
-        ViewSwitchContent(chip?.ordinal ?: -1, Modifier.fillMaxWidth().weight(1f)) { shown ->
+        HorizontalPager(state = pager, modifier = Modifier.testTag("today_pages").fillMaxWidth().weight(1f)) { page ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = listPadding,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                when (TodayChip.entries.getOrNull(shown)) {
+                when (chips.getOrNull(page)) {
                     TodayChip.Lessons -> itemsIndexed(state.lessons) { index, lesson ->
                         LessonRow(lesson, lesson.isFinished(state.now), index, state.lessons.size, onOpen = { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
@@ -190,7 +222,7 @@ private fun Hero(state: TodayUiState, modifier: Modifier = Modifier) {
                 else -> Unit
             }
         }
-        state.luckyNumber?.let { LuckyNumber(it) }
+        state.luckyNumber?.let { LuckyNumber(it, state.isLucky, Modifier.align(Alignment.CenterVertically)) }
     }
 }
 
@@ -223,19 +255,21 @@ private fun LessonHero(caption: String, lesson: LessonEntity) {
 }
 
 @Composable
-private fun LuckyNumber(number: Int, modifier: Modifier = Modifier) {
+private fun LuckyNumber(number: Int, mine: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val lucky = LocalAppTokens.current.attendancePresent
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.widthIn(max = LuckyWidth).testTag("lucky_number")) {
         Text(
             text = number.toString(),
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (mine) lucky else scheme.primary,
             maxLines = 1,
         )
         Text(
-            text = stringResource(R.string.today_lucky_number),
+            text = stringResource(if (mine) R.string.today_lucky_yours else R.string.today_lucky_number),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (mine) lucky else scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
@@ -249,19 +283,31 @@ private fun ChipRow(
     padding: PaddingValues,
     onSelect: (TodayChip) -> Unit,
 ) {
-    LazyRow(contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(chips) { chip ->
+    val row = rememberLazyListState()
+    LaunchedEffect(selected) {
+        val index = chips.indexOf(selected)
+        val item = row.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        val fits = item != null && item.offset >= row.layoutInfo.viewportStartOffset &&
+            item.offset + item.size <= row.layoutInfo.viewportEndOffset
+        if (index >= 0 && !fits) row.animateScrollToItem(index)
+    }
+    LazyRow(state = row, contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(chips, key = { it }) { chip ->
             val scheme = MaterialTheme.colorScheme
             val isSelected = chip == selected
+            val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+            val content by animateColorAsState(if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant, spec)
+            val fill by animateColorAsState(if (isSelected) scheme.primary else scheme.surfaceContainerHigh, spec)
             Text(
                 text = stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)),
                 style = MaterialTheme.typography.labelLarge,
-                color = if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant,
+                color = content,
                 modifier = Modifier
+                    .animateItem()
                     .testTag("today_chip_${chip.name}")
                     .clip(CircleShape)
-                    .background(if (isSelected) scheme.primary else scheme.surfaceContainerHigh)
-                    .clickable(role = Role.Tab) { onSelect(chip) }
+                    .drawBehind { drawRect(fill) }
+                    .selectable(selected = isSelected, role = Role.Tab) { onSelect(chip) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             )
         }
@@ -312,7 +358,7 @@ private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, onOpen:
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = row.subjectName.orEmpty(),
-        subtitle = shortDate(row.date),
+        subtitle = dayMonth(row.date),
         leading = { Icon(painterResource(style.icon), attendanceLabel(row.status), Modifier.size(28.dp), style.color) },
         modifier = Modifier.trackBounds(bounds),
     )
