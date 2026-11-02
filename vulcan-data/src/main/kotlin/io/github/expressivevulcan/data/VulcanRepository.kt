@@ -60,7 +60,10 @@ class VulcanRepository(
     private val gradeReadDao = database.gradeReadDao()
     private val schoolInfoDao = database.schoolInfoDao()
 
+    private val notifiedDao = database.notifiedDao()
+
     private val accountSync = AccountSync(database, remote, clock, backoff, wait, onAccountRefreshed)
+    private val changeDetector = ChangeDetector(database, clock)
     private val syncLock = Mutex()
 
     // Written only under syncLock, so a holder never sees it change mid-run.
@@ -183,6 +186,14 @@ class VulcanRepository(
         }
     }
 
+    /**
+     * What is new since the last call, for the [enabled] kinds. Run it after a [sync]. A kind left out
+     * forgets what it knew, so the worker passes nothing while notifications are off.
+     */
+    suspend fun collectChanges(enabled: Set<ChangeKind>): List<Changes> = syncLock.withLock {
+        if (closed) emptyList() else changeDetector.run(enabled)
+    }
+
     /** Loads a month outside the regular sync. Waits for a running one, so a sign-out cannot race it. */
     suspend fun ensureMonth(month: YearMonth): Boolean {
         if (closed) return true
@@ -215,5 +226,6 @@ class VulcanRepository(
         presenceMonthDao.deleteAll()
         schoolInfoDao.deleteAll()
         gradeReadDao.deleteAll()
+        notifiedDao.deleteAll()
     }
 }

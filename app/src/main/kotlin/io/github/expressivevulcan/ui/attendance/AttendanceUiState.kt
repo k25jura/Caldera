@@ -5,6 +5,7 @@ import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.isAbsence
 import io.github.expressivevulcan.ui.calendar.AttendanceSeverity
 import io.github.expressivevulcan.ui.calendar.DayMarks
 import io.github.expressivevulcan.ui.calendar.attendanceMarks
@@ -115,6 +116,6 @@ fun attendancePercent(rows: List<AttendanceEntity>, term: PeriodEntity? = null):
         .eachCount()
     fun count(vararg statuses: AttendanceStatus) = statuses.sumOf { counts[it] ?: 0 }
     val attended = count(AttendanceStatus.Present, AttendanceStatus.Late, AttendanceStatus.ExcusedLate)
-    val marked = attended + count(AttendanceStatus.Absent, AttendanceStatus.Excused)
+    val marked = attended + counts.filterKeys { it.isAbsence }.values.sum()
     return if (marked > 0) attended * PERCENT / marked else null
 }

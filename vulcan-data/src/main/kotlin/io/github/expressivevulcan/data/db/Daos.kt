@@ -75,6 +75,9 @@ interface GradeDao {
     @Query("SELECT * FROM grade ORDER BY subjectName, createdAt DESC, id DESC")
     fun observeAll(): Flow<List<GradeEntity>>
 
+    @Query("SELECT * FROM grade ORDER BY id")
+    suspend fun all(): List<GradeEntity>
+
     @Upsert
     suspend fun upsert(grades: List<GradeEntity>)
 
@@ -97,6 +100,9 @@ interface LessonDao {
 
     @Query("SELECT * FROM lesson WHERE date BETWEEN :from AND :to ORDER BY date, position, startTime")
     fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<LessonEntity>>
+
+    @Query("SELECT * FROM lesson WHERE date >= :day ORDER BY date, position, startTime")
+    suspend fun from(day: LocalDate): List<LessonEntity>
 
     @Query("SELECT DISTINCT groupName FROM lesson WHERE groupName IS NOT NULL")
     suspend fun groupNames(): List<String>
@@ -122,6 +128,9 @@ interface AttendanceDao {
 
     @Query("SELECT * FROM attendance ORDER BY date DESC, position DESC")
     fun observeAll(): Flow<List<AttendanceEntity>>
+
+    @Query("SELECT * FROM attendance ORDER BY date, position")
+    suspend fun all(): List<AttendanceEntity>
 
     @Upsert
     suspend fun upsert(rows: List<AttendanceEntity>)
@@ -235,6 +244,9 @@ interface ExamDao {
     @Query("SELECT * FROM exam ORDER BY deadline, id")
     fun observeAll(): Flow<List<ExamEntity>>
 
+    @Query("SELECT * FROM exam ORDER BY id")
+    suspend fun all(): List<ExamEntity>
+
     @Upsert
     suspend fun upsert(rows: List<ExamEntity>)
 
@@ -273,6 +285,9 @@ interface GradeReadDao {
     @Query("SELECT gradeId FROM grade_read")
     fun observeAll(): Flow<List<Int>>
 
+    @Query("SELECT gradeId FROM grade_read")
+    suspend fun ids(): List<Int>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(rows: List<GradeReadEntity>)
 
@@ -307,6 +322,12 @@ interface NotifiedDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(rows: List<NotifiedEntity>)
+
+    @Query("DELETE FROM notified WHERE domain = :domain")
+    suspend fun deleteDomain(domain: String)
+
+    @Query("DELETE FROM notified")
+    suspend fun deleteAll()
 }
 
 @Dao

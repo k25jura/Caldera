@@ -132,6 +132,10 @@ val LessonEntity.isStruckOut: Boolean
 
 enum class AttendanceStatus { Present, Absent, Excused, Late, ExcusedLate, Exempt, SchoolReason, Other, Unmarked }
 
+/** Excused or not. VULCAN counts an exemption and a school reason apart from absences, and so does the app. */
+val AttendanceStatus.isAbsence: Boolean
+    get() = this == AttendanceStatus.Absent || this == AttendanceStatus.Excused
+
 @Entity(tableName = "attendance", primaryKeys = ["id", "date"], indices = [Index("date")])
 data class AttendanceEntity(
     val id: Int,
