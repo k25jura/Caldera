@@ -43,7 +43,7 @@ fun AccountAvatar(
     }
     val pixels = with(LocalDensity.current) { size.roundToPx() }
     val picture by produceState<ImageBitmap?>(null, picturePath, pixels) {
-        value = null
+        // The old picture stays until the new one is decoded; a path that fails to decode ends in initials.
         value = picturePath?.let { withContext(Dispatchers.IO) { decodePicture(it, pixels) } }
     }
     Box(

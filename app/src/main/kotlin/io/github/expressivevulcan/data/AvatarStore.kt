@@ -3,6 +3,8 @@ package io.github.expressivevulcan.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -31,16 +33,17 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
             null
         } ?: return@withContext null
 
+        var partial: File? = null
         try {
             directory.mkdirs()
             val target = File(directory, "$accountId-${System.currentTimeMillis()}.jpg")
-            val partial = File(directory, "$accountId.part")
-            partial.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) }
-            if (!partial.renameTo(target)) {
-                partial.delete()
+            val written = File.createTempFile("$accountId-", ".part", directory)
+            partial = written
+            written.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it)) }
+            if (!written.renameTo(target)) {
                 return@withContext null
             }
-            directory.listFiles { file -> file.name.startsWith("$accountId-") && file != target }?.forEach { it.delete() }
+            directory.listFiles { file -> file.name.startsWith("$accountId-") && file.name.endsWith(".jpg") && file != target }?.forEach { it.delete() }
             target.path
         } catch (_: IOException) {
             null
@@ -48,6 +51,8 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
             null
         } finally {
             bitmap.recycle()
+            // Gone after a rename; left behind only when the write failed.
+            partial?.delete()
         }
     }
 
@@ -58,12 +63,16 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
     private fun decode(source: Uri): Bitmap? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        // With inJustDecodeBounds the decode returns null by design: the answer is in [bounds].
+        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-        // Halving while both sides stay at or above the target keeps the later scale-down sharp.
+        // Halving while the shorter side stays at or above the target keeps the later scale-down
+        // sharp. The longer side is capped as well, so a panorama can't exhaust memory.
         var sample = 1
-        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIZE) sample *= 2
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= SIZE ||
+            maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE
+        ) sample *= 2
         val decoded = resolver.openInputStream(source)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return null
@@ -90,8 +99,15 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
         )
         if (square !== upright) upright.recycle()
         val scaled = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
+        // JPEG has no alpha, so a transparent PNG would turn black without a backdrop.
+        val flat = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        Canvas(flat).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(scaled, 0f, 0f, null)
+        }
+        scaled.recycle()
         if (scaled !== square) square.recycle()
-        return scaled
+        return flat
     }
 
     private fun Matrix.orient(orientation: Int) {
@@ -114,6 +130,7 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
 
     private companion object {
         const val SIZE = 512
+        const val MAX_SIDE = 4096
         const val QUALITY = 90
     }
 }
