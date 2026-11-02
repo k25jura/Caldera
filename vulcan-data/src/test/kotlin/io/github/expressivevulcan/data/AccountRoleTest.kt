@@ -19,7 +19,7 @@ class AccountRoleTest {
         assertEquals(true, isParent("Opiekun"))
         assertEquals(true, isParent("opiekun"))
         assertEquals(true, isParent(" Opiekun "))
-        assertEquals(false, isParent(" Uczen	"))
+        assertEquals(false, isParent(" Uczen\t"))
     }
 
     @Test

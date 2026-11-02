@@ -10,6 +10,7 @@ import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.HebeException
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -283,6 +284,8 @@ class AccountManager(
             // A registry that cannot be written must not stop the sync that found the news.
             try {
                 dao.all().firstOrNull { it.databaseName == databaseName }?.let { keepRegistryCurrent(it, fresh) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: SQLiteException) {
             } catch (_: IllegalStateException) {
             }
