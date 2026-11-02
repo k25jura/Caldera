@@ -6,12 +6,14 @@ import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -37,6 +39,8 @@ class AccountManager(
     // Written only under lock. Kept apart from opened because it exists before any row names it.
     private var primary: OpenAccount? = null
 
+    // Written under lock, but read from anywhere through activeRepository.
+    @Volatile
     private lateinit var active: MutableStateFlow<VulcanRepository>
     private val activeId = MutableStateFlow<String?>(null)
 
@@ -55,14 +59,20 @@ class AccountManager(
 
         val stored = dao.activeId()
         val current = rows.firstOrNull { it.id == stored } ?: rows.firstOrNull()
-        if (current != null && current.id != stored) dao.setActive(current.id)
+        when {
+            current == null -> dao.clearActive()
+            current.id != stored -> dao.setActive(current.id)
+        }
         publish(if (current != null) open(current).repository else primary().repository, current?.id)
     }
 
     suspend fun switchTo(id: String) = lock.withLock {
         val repository = repository(id)
-        dao.setActive(id)
-        publish(repository, id)
+        // Cancelled between the two, the stored id and the published one would name different accounts.
+        withContext(NonCancellable) {
+            dao.setActive(id)
+            publish(repository, id)
+        }
     }
 
     fun repository(id: String): VulcanRepository = requireNotNull(opened[id]) { "Account $id is not open" }.repository
@@ -80,7 +90,7 @@ class AccountManager(
      */
     private suspend fun dropAccountsWithoutFiles() {
         dao.all()
-            .filter { it.databaseName != PRIMARY_DATABASE && !context.getDatabasePath(it.databaseName).exists() }
+            .filterNot { context.getDatabasePath(it.databaseName).exists() }
             .forEach { dao.delete(it.id) }
     }
 

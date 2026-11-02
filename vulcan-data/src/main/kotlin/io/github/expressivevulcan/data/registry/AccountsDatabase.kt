@@ -38,6 +38,9 @@ interface RegistryDao {
 
     suspend fun setActive(id: String) = setActiveRow(ActiveAccountRow(accountId = id))
 
+    @Query("DELETE FROM active_account")
+    suspend fun clearActive()
+
     @Query(
         "UPDATE stored_account SET loginId = :loginId, pupilName = :pupilName, " +
             "classDisplay = :classDisplay, isParent = :isParent WHERE id = :id",

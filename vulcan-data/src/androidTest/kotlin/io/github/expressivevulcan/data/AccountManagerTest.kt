@@ -323,6 +323,36 @@ class AccountManagerTest {
     }
 
     @Test
+    fun aVulcanDbRowWithNoFileIsDroppedWithoutCreatingTheFile() = runBlocking {
+        writeDatabase("vulcan-kept.db", pupil(2, "Ola"))
+        dao.upsert(row("gone", 0, databaseName = VULCAN_DB))
+        dao.upsert(row("kept", 1))
+        dao.setActive("gone")
+
+        val manager = manager()
+        manager.start()
+
+        assertEquals(listOf("kept"), dao.all().map { it.id })
+        assertEquals("kept", manager.activeAccountId.value)
+        assertEquals(2, manager.activeRepository.value.account.first()?.pupilId)
+        assertFalse(exists(VULCAN_DB))
+    }
+
+    @Test
+    fun droppingTheOnlyRowClearsTheActiveId() = runBlocking {
+        dao.upsert(row("gone", 0))
+        dao.setActive("gone")
+
+        val manager = manager()
+        manager.start()
+
+        assertTrue(dao.all().isEmpty())
+        assertNull(dao.activeId())
+        assertNull(manager.activeAccountId.value)
+        assertNull(manager.activeRepository.value.account.first())
+    }
+
+    @Test
     fun activeIdWithoutARowFallsToTheFirstByPosition() = runBlocking {
         twoAccounts()
         dao.setActive("deleted")
@@ -345,6 +375,9 @@ class AccountManagerTest {
         File("$orphan-shm").writeText("")
         // A crash partway through a delete can leave a side file with no database beside it.
         File(context.getDatabasePath("vulcan-stray.db").path + "-wal").writeText("")
+        val kept = context.getDatabasePath("vulcan-kept.db").path
+        File("$kept-wal").writeText("")
+        File("$kept-shm").writeText("")
         dao.upsert(row("kept", 0))
         dao.setActive("kept")
 
@@ -353,6 +386,8 @@ class AccountManagerTest {
         val files = context.databaseList().toList()
         assertTrue(files.none { it.startsWith("vulcan-orphan.db") || it.startsWith("vulcan-stray.db") })
         assertTrue(exists("vulcan-kept.db"))
+        assertTrue(exists("vulcan-kept.db-wal"))
+        assertTrue(exists("vulcan-kept.db-shm"))
         assertTrue(exists(VULCAN_DB))
         val untouched = VulcanDatabase.create(context, VULCAN_DB)
         assertEquals(7, untouched.accountDao().account()?.pupilId)
