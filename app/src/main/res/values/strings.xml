@@ -11,6 +11,17 @@
     <string name="pairing_sample">Preview with sample data</string>
     <string name="pairing_sample_hint">Sample data uses a made-up pupil and needs no token.</string>
 
+    <string name="pairing_mode_text">Text</string>
+    <string name="pairing_mode_qr">QR code</string>
+    <string name="pairing_qr_prompt">Point at the code on the VULCAN page</string>
+    <string name="pairing_qr_invalid">That isn\'t the code from the VULCAN page. Keep pointing at the one with your token.</string>
+    <string name="pairing_qr_done">Code read, school symbol found</string>
+    <string name="pairing_qr_pin_note">The code doesn\'t include your PIN. Type it, then connect.</string>
+    <string name="pairing_qr_camera_off">The camera is off for this app, so it can\'t read the code. Allow it, or type the token instead.</string>
+    <string name="pairing_qr_allow">Allow the camera</string>
+    <string name="pairing_qr_use_text">Use the text form</string>
+    <string name="pairing_qr_camera_description">Camera view for the QR code</string>
+
     <string name="pairing_error_wrong_pin">That PIN is wrong. Check it and try again.</string>
     <string name="pairing_error_wrong_token">That token isn\'t valid. Check it and try again.</string>
     <string name="pairing_error_used_token">That token has already been used. Generate a new one in the web register.</string>

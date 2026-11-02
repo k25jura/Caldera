@@ -1,9 +1,18 @@
 package io.github.expressivevulcan.ui.pairing
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -19,51 +28,75 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.SubPageScaffold
+import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.rowPosition
 
 private val ClearOfBackButton = 56.dp
+private val GuideSize = 200.dp
 
-/** With [onBack] this is the "Add account" page: a back arrow, and no way to sample data. */
+/** Whether the camera may be used. Unknown is before the system has answered. */
+enum class CameraAccess { Unknown, Granted, Refused }
+
+/**
+ * With [onBack] this is the "Add account" page: a back arrow, and no way to sample data. [cameraAccess] is
+ * for tests; left null, the page asks Android the first time QR code is selected.
+ */
 @Composable
 fun PairingScreen(
     state: PairingUiState,
     onEvent: (PairingEvent) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    cameraAccess: CameraAccess? = null,
 ) {
     val choosing = state.choices.isNotEmpty()
     BackHandler(enabled = choosing) { onEvent(PairingEvent.Cancel) }
 
     if (onBack == null) {
-        PageScaffold(rememberHazeState(), modifier) { PairingContent(state, onEvent, adding = false) }
+        PageScaffold(rememberHazeState(), modifier) { PairingContent(state, onEvent, adding = false, cameraAccess) }
     } else {
         SubPageScaffold(
             title = stringResource(R.string.add_account_title),
             onBack = { if (choosing) onEvent(PairingEvent.Cancel) else onBack() },
             modifier = modifier,
         ) {
-            PairingContent(state, onEvent, adding = true)
+            PairingContent(state, onEvent, adding = true, cameraAccess)
         }
     }
 }
 
 @Composable
-private fun PairingContent(state: PairingUiState, onEvent: (PairingEvent) -> Unit, adding: Boolean) {
+private fun PairingContent(state: PairingUiState, onEvent: (PairingEvent) -> Unit, adding: Boolean, cameraAccess: CameraAccess?) {
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -80,7 +113,7 @@ private fun PairingContent(state: PairingUiState, onEvent: (PairingEvent) -> Uni
         if (state.choices.isNotEmpty()) {
             PupilChooser(state, onEvent)
         } else {
-            PairingForm(state, onEvent, adding)
+            PairingForm(state, onEvent, adding, cameraAccess)
         }
     }
 }
@@ -105,7 +138,7 @@ private fun PupilChooser(state: PairingUiState, onEvent: (PairingEvent) -> Unit)
 }
 
 @Composable
-private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, adding: Boolean) {
+private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, adding: Boolean, cameraAccess: CameraAccess?) {
     if (!adding) {
         Text(
             text = stringResource(R.string.pairing_title),
@@ -118,27 +151,56 @@ private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, 
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    PairingField(
-        value = state.token,
-        label = R.string.pairing_token,
-        enabled = !state.isBusy,
-        keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-        onValueChange = { onEvent(PairingEvent.TokenChanged(it)) },
+    ViewSwitch(
+        options = listOf(stringResource(R.string.pairing_mode_text), stringResource(R.string.pairing_mode_qr)),
+        selected = state.mode.ordinal,
+        onSelect = { onEvent(PairingEvent.SelectMode(PairingMode.entries[it])) },
     )
-    PairingField(
-        value = state.symbol,
-        label = R.string.pairing_symbol,
-        enabled = !state.isBusy,
-        keyboard = KeyboardOptions(autoCorrectEnabled = false),
-        onValueChange = { onEvent(PairingEvent.SymbolChanged(it)) },
-    )
-    PairingField(
-        value = state.pin,
-        label = R.string.pairing_pin,
-        enabled = !state.isBusy,
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
-        onValueChange = { onEvent(PairingEvent.PinChanged(it)) },
-    )
+    val reading = state.mode == PairingMode.Qr
+    if (!reading) {
+        PairingField(
+            value = state.token,
+            label = R.string.pairing_token,
+            enabled = !state.isBusy,
+            keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+            onValueChange = { onEvent(PairingEvent.TokenChanged(it)) },
+        )
+        PairingField(
+            value = state.symbol,
+            label = R.string.pairing_symbol,
+            enabled = !state.isBusy,
+            keyboard = KeyboardOptions(autoCorrectEnabled = false),
+            onValueChange = { onEvent(PairingEvent.SymbolChanged(it)) },
+        )
+    } else {
+        QrPanel(state, onEvent, cameraAccess)
+    }
+    // While the camera is looking there is no PIN field: the code comes first, then the keyboard.
+    if (!reading || state.qrFilled) {
+        val pinFocus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        LaunchedEffect(reading) {
+            if (reading) {
+                pinFocus.requestFocus()
+                keyboard?.show()
+            }
+        }
+        PairingField(
+            value = state.pin,
+            label = R.string.pairing_pin,
+            enabled = !state.isBusy,
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+            onValueChange = { onEvent(PairingEvent.PinChanged(it)) },
+            modifier = Modifier.focusRequester(pinFocus),
+        )
+    }
+    if (reading && state.qrFilled) {
+        Text(
+            stringResource(R.string.pairing_qr_pin_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     state.error?.let { error ->
         Text(
             pairingErrorText(error),
@@ -169,6 +231,87 @@ private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, 
             stringResource(R.string.pairing_sample_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The camera and what it says, or the confirmation once a code is read. The token is never shown. */
+@Composable
+private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, cameraAccess: CameraAccess?) {
+    if (state.qrFilled) {
+        Text(
+            stringResource(R.string.pairing_qr_done),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+        )
+        return
+    }
+
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var granted by rememberSaveable {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    // Asked once, on entering QR code. After a refusal only the retry button asks again.
+    LaunchedEffect(Unit) {
+        if (cameraAccess == null && !granted && !asked) {
+            asked = true
+            launcher.launch(Manifest.permission.CAMERA)
+        }
+    }
+    val access = cameraAccess ?: when {
+        granted -> CameraAccess.Granted
+        asked -> CameraAccess.Refused
+        else -> CameraAccess.Unknown
+    }
+
+    if (access == CameraAccess.Refused) {
+        Text(
+            stringResource(R.string.pairing_qr_camera_off),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = { launcher.launch(Manifest.permission.CAMERA) },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) {
+            Text(stringResource(R.string.pairing_qr_allow))
+        }
+        TextButton(onClick = { onEvent(PairingEvent.SelectMode(PairingMode.Text)) }) {
+            Text(stringResource(R.string.pairing_qr_use_text))
+        }
+        return
+    }
+
+    val description = stringResource(R.string.pairing_qr_camera_description)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .semantics { contentDescription = description },
+    ) {
+        if (access == CameraAccess.Granted) {
+            QrScanner(onCode = { onEvent(PairingEvent.QrRead(it)) }, modifier = Modifier.fillMaxSize())
+        }
+        Box(Modifier.size(GuideSize).border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), MaterialTheme.shapes.large))
+    }
+    Text(
+        stringResource(R.string.pairing_qr_prompt),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    if (state.qrError) {
+        Text(
+            stringResource(R.string.pairing_qr_invalid),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
         )
     }
 }

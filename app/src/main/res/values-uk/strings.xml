@@ -9,6 +9,17 @@
     <string name="pairing_sample">Переглянути з прикладом даних</string>
     <string name="pairing_sample_hint">Приклад даних показує вигаданого учня. Токен не потрібен.</string>
 
+    <string name="pairing_mode_text">Текст</string>
+    <string name="pairing_mode_qr">QR-код</string>
+    <string name="pairing_qr_prompt">Наведіть камеру на код зі сторінки VULCAN</string>
+    <string name="pairing_qr_invalid">Це не код зі сторінки VULCAN. Наведіть камеру на той, що з токеном.</string>
+    <string name="pairing_qr_done">Код прочитано, символ школи знайдено</string>
+    <string name="pairing_qr_pin_note">Код не містить PIN-коду. Введіть його й підключіться.</string>
+    <string name="pairing_qr_camera_off">Камеру вимкнено для цього застосунку, тож він не може прочитати код. Дозвольте її або введіть токен.</string>
+    <string name="pairing_qr_allow">Дозволити камеру</string>
+    <string name="pairing_qr_use_text">Використати текстову форму</string>
+    <string name="pairing_qr_camera_description">Вигляд камери для QR-коду</string>
+
     <string name="pairing_error_wrong_pin">Неправильний PIN-код. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_wrong_token">Цей токен недійсний. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_used_token">Цей токен уже використано. Створіть новий в онлайн-щоденнику.</string>

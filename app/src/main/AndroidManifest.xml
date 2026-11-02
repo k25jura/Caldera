@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Only the QR code on the pairing page uses it, and the text form works without one. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- No backup: a restored database would point at a KeyStore key that did not come with it. -->
     <application

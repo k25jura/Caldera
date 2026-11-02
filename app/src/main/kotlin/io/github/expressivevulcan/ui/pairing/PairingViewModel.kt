@@ -8,6 +8,7 @@ import io.github.expressivevulcan.data.PairingResult
 import io.github.expressivevulcan.data.PairingSession
 import io.github.expressivevulcan.data.PupilChoice
 import io.github.expressivevulcan.hebe.HebeException
+import io.github.expressivevulcan.hebe.HebeQrCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+enum class PairingMode { Text, Qr }
+
 data class PairingUiState(
     val token: String = "",
     val symbol: String = "",
@@ -26,6 +29,11 @@ data class PairingUiState(
     val isBusy: Boolean = false,
     val error: PairingError? = null,
     val choices: List<PupilChoice> = emptyList(),
+    val mode: PairingMode = PairingMode.Text,
+    /** A code was read and filled the token and symbol, which the QR view never shows. */
+    val qrFilled: Boolean = false,
+    /** The last thing the camera saw was not VULCAN's code. Scanning goes on. */
+    val qrError: Boolean = false,
 ) {
     val canConnect: Boolean
         get() = !isBusy && token.isNotBlank() && symbol.isNotBlank() && pin.isNotBlank()
@@ -35,6 +43,8 @@ sealed interface PairingEvent {
     data class TokenChanged(val value: String) : PairingEvent
     data class SymbolChanged(val value: String) : PairingEvent
     data class PinChanged(val value: String) : PairingEvent
+    data class SelectMode(val mode: PairingMode) : PairingEvent
+    data class QrRead(val raw: String) : PairingEvent
     data object Connect : PairingEvent
     data object UseSampleData : PairingEvent
 
@@ -64,14 +74,38 @@ class PairingViewModel(
 
     fun onEvent(event: PairingEvent) {
         when (event) {
-            is PairingEvent.TokenChanged -> mutableState.update { it.copy(token = event.value, error = null) }
-            is PairingEvent.SymbolChanged -> mutableState.update { it.copy(symbol = event.value, error = null) }
-            is PairingEvent.PinChanged -> mutableState.update { it.copy(pin = event.value, error = null) }
+            is PairingEvent.TokenChanged -> mutableState.update { it.copy(token = event.value, error = null, qrError = false) }
+            is PairingEvent.SymbolChanged -> mutableState.update { it.copy(symbol = event.value, error = null, qrError = false) }
+            is PairingEvent.PinChanged -> mutableState.update { it.copy(pin = event.value, error = null, qrError = false) }
+            is PairingEvent.SelectMode -> selectMode(event.mode)
+            is PairingEvent.QrRead -> qrRead(event.raw)
             PairingEvent.Connect -> connect()
             PairingEvent.UseSampleData -> viewModelScope.launch { accounts.activeRepository.value.loadSampleData() }
             PairingEvent.OfferOtherPupils -> offerOtherPupils()
             is PairingEvent.PickPupil -> pick(event.id)
             PairingEvent.Cancel -> cancel()
+        }
+    }
+
+    // Coming back to QR code after a read scans afresh, so a spent token can be replaced.
+    private fun selectMode(mode: PairingMode) = mutableState.update {
+        val rescan = mode == PairingMode.Qr && it.mode != PairingMode.Qr && it.qrFilled
+        if (rescan) {
+            it.copy(mode = mode, qrFilled = false, qrError = false, token = "", symbol = "")
+        } else {
+            it.copy(mode = mode, qrError = false)
+        }
+    }
+
+    private fun qrRead(raw: String) {
+        if (mutableState.value.isBusy) return
+        val code = HebeQrCode.decode(raw)
+        mutableState.update {
+            if (code == null) {
+                it.copy(qrError = true)
+            } else {
+                it.copy(token = code.token, symbol = code.symbol, qrFilled = true, qrError = false, error = null)
+            }
         }
     }
 

@@ -9,6 +9,17 @@
     <string name="pairing_sample">Podgląd z przykładowymi danymi</string>
     <string name="pairing_sample_hint">Przykładowe dane to fikcyjny uczeń. Token nie jest potrzebny.</string>
 
+    <string name="pairing_mode_text">Tekst</string>
+    <string name="pairing_mode_qr">Kod QR</string>
+    <string name="pairing_qr_prompt">Skieruj aparat na kod ze strony VULCAN</string>
+    <string name="pairing_qr_invalid">To nie jest kod ze strony VULCAN. Skieruj aparat na ten z tokenem.</string>
+    <string name="pairing_qr_done">Kod odczytany, znaleziono symbol szkoły</string>
+    <string name="pairing_qr_pin_note">Kod nie zawiera PIN-u. Wpisz go i połącz.</string>
+    <string name="pairing_qr_camera_off">Aparat jest wyłączony dla tej aplikacji, więc nie może odczytać kodu. Zezwól na niego albo wpisz token.</string>
+    <string name="pairing_qr_allow">Zezwól na aparat</string>
+    <string name="pairing_qr_use_text">Użyj formularza tekstowego</string>
+    <string name="pairing_qr_camera_description">Podgląd aparatu do kodu QR</string>
+
     <string name="pairing_error_wrong_pin">Ten PIN jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_wrong_token">Ten token jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_used_token">Ten token został już użyty. Wygeneruj nowy w dzienniku internetowym.</string>
