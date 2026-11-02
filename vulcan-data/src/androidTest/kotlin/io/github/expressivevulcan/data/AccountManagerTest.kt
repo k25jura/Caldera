@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
@@ -208,6 +209,20 @@ class AccountManagerTest {
         val kept = dao.byId("a")!!
         assertEquals(true, kept.isParent)
         assertEquals(55, kept.loginId)
+    }
+
+    @Test
+    fun syncSucceedsWhenTheRegistryIsClosed() = runBlocking {
+        twoAccounts()
+        remote("key-a").account = pupil(1, "Ala").copy(login = Login(id = 55, loginRole = "Uczen"))
+        val manager = manager()
+        manager.start()
+        registry.close()
+
+        manager.repository("a").sync()
+
+        val status = VulcanDatabase.create(context, "vulcan-a.db").let { it.syncStatusDao().get(SyncDomain.Grades).also { _ -> it.close() } }
+        assertTrue(status?.lastSuccessAt != null)
     }
 
     @Test

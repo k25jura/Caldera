@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.VulcanDatabase
@@ -279,7 +280,12 @@ class AccountManager(
         val database = VulcanDatabase.create(context, databaseName)
         // The first account's id does not exist when its repository is built, so its file names it.
         val onRefreshed: suspend (AccountEntity) -> Unit = { fresh ->
-            dao.all().firstOrNull { it.databaseName == databaseName }?.let { keepRegistryCurrent(it, fresh) }
+            // A registry that cannot be written must not stop the sync that found the news.
+            try {
+                dao.all().firstOrNull { it.databaseName == databaseName }?.let { keepRegistryCurrent(it, fresh) }
+            } catch (_: SQLiteException) {
+            } catch (_: IllegalStateException) {
+            }
         }
         return OpenAccount(database, VulcanRepository(database, remote, clock, onAccountRefreshed = onRefreshed), remote)
     }
