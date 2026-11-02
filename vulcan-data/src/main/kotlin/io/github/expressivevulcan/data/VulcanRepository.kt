@@ -188,7 +188,8 @@ class VulcanRepository(
 
     /**
      * What is new since the last call, for the [enabled] kinds. Run it after a [sync]. A kind left out
-     * forgets what it knew, so the worker passes nothing while notifications are off.
+     * forgets what it knew. No check runs while notifications are off, so whoever turns them off must
+     * call this with nothing enabled for every account, or turning them on again would flood.
      */
     suspend fun collectChanges(enabled: Set<ChangeKind>): List<Changes> = syncLock.withLock {
         if (closed) emptyList() else changeDetector.run(enabled)

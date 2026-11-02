@@ -81,13 +81,11 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     // Keyed without the status, so excusing an absence does not announce it again. The calendar loads
     // months from before the term outside a sync, and those rows are old news.
     private suspend fun absences(term: PeriodEntity?, today: LocalDate): List<Row> {
-        val start = term?.start?.let { minOf(it, today) }
+        val start = attendanceStart(term, today)
         return attendanceDao.all().filter { it.status.isAbsence }.map {
-            Row("${it.id}|${it.date}", it.subjectName, quiet = start != null && it.date < start)
+            Row("${it.id}|${it.date}", it.subjectName, quiet = it.date < start)
         }
     }
-
-    private fun List<PeriodEntity>.current() = firstOrNull { it.isCurrent } ?: lastOrNull()
 
     private val ChangeKind.domain: SyncDomain
         get() = when (this) {

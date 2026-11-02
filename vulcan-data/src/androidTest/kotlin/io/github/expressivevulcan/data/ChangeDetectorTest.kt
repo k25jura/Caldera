@@ -160,6 +160,7 @@ class ChangeDetectorTest {
         }
 
         assertEquals(listOf(Changes(ChangeKind.Absences, listOf("Historia", "Matematyka"))), syncAndCollect().sortedTitles())
+        assertEquals(setOf("8|$today", "9|$today"), stored(ChangeKind.Absences))
     }
 
     @Test
@@ -193,6 +194,57 @@ class ChangeDetectorTest {
 
         assertEquals(emptyList<Changes>(), repository.collectChanges(all))
         assertEquals(1, stored(ChangeKind.Absences).size)
+    }
+
+    @Test
+    fun aTermWithNoStartFallsBackToTheSyncWindow() = runBlocking {
+        remote.account = remote.account.copy(periods = remote.account.periods.map { if (it.current) it.copy(start = null) else it })
+        val longAgo = today.minusDays(90)
+        var rows = listOf(absence(1, longAgo))
+        remote.attendanceAnswer = { from, to -> rows.filter { it.date in from..to } }
+        syncAndCollect()
+
+        repository.ensureMonth(YearMonth.from(longAgo))
+        assertEquals(emptyList<Changes>(), repository.collectChanges(all))
+        assertEquals(setOf("1|$longAgo"), stored(ChangeKind.Absences))
+
+        rows = rows + absence(2, today.minusDays(30))
+        assertEquals(ChangeKind.Absences, syncAndCollect().single().kind)
+    }
+
+    @Test
+    fun aTimetableChangeSeenAgainStaysQuiet() = runBlocking {
+        syncAndCollect()
+        remote.timetableAnswer = { _, _ -> listOf(changed(1)) }
+
+        assertEquals(1, syncAndCollect().size)
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+    }
+
+    @Test
+    fun aTimetableChangeThatReturnsStaysQuiet() = runBlocking {
+        syncAndCollect()
+        remote.timetableAnswer = { _, _ -> listOf(changed(1)) }
+        assertEquals(1, syncAndCollect().size)
+
+        remote.timetableAnswer = { _, _ -> emptyList() }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        remote.timetableAnswer = { _, _ -> listOf(changed(1)) }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+    }
+
+    @Test
+    fun aGradeThatReturnsStaysQuiet() = runBlocking {
+        syncAndCollect()
+        remote.gradesAnswer = { listOf(grade(1)) }
+        assertEquals(1, syncAndCollect().size)
+
+        remote.gradesAnswer = { emptyList() }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        remote.gradesAnswer = { listOf(grade(1)) }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
     }
 
     @Test
@@ -369,7 +421,7 @@ class ChangeDetectorTest {
         assertEquals(emptyList<Changes>(), syncAndCollect())
     }
 
-    private fun List<Changes>.sortedTitles() = map { it.copy(titles = it.titles.distinct().sorted()) }
+    private fun List<Changes>.sortedTitles() = map { it.copy(titles = it.titles.sorted()) }
 
     private companion object {
         const val SUBSTITUTED = 2
