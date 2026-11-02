@@ -42,6 +42,7 @@ class VulcanRepository(
     private val clock: Clock = Clock.systemDefaultZone(),
     backoff: List<Long> = listOf(2_000L, 5_000L),
     wait: suspend (Long) -> Unit = { delay(it) },
+    onAccountRefreshed: suspend (AccountEntity) -> Unit = {},
 ) {
 
     private val accountDao = database.accountDao()
@@ -57,7 +58,7 @@ class VulcanRepository(
     private val presenceMonthDao = database.presenceMonthDao()
     private val gradeReadDao = database.gradeReadDao()
 
-    private val accountSync = AccountSync(database, remote, clock, backoff, wait)
+    private val accountSync = AccountSync(database, remote, clock, backoff, wait, onAccountRefreshed)
     private val syncLock = Mutex()
 
     // Written only under syncLock, so a holder never sees it change mid-run.

@@ -28,6 +28,7 @@ internal class AccountSync(
     private val clock: Clock,
     private val backoff: List<Long>,
     private val wait: suspend (Long) -> Unit,
+    private val onAccountRefreshed: suspend (AccountEntity) -> Unit,
 ) {
 
     private val accountDao = database.accountDao()
@@ -163,7 +164,9 @@ internal class AccountSync(
         }
         if (fresh == null) return cached.toRemote(accountDao.periods())
 
-        accountDao.update(fresh.toEntity(cached.tenantUrl), fresh.toPeriodEntities())
+        val entity = fresh.toEntity(cached.tenantUrl)
+        accountDao.update(entity, fresh.toPeriodEntities())
+        onAccountRefreshed(entity)
         return fresh
     }
 

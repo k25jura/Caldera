@@ -10,6 +10,7 @@ import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
@@ -173,6 +174,40 @@ class AccountManagerTest {
         restarted.start()
         assertEquals(listOf(seeded), dao.all())
         assertEquals(seeded.id, restarted.activeAccountId.value)
+    }
+
+    @Test
+    fun syncFillsRegistryDetails() = runBlocking {
+        twoAccounts()
+        dao.updatePicture("a", "pictures/a.jpg")
+        remote("key-a").account = pupil(1, "Ala").copy(login = Login(id = 55, loginRole = "Uczen"))
+        val manager = manager()
+        manager.start()
+
+        manager.repository("a").sync()
+
+        val filled = dao.byId("a")!!
+        assertEquals(false, filled.isParent)
+        assertEquals(55, filled.loginId)
+        assertEquals("Ala Testowy", filled.pupilName)
+        assertEquals("pictures/a.jpg", filled.picturePath)
+        assertNull(dao.byId("b")!!.isParent)
+    }
+
+    @Test
+    fun syncWithoutALoginKeepsTheKnownRole() = runBlocking {
+        twoAccounts()
+        remote("key-a").account = pupil(1, "Ala").copy(login = Login(id = 55, loginRole = "Opiekun"))
+        val manager = manager()
+        manager.start()
+        manager.repository("a").sync()
+
+        remote("key-a").account = pupil(1, "Ala")
+        manager.repository("a").sync()
+
+        val kept = dao.byId("a")!!
+        assertEquals(true, kept.isParent)
+        assertEquals(55, kept.loginId)
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.expressivevulcan.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
@@ -276,7 +277,22 @@ class AccountManager(
 
     private fun connect(databaseName: String, remote: VulcanRemote): OpenAccount {
         val database = VulcanDatabase.create(context, databaseName)
-        return OpenAccount(database, VulcanRepository(database, remote, clock), remote)
+        // The first account's id does not exist when its repository is built, so its file names it.
+        val onRefreshed: suspend (AccountEntity) -> Unit = { fresh ->
+            dao.all().firstOrNull { it.databaseName == databaseName }?.let { keepRegistryCurrent(it, fresh) }
+        }
+        return OpenAccount(database, VulcanRepository(database, remote, clock, onAccountRefreshed = onRefreshed), remote)
+    }
+
+    /** What the server did not send is kept as it was, so a response without a login never erases a known role. */
+    private suspend fun keepRegistryCurrent(row: StoredAccount, fresh: AccountEntity) {
+        dao.updateDetails(
+            id = row.id,
+            loginId = fresh.loginId ?: row.loginId,
+            pupilName = fresh.pupilName.ifBlank { row.pupilName },
+            classDisplay = fresh.classDisplay ?: row.classDisplay,
+            isParent = isParent(fresh.loginRole) ?: row.isParent,
+        )
     }
 
     /** The first account takes the original key, so it lands where the sample data is replaced. */
