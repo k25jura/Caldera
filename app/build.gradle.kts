@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.material.kolor)
     implementation(libs.haze)
     implementation(libs.haze.blur)
@@ -80,6 +81,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.work.testing)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     add("qaImplementation", libs.androidx.compose.ui.test.manifest)
 }

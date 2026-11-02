@@ -26,6 +26,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,7 @@ import io.github.expressivevulcan.ui.tests.TestsScreen
 import io.github.expressivevulcan.ui.timetable.TimetableScreen
 import io.github.expressivevulcan.ui.today.TodayScreen
 
-private enum class HomeTab(
+enum class HomeTab(
     @StringRes val title: Int,
     val icon: Int,
     val selectedIcon: Int,
@@ -90,11 +91,20 @@ fun HomeShell(
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
+    openTab: HomeTab? = null,
+    onTabOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
     // Raised on each tap of a Today grade, so Grades shows the subject even when it is already open.
     var revealRequest by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openTab) {
+        if (openTab != null) {
+            tab = openTab
+            openSubject = null
+            onTabOpened()
+        }
+    }
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null

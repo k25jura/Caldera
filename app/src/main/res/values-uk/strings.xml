@@ -141,6 +141,9 @@
     <string name="notify_access">Доступ до сповіщень</string>
     <string name="notify_access_granted">Надано. Торкніться, щоб переглянути в налаштуваннях Android</string>
     <string name="notify_access_missing">Не надано. Торкніться, щоб відкрити налаштування Android</string>
+    <string name="notify_line_generic">Відкрийте застосунок, щоб побачити нове</string>
+    <string name="notify_line_pupil">%1$s: %2$s</string>
+    <string name="notify_summary">Нове в щоденнику</string>
 
     <string name="about_title">Про застосунок</string>
     <string name="about_version">Версія %1$s</string>

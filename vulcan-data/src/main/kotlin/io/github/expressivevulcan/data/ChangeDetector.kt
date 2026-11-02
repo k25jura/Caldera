@@ -12,6 +12,14 @@ import java.time.LocalDate
 
 enum class ChangeKind { Grades, Tests, Absences, Timetable }
 
+internal val ChangeKind.domain: SyncDomain
+    get() = when (this) {
+        ChangeKind.Grades -> SyncDomain.Grades
+        ChangeKind.Tests -> SyncDomain.Exams
+        ChangeKind.Absences -> SyncDomain.Attendance
+        ChangeKind.Timetable -> SyncDomain.Timetable
+    }
+
 /**
  * What a sync brought for one [kind]. [titles] are subject names for a notification, so they stay out
  * of logs. A row with no subject has no title, so a change can arrive with fewer titles than rows.
@@ -86,14 +94,6 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
             Row("${it.id}|${it.date}", it.subjectName, quiet = it.date < start)
         }
     }
-
-    private val ChangeKind.domain: SyncDomain
-        get() = when (this) {
-            ChangeKind.Grades -> SyncDomain.Grades
-            ChangeKind.Tests -> SyncDomain.Exams
-            ChangeKind.Absences -> SyncDomain.Attendance
-            ChangeKind.Timetable -> SyncDomain.Timetable
-        }
 
     private companion object {
         /** Stored by every run, so an account with no rows yet does not have a first run forever. */

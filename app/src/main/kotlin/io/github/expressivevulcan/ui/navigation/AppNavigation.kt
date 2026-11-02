@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import io.github.expressivevulcan.AppContainer
+import io.github.expressivevulcan.notifications.OpenRequest
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
@@ -65,7 +66,13 @@ sealed interface Route : NavKey {
  * [onReady] fires when there is something to show: the pairing form, or Home with its first data.
  */
 @Composable
-fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier, onReady: () -> Unit = {}) {
+fun AppNavigation(
+    container: AppContainer,
+    modifier: Modifier = Modifier,
+    onReady: () -> Unit = {},
+    openRequest: OpenRequest? = null,
+    onOpened: () -> Unit = {},
+) {
     val appViewModel: AppViewModel = viewModel(
         factory = viewModelFactory { initializer { AppViewModel(container.accounts, container.accountsReady) } },
     )
@@ -79,7 +86,7 @@ fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier, onRead
             // Keyed so nothing typed into a form survives a sign-out and a later visit.
             PairingPage(container, key = "pairing-${appViewModel.pairingVisits}", adding = false, modifier)
         }
-        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, activeId, onReady, modifier)
+        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, activeId, onReady, openRequest, onOpened, modifier)
     }
 }
 
@@ -118,6 +125,8 @@ private fun SignedInStack(
     visit: Int,
     activeId: String?,
     onReady: () -> Unit,
+    openRequest: OpenRequest?,
+    onOpened: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val home: HomeViewModel = viewModel(
@@ -148,6 +157,12 @@ private fun SignedInStack(
         container.accounts.activeAccountId.drop(1).collect { backStack.remove(Route.AddAccount) }
     }
 
+    // Held back until its account is showing, or the page about to go would use it up.
+    val openTab = openRequest?.takeIf { it.accountId == activeId }?.tab
+    LaunchedEffect(openTab) {
+        if (openTab != null) while (backStack.size > 1) backStack.popIfNotRoot()
+    }
+
     // Everything on screen starts again for the new account. The stack sits outside, so the page stays.
     key(activeId) {
         NavDisplay(
@@ -173,6 +188,8 @@ private fun SignedInStack(
                             onEvent = home::onEvent,
                             onOpenAccount = { backStack.pushIfNew(Route.Account) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                            openTab = openTab,
+                            onTabOpened = onOpened,
                         ) }
                 }
                 entry<Route.Account> {

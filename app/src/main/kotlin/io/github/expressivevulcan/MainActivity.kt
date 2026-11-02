@@ -1,5 +1,6 @@
 package io.github.expressivevulcan
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.animation.DecelerateInterpolator
@@ -11,9 +12,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.expressivevulcan.notifications.Notifier
+import io.github.expressivevulcan.notifications.OpenRequest
+import io.github.expressivevulcan.notifications.openRequest
 import io.github.expressivevulcan.ui.components.LocalGlassEnabled
 import io.github.expressivevulcan.ui.navigation.AppNavigation
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
@@ -23,6 +31,8 @@ class MainActivity : AppCompatActivity() {
     // Plain, because the splash screen polls it from outside composition.
     @Volatile
     private var contentReady = false
+
+    private val opening = MutableStateFlow<OpenRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -38,9 +48,12 @@ class MainActivity : AppCompatActivity() {
                 .withEndAction(provider::remove)
                 .start()
         }
+        // A recreated activity gets the same intent again, and that tap has been handled.
+        if (savedInstanceState == null) openFromNotification(intent)
         setContent {
             // Nothing draws until settings load, so a stored theme never flashes the default one.
             val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+            val openRequest by opening.collectAsStateWithLifecycle()
             settings?.let { loaded ->
                 ExpressiveVulcanTheme(
                     themeMode = loaded.themeMode,
@@ -49,10 +62,41 @@ class MainActivity : AppCompatActivity() {
                     languageTag = LocalConfiguration.current.locales[0].toLanguageTag(),
                 ) {
                     CompositionLocalProvider(LocalGlassEnabled provides loaded.frostedGlass) {
-                        AppNavigation(container, onReady = { contentReady = true })
+                        AppNavigation(
+                            container,
+                            onReady = { contentReady = true },
+                            openRequest = openRequest,
+                            onOpened = { opening.value = null },
+                        )
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openFromNotification(intent)
+    }
+
+    /** A tap can start the process, so this waits for the accounts. One signed out since it was posted is ignored. */
+    private fun openFromNotification(intent: Intent) {
+        // Recents replays the intent that first opened the task, which may be an old tap.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val request = openRequest(
+            intent.getStringExtra(Notifier.EXTRA_ACCOUNT_ID),
+            intent.getStringExtra(Notifier.EXTRA_TAB),
+        ) ?: return
+        lifecycleScope.launch {
+            container.accountsReady.first { it }
+            if (container.accounts.accounts.first().none { it.id == request.accountId }) return@launch
+            try {
+                container.accounts.switchTo(request.accountId)
+            } catch (_: IllegalArgumentException) {
+                return@launch
+            }
+            if (request.tab != null) opening.value = request
         }
     }
 

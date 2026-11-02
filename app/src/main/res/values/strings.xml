@@ -146,6 +146,9 @@
     <string name="notify_access">Notification access</string>
     <string name="notify_access_granted">Granted. Tap to review it in Android\'s settings</string>
     <string name="notify_access_missing">Not granted. Tap to open Android\'s settings</string>
+    <string name="notify_line_generic">Open the app to see what is new</string>
+    <string name="notify_line_pupil">%1$s: %2$s</string>
+    <string name="notify_summary">New in the diary</string>
 
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>

@@ -141,6 +141,9 @@
     <string name="notify_access">Dostęp do powiadomień</string>
     <string name="notify_access_granted">Nadany. Dotknij, aby sprawdzić w ustawieniach Androida</string>
     <string name="notify_access_missing">Nie nadany. Dotknij, aby otworzyć ustawienia Androida</string>
+    <string name="notify_line_generic">Otwórz aplikację, aby zobaczyć nowości</string>
+    <string name="notify_line_pupil">%1$s: %2$s</string>
+    <string name="notify_summary">Nowości w dzienniczku</string>
 
     <string name="about_title">O aplikacji</string>
     <string name="about_version">Wersja %1$s</string>

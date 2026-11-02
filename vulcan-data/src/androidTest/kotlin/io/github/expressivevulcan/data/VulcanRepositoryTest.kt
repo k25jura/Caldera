@@ -32,6 +32,7 @@ import io.github.expressivevulcan.hebe.RemoteSubstitution
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -1079,5 +1080,46 @@ class VulcanRepositoryTest {
         }
 
         assertNull(repository.account.first())
+    }
+
+    @Test
+    fun aSecondCallerIsToldItWasDropped() = runBlocking {
+        repository.pair("3S1ABCD", "123456", "powiat")
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        remote.accountsAnswer = {
+            entered.complete(Unit)
+            gate.await()
+            listOf(remote.account)
+        }
+        val running = async(Dispatchers.IO) { repository.syncWithOutcome() }
+        entered.await()
+
+        assertEquals(SyncOutcome.Dropped, repository.syncWithOutcome())
+
+        gate.complete(Unit)
+        assertEquals(SyncOutcome.Finished, running.await())
+    }
+
+    @Test
+    fun aClosedRepositoryIsSkipped() = runBlocking {
+        repository.close()
+
+        assertEquals(SyncOutcome.Skipped, repository.syncWithOutcome())
+    }
+
+    @Test
+    fun sampleDataIsSkipped() = runBlocking {
+        repository.loadSampleData()
+
+        assertEquals(SyncOutcome.Skipped, repository.syncWithOutcome())
+    }
+
+    @Test
+    fun anUnpairedDeviceIsReported() = runBlocking {
+        repository.pair("3S1ABCD", "123456", "powiat")
+        remote.accountsAnswer = { throw HebeApiException(HebeApiException.Reason.CertificateNotFound.codes.first(), "gone") }
+
+        assertEquals(SyncOutcome.NotPaired, repository.syncWithOutcome())
     }
 }

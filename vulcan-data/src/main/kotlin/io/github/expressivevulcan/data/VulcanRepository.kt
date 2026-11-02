@@ -13,6 +13,7 @@ import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.data.db.SyncDomain
+import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.data.db.VulcanDatabase
@@ -31,6 +32,31 @@ import java.time.YearMonth
 
 /** The server accepted the pairing but returned no pupil to show. */
 class NoAccountsException : Exception("VULCAN returned no accounts for this login")
+
+/** How a call to [VulcanRepository.syncWithOutcome] ended. */
+enum class SyncOutcome {
+    /** Ran, and at least one domain that can change was refreshed. Other domains may have failed. */
+    Finished,
+
+    /** Ran, and nothing that can change could be refreshed. */
+    Failed,
+
+    /** The server no longer knows this device. Only pairing again helps. */
+    NotPaired,
+
+    /** Another sync was already running, so this call did nothing and says nothing about the server. */
+    Dropped,
+
+    /** Nothing to sync: the repository is closed, or holds sample data or no account. */
+    Skipped,
+}
+
+/** For a sync that ran, from the statuses of the domains change detection reads. Null is a domain never synced. */
+internal fun finishedOutcome(statuses: List<SyncStatusEntity?>): SyncOutcome = when {
+    statuses.any { it?.failure == SyncFailure.DeviceNotPaired } -> SyncOutcome.NotPaired
+    statuses.all { it?.failure != null } -> SyncOutcome.Failed
+    else -> SyncOutcome.Finished
+}
 
 /**
  * The only door to the app's data. Screens read Room through the flows here and never wait on the
@@ -168,18 +194,25 @@ class VulcanRepository(
 
     /** Refreshes every domain. A call made while one is already running returns straight away. */
     suspend fun sync() {
-        if (closed) return
+        syncWithOutcome()
+    }
+
+    /** The same as [sync], for a caller that has to tell a sync that failed from one that never ran. */
+    suspend fun syncWithOutcome(): SyncOutcome {
+        if (closed) return SyncOutcome.Skipped
         // Only a sync may drop a sync. A month load is short, and a dropped refresh would never rerun.
-        if (loadingMonth) syncLock.lock() else if (!syncLock.tryLock()) return
+        if (loadingMonth) syncLock.lock() else if (!syncLock.tryLock()) return SyncOutcome.Dropped
         // close() may have won the lock while this call waited or raced the tryLock.
         if (closed) {
             syncLock.unlock()
-            return
+            return SyncOutcome.Skipped
         }
         syncing.value = true
         try {
             val cached = accountDao.account()
-            if (cached != null && !cached.isSample) accountSync.run(cached)
+            if (cached == null || cached.isSample) return SyncOutcome.Skipped
+            accountSync.run(cached)
+            return finishedOutcome(ChangeKind.entries.map { syncStatusDao.get(it.domain) })
         } finally {
             syncing.value = false
             syncLock.unlock()
