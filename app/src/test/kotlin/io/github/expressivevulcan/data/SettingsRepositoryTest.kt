@@ -66,4 +66,20 @@ class SettingsRepositoryTest {
 
         assertEquals(ThemeMode.System, repository.settings.first().themeMode)
     }
+
+    @Test
+    fun `the accent persists and defaults to VULCAN blue`() = runBlocking {
+        assertEquals(AccentColor.VulcanBlue, repository.settings.first().accentColor)
+
+        repository.update { it.copy(accentColor = AccentColor.Teal) }
+
+        assertEquals(AccentColor.Teal, repository.settings.first().accentColor)
+    }
+
+    @Test
+    fun `unknownStoredValueFallsBackToBlue`() = runBlocking {
+        dataStore.edit { it[stringPreferencesKey("accent_color")] = "Chartreuse" }
+
+        assertEquals(AccentColor.VulcanBlue, repository.settings.first().accentColor)
+    }
 }

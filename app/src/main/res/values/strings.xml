@@ -100,6 +100,17 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_wallpaper">Wallpaper colours</string>
     <string name="settings_wallpaper_desc">Match the app to your wallpaper</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_desc">Colours buttons, highlights and selected items</string>
+    <string name="settings_accent_inactive">Turn off wallpaper colours to choose an accent</string>
+    <string name="accent_vulcan_blue">VULCAN blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_pink">Pink</string>
     <string name="settings_glass">Frosted glass</string>
     <string name="settings_glass_desc">Blur behind floating controls</string>
     <string name="settings_theme">Theme</string>

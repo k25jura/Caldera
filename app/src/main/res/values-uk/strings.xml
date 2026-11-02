@@ -98,6 +98,17 @@
     <string name="theme_dark">Темна</string>
     <string name="settings_wallpaper">Кольори шпалер</string>
     <string name="settings_wallpaper_desc">Підлаштувати застосунок під шпалери</string>
+    <string name="settings_accent">Колір акценту</string>
+    <string name="settings_accent_desc">Фарбує кнопки, виділення та вибрані елементи</string>
+    <string name="settings_accent_inactive">Вимкніть кольори шпалер, щоб вибрати акцент</string>
+    <string name="accent_vulcan_blue">Синій VULCAN</string>
+    <string name="accent_violet">Фіолетовий</string>
+    <string name="accent_red">Червоний</string>
+    <string name="accent_orange">Помаранчевий</string>
+    <string name="accent_gold">Золотий</string>
+    <string name="accent_green">Зелений</string>
+    <string name="accent_teal">Бірюзовий</string>
+    <string name="accent_pink">Рожевий</string>
     <string name="settings_glass">Матове скло</string>
     <string name="settings_glass_desc">Розмиття за плаваючими елементами</string>
     <string name="settings_theme">Тема</string>

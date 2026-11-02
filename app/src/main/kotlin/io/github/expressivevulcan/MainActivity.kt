@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
                 ExpressiveVulcanTheme(
                     themeMode = loaded.themeMode,
                     wallpaperColors = loaded.wallpaperColors,
+                    accent = loaded.accentColor,
                     languageTag = LocalConfiguration.current.locales[0].toLanguageTag(),
                 ) {
                     CompositionLocalProvider(LocalGlassEnabled provides loaded.frostedGlass) {

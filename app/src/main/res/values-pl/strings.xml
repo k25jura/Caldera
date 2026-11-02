@@ -98,6 +98,17 @@
     <string name="theme_dark">Ciemny</string>
     <string name="settings_wallpaper">Kolory tapety</string>
     <string name="settings_wallpaper_desc">Dopasuj aplikację do tapety</string>
+    <string name="settings_accent">Kolor akcentu</string>
+    <string name="settings_accent_desc">Koloruje przyciski, wyróżnienia i zaznaczone elementy</string>
+    <string name="settings_accent_inactive">Wyłącz kolory tapety, aby wybrać akcent</string>
+    <string name="accent_vulcan_blue">Niebieski VULCAN</string>
+    <string name="accent_violet">Fioletowy</string>
+    <string name="accent_red">Czerwony</string>
+    <string name="accent_orange">Pomarańczowy</string>
+    <string name="accent_gold">Złoty</string>
+    <string name="accent_green">Zielony</string>
+    <string name="accent_teal">Morski</string>
+    <string name="accent_pink">Różowy</string>
     <string name="settings_glass">Matowe szkło</string>
     <string name="settings_glass_desc">Rozmycie za pływającymi elementami</string>
     <string name="settings_theme">Motyw</string>
