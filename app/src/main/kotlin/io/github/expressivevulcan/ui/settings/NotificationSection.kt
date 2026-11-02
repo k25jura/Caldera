@@ -47,6 +47,10 @@ import io.github.expressivevulcan.ui.components.rowPosition
 fun needsNotificationPermission(sdk: Int, granted: Boolean): Boolean =
     sdk >= Build.VERSION_CODES.TIRAMISU && !granted
 
+/** A stored "on" does not count while Android blocks posting; the stored value is left for a later re-grant. */
+fun effectiveNotificationsEnabled(enabled: Boolean, permissionMissing: Boolean): Boolean =
+    enabled && !permissionMissing
+
 fun Context.needsNotificationPermission(): Boolean =
     needsNotificationPermission(
         Build.VERSION.SDK_INT,
@@ -64,6 +68,15 @@ fun rememberNotificationAccess(): Boolean {
     var granted by remember { mutableStateOf(context.hasNotificationAccess()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = context.hasNotificationAccess() }
     return granted
+}
+
+/** Whether the permission is missing now, read again whenever the user comes back from system settings. */
+@Composable
+fun rememberNotificationPermissionMissing(): Boolean {
+    val context = LocalContext.current
+    var missing by remember { mutableStateOf(context.needsNotificationPermission()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { missing = context.needsNotificationPermission() }
+    return missing
 }
 
 /** Opens Android's own page, where the user grants or revokes the access. */

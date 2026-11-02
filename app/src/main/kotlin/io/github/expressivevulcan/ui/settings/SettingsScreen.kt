@@ -23,8 +23,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +66,8 @@ fun SettingsScreen(
     val settings = state.settings
     val context = LocalContext.current
     val accessGranted = rememberNotificationAccess()
-    var permissionRefused by remember { mutableStateOf(false) }
+    val permissionMissing = rememberNotificationPermissionMissing()
+    var permissionRefused by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionRefused = !granted
         if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
@@ -117,9 +118,11 @@ fun SettingsScreen(
                 ) { onEvent(SettingsEvent.SetSyncOnOpen(it)) }
             }
             notificationSection(
-                settings = settings.notifications,
+                settings = settings.notifications.copy(
+                    enabled = effectiveNotificationsEnabled(settings.notifications.enabled, permissionMissing),
+                ),
                 accessGranted = accessGranted,
-                permissionRefused = permissionRefused,
+                permissionRefused = permissionRefused || (settings.notifications.enabled && permissionMissing),
                 onMasterChange = { on ->
                     permissionRefused = false
                     if (on && context.needsNotificationPermission()) {

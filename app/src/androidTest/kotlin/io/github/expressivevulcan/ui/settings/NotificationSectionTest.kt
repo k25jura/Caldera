@@ -14,10 +14,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.NOTIFICATION_INTERVALS
 import io.github.expressivevulcan.data.NotificationSettings
 import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,22 +42,24 @@ class NotificationSectionTest {
         settings = initial
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                LazyColumn {
-                    notificationSection(
-                        settings = settings,
-                        accessGranted = false,
-                        permissionRefused = refused,
-                        onMasterChange = { on ->
-                            if (on && !allowMaster) {
-                                refused = true
-                            } else {
-                                refused = false
-                                settings = settings.copy(enabled = on)
-                            }
-                        },
-                        onChange = { settings = it(settings) },
-                        onOpenAccess = { accessOpened++ },
-                    )
+                PageScaffold(rememberHazeState()) {
+                    LazyColumn {
+                        notificationSection(
+                            settings = settings,
+                            accessGranted = false,
+                            permissionRefused = refused,
+                            onMasterChange = { on ->
+                                if (on && !allowMaster) {
+                                    refused = true
+                                } else {
+                                    refused = false
+                                    settings = settings.copy(enabled = on)
+                                }
+                            },
+                            onChange = { settings = it(settings) },
+                            onOpenAccess = { accessOpened++ },
+                        )
+                    }
                 }
             }
         }
