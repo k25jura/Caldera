@@ -5,6 +5,8 @@ import androidx.room.withTransaction
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
+import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.HebeException
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Clock
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -30,7 +33,7 @@ class AccountManager(
     private val clock: Clock,
 ) {
 
-    private class OpenAccount(val database: VulcanDatabase, val repository: VulcanRepository)
+    private class OpenAccount(val database: VulcanDatabase, val repository: VulcanRepository, val remote: VulcanRemote)
 
     private val dao = registry.registryDao()
     private val lock = Mutex()
@@ -76,6 +79,80 @@ class AccountManager(
     }
 
     fun repository(id: String): VulcanRepository = requireNotNull(opened[id]) { "Account $id is not open" }.repository
+
+    /**
+     * Registers and fetches before anything is written, so a failure leaves the phone as it was and
+     * reaches the caller as it is. The lock is not held over the network: a switch must not wait for it.
+     */
+    suspend fun pair(token: String, pin: String, symbol: String): PairingResult {
+        val (keyAlias, remote) = lock.withLock { keyForNewLogin() }
+        return try {
+            val tenantUrl = remote.register(token, pin, symbol).tenantUrl
+            val fetched = remote.accounts(tenantUrl)
+            if (fetched.isEmpty()) throw NoAccountsException()
+            val session = PairingSession(keyAlias, tenantUrl, fetched, remote)
+            lock.withLock {
+                val rows = dao.all()
+                val missing = fetched.filterNot { rows.hold(it, tenantUrl) }
+                when {
+                    missing.isEmpty() -> {
+                        releaseKey(keyAlias, remote)
+                        PairingResult.AlreadyAdded
+                    }
+                    fetched.size == 1 -> PairingResult.Added(store(session, missing.single(), rows))
+                    else -> PairingResult.ChoosePupil(missing.map { it.toChoice() }, session)
+                }
+            }
+        } catch (e: Exception) {
+            releaseKeyAfter(e, keyAlias, remote)
+            throw e
+        }
+    }
+
+    /** A pupil who reached the phone since the session began is not added twice: their row's id comes back. */
+    suspend fun addPupil(session: PairingSession, pupilId: Int): String = lock.withLock {
+        check(!session.ended) { "The pairing has ended" }
+        val offered = session.accounts.filter { it.pupil.id == pupilId }
+        require(offered.isNotEmpty()) { "Pupil $pupilId is not on this login" }
+        val rows = dao.all()
+        val account = offered.firstOrNull { !rows.hold(it, session.tenantUrl) }
+            ?: return@withLock rows.first { it.pupilId == pupilId && it.tenantUrl == session.tenantUrl }.id
+        try {
+            store(session, account, rows)
+        } catch (e: Exception) {
+            session.ended = true
+            releaseKeyAfter(e, session.keyAlias, session.remote)
+            throw e
+        }
+    }
+
+    suspend fun cancelPairing(session: PairingSession) = withContext(NonCancellable) {
+        lock.withLock {
+            session.ended = true
+            releaseKey(session.keyAlias, session.remote)
+        }
+    }
+
+    /** Empty on any server trouble, so "Add account" falls through to the form. */
+    suspend fun otherPupils(): List<PupilChoice> {
+        val (row, remote) = activeLogin() ?: return emptyList()
+        val fetched = try {
+            remote.accounts(row.tenantUrl)
+        } catch (_: IOException) {
+            return emptyList()
+        } catch (_: HebeException) {
+            return emptyList()
+        }
+        val rows = dao.all()
+        return fetched.filterNot { rows.hold(it, row.tenantUrl) }.map { it.toChoice() }
+    }
+
+    /** Needs no token: the pupil joins the active login, sharing its key and tenant. */
+    suspend fun addFromExistingLogin(pupilId: Int): String {
+        val (row, remote) = checkNotNull(activeLogin()) { "No active account" }
+        val fetched = remote.accounts(row.tenantUrl)
+        return addPupil(PairingSession(row.keyAlias, row.tenantUrl, fetched, remote), pupilId)
+    }
 
     /** Only for tests, which reopen the same files. The app keeps these open for its whole life. */
     internal fun closeAll() {
@@ -129,16 +206,84 @@ class AccountManager(
 
     private fun open(row: StoredAccount): OpenAccount = opened.getOrPut(row.id) {
         // A second Room instance on one file would miss the first one's writes.
-        if (row.databaseName == PRIMARY_DATABASE) primary() else connect(row.databaseName, row.keyAlias)
+        if (row.databaseName == PRIMARY_DATABASE) primary() else connect(row.databaseName, remoteFor(row.keyAlias))
     }
 
     /** vulcan.db with the original key: sample data and the first pairing live here. */
     private fun primary(): OpenAccount =
-        primary ?: connect(PRIMARY_DATABASE, AndroidKeyStoreDeviceKey.DEFAULT_ALIAS).also { primary = it }
+        primary ?: connect(PRIMARY_DATABASE, remoteFor(AndroidKeyStoreDeviceKey.DEFAULT_ALIAS)).also { primary = it }
 
-    private fun connect(databaseName: String, keyAlias: String): OpenAccount {
+    private fun connect(databaseName: String, remote: VulcanRemote): OpenAccount {
         val database = VulcanDatabase.create(context, databaseName)
-        return OpenAccount(database, VulcanRepository(database, remoteFor(keyAlias), clock))
+        return OpenAccount(database, VulcanRepository(database, remote, clock), remote)
+    }
+
+    /** The first account takes the original key, so it lands where the sample data is replaced. */
+    private suspend fun keyForNewLogin(): Pair<String, VulcanRemote> {
+        if (dao.all().isEmpty()) return AndroidKeyStoreDeviceKey.DEFAULT_ALIAS to primary().remote
+        val alias = "${AndroidKeyStoreDeviceKey.DEFAULT_ALIAS}-${UUID.randomUUID()}"
+        return alias to remoteFor(alias)
+    }
+
+    /**
+     * Writes the database, then the row, then the active id. The file is chosen here and not when the
+     * session began, so a session left waiting can never overwrite vulcan.db once a row names it.
+     */
+    private suspend fun store(session: PairingSession, account: Account, rows: List<StoredAccount>): String =
+        // Cancelled partway, the row and the published repository would name different accounts.
+        withContext(NonCancellable) {
+            val isFirst = rows.isEmpty() && session.keyAlias == AndroidKeyStoreDeviceKey.DEFAULT_ALIAS
+            val databaseName = if (isFirst) PRIMARY_DATABASE else "vulcan-${UUID.randomUUID()}.db"
+            val target = if (isFirst) primary() else connect(databaseName, session.remote)
+            val row = StoredAccount(
+                id = UUID.randomUUID().toString(),
+                pupilId = account.pupil.id,
+                unitId = account.unit.id,
+                tenantUrl = session.tenantUrl,
+                loginId = account.login?.id,
+                pupilName = account.fullName(),
+                classDisplay = account.classDisplay,
+                databaseName = databaseName,
+                keyAlias = session.keyAlias,
+                isParent = null,
+                picturePath = null,
+                position = (rows.maxOfOrNull { it.position } ?: -1) + 1,
+            )
+            try {
+                target.repository.pairedWith(account, session.tenantUrl)
+                registry.withTransaction {
+                    dao.upsert(row)
+                    dao.setActive(row.id)
+                }
+            } catch (e: Exception) {
+                if (!isFirst) {
+                    target.database.close()
+                    context.deleteDatabase(databaseName)
+                }
+                throw e
+            }
+            opened[row.id] = target
+            publish(target.repository, row.id)
+            row.id
+        }
+
+    private fun List<StoredAccount>.hold(account: Account, tenantUrl: String) = any {
+        it.pupilId == account.pupil.id && it.unitId == account.unit.id && it.tenantUrl == tenantUrl
+    }
+
+    private suspend fun activeLogin(): Pair<StoredAccount, VulcanRemote>? = lock.withLock {
+        activeId.value?.let { dao.byId(it) }?.let { it to requireNotNull(opened[it.id]).remote }
+    }
+
+    /** The original key stays even when no row uses it, as it always has without an account. */
+    private suspend fun releaseKey(keyAlias: String, remote: VulcanRemote) = withContext(NonCancellable) {
+        val unused = dao.countUsingAlias(keyAlias) == 0
+        if (unused && keyAlias != AndroidKeyStoreDeviceKey.DEFAULT_ALIAS) remote.forgetDevice()
+    }
+
+    // Trouble with the key must not hide the failure the pairing form has to show.
+    private suspend fun releaseKeyAfter(failure: Exception, keyAlias: String, remote: VulcanRemote) {
+        runCatching { releaseKey(keyAlias, remote) }.exceptionOrNull()?.let(failure::addSuppressed)
     }
 
     // The repository goes first: whoever sees the new id then reads the matching repository.

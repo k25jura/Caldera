@@ -35,6 +35,7 @@ internal class FakeRemote : VulcanRemote {
         journal = Journal(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 8, 31), pupilNumber = 12),
     )
 
+    var registerAnswer: suspend () -> Registration = { Registration("https://rest.example/powiat") }
     var accountsAnswer: suspend () -> List<Account> = { listOf(account) }
     var gradesAnswer: suspend (Period) -> List<RemoteGrade> = { emptyList() }
     var timetableAnswer: suspend (LocalDate, LocalDate) -> List<RemoteLesson> = { _, _ -> emptyList() }
@@ -65,7 +66,7 @@ internal class FakeRemote : VulcanRemote {
 
     override suspend fun register(token: String, pin: String, symbol: String): Registration {
         registerCalls++
-        return Registration("https://rest.example/powiat")
+        return registerAnswer()
     }
 
     override suspend fun accounts(tenantUrl: String): List<Account> {

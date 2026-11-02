@@ -47,9 +47,11 @@ private val DOUBLED_PATRON_PREFIX = Regex("""(?i)\b(im\.)\s*im\.""")
 /** VULCAN's `DisplayName` can repeat the prefix its `Name` and `Patron` each carry once. */
 internal fun cleanSchoolName(name: String?): String? = name?.replace(DOUBLED_PATRON_PREFIX, "$1")
 
+internal fun Account.fullName() = listOfNotNull(pupil.firstName, pupil.surname).joinToString(" ")
+
 internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     pupilId = pupil.id,
-    pupilName = listOfNotNull(pupil.firstName, pupil.surname).joinToString(" "),
+    pupilName = fullName(),
     schoolName = cleanSchoolName(unit.displayName),
     classDisplay = classDisplay,
     unitId = unit.id,
