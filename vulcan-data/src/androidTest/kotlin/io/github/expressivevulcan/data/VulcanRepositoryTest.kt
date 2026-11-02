@@ -1001,10 +1001,10 @@ class VulcanRepositoryTest {
         started.await()
         val closing = async { repository.close() }
         kotlinx.coroutines.yield()
-        val month = async { repository.ensureMonth(YearMonth.from(today)) }
+        // A month far from today, so only a month load could ask the server for it.
+        val month = async { repository.ensureMonth(YearMonth.of(2020, 1)) }
         val signingOut = async { repository.signOut() }
         kotlinx.coroutines.yield()
-        val timetableBefore = remote.timetableCalls
 
         release.complete(Unit)
         running.await()
@@ -1012,7 +1012,8 @@ class VulcanRepositoryTest {
         month.await()
         signingOut.await()
 
-        assertEquals(timetableBefore, remote.timetableCalls)
+        // The running sync still finishes its own timetable call; the queued month load must add none.
+        assertTrue(remote.lastTimetableRange?.first?.year != 2020)
         assertEquals(0, remote.forgetCalls)
         assertNotNull(repository.account.first())
     }
