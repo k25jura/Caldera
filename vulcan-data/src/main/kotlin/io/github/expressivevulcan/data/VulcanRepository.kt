@@ -110,6 +110,7 @@ class VulcanRepository(
      */
     suspend fun pairedWith(account: Account, tenantUrl: String) {
         syncLock.withLock {
+            check(!closed) { "The repository is closed" }
             database.withTransaction {
                 clearTables()
                 accountDao.update(account.toEntity(tenantUrl), account.toPeriodEntities())
@@ -117,7 +118,8 @@ class VulcanRepository(
         }
     }
 
-    suspend fun loadSampleData() {
+    suspend fun loadSampleData() = syncLock.withLock {
+        if (closed) return@withLock
         val sample = SampleData(LocalDate.now(clock))
         database.withTransaction {
             clearTables()
@@ -136,21 +138,24 @@ class VulcanRepository(
     }
 
     /** Read marks sit in their own table, so a sync that replaces a period's grades leaves them. */
-    suspend fun markGradesRead(ids: Collection<Int>) = gradeReadDao.insert(ids.map(::GradeReadEntity))
+    suspend fun markGradesRead(ids: Collection<Int>) = syncLock.withLock {
+        if (!closed) gradeReadDao.insert(ids.map(::GradeReadEntity))
+    }
 
     /**
      * Waits for a running sync, which would otherwise write its rows back after the wipe. A caller
      * that keeps the key (an account being removed, not the device) passes [forgetKey] false.
      */
     suspend fun signOut(forgetKey: Boolean = true) = syncLock.withLock {
+        if (closed) return@withLock
         val wasSample = accountDao.account()?.isSample ?: true
         database.withTransaction { clearTables() }
         if (!wasSample && forgetKey) remote.forgetDevice()
     }
 
     /**
-     * Waits for a running sync or month load, then turns later ones into no-ops, so the database
-     * can be deleted without a late write reopening it.
+     * Waits for a running sync or month load, then turns every later write into a no-op (pairedWith
+     * throws), so the database can be deleted without a late write reopening it.
      */
     suspend fun close() = syncLock.withLock { closed = true }
 

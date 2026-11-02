@@ -986,4 +986,67 @@ class VulcanRepositoryTest {
         assertEquals(listOf(40, 41), repository.periods.first().map { it.id }.sorted())
         assertEquals(0, remote.registerCalls)
     }
+
+    @Test
+    fun callsQueuedBehindCloseDoNothing() = runBlocking {
+        paired()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            started.complete(Unit)
+            release.await()
+            emptyList()
+        }
+        val running = async { repository.sync() }
+        started.await()
+        val closing = async { repository.close() }
+        kotlinx.coroutines.yield()
+        val month = async { repository.ensureMonth(YearMonth.from(today)) }
+        val signingOut = async { repository.signOut() }
+        kotlinx.coroutines.yield()
+        val timetableBefore = remote.timetableCalls
+
+        release.complete(Unit)
+        running.await()
+        closing.await()
+        month.await()
+        signingOut.await()
+
+        assertEquals(timetableBefore, remote.timetableCalls)
+        assertEquals(0, remote.forgetCalls)
+        assertNotNull(repository.account.first())
+    }
+
+    @Test
+    fun signOutAfterCloseKeepsTheKeyAndTheRows() = runBlocking {
+        paired()
+        repository.close()
+
+        repository.signOut()
+
+        assertEquals(0, remote.forgetCalls)
+        assertNotNull(repository.account.first())
+    }
+
+    @Test
+    fun markGradesReadAfterCloseWritesNothing() = runBlocking {
+        repository.close()
+
+        repository.markGradesRead(listOf(1, 2))
+
+        assertEquals(emptySet<Int>(), repository.readGrades.first())
+    }
+
+    @Test
+    fun pairedWithAfterCloseThrows() = runBlocking {
+        repository.close()
+
+        try {
+            repository.pairedWith(remote.account, "https://rest.example/powiat")
+            org.junit.Assert.fail("pairedWith on a closed repository must throw")
+        } catch (_: IllegalStateException) {
+        }
+
+        assertNull(repository.account.first())
+    }
 }
