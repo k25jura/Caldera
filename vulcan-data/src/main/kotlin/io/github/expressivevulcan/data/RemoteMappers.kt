@@ -16,6 +16,7 @@ import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Journal
+import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
@@ -64,6 +65,12 @@ internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     journalStart = journal?.start,
     journalEnd = journal?.end,
     educators = educators.mapNotNull { it.name },
+    loginId = login?.id,
+    loginRole = login?.loginRole,
+    schoolTopic = unit.schoolTopic,
+    constituentName = constituentUnit?.name,
+    constituentAddress = constituentUnit?.address,
+    constituentPatron = constituentUnit?.patron,
 )
 
 internal fun Account.toPeriodEntities(): List<PeriodEntity> {
@@ -75,7 +82,7 @@ internal fun AccountEntity.toRemote(periods: List<PeriodEntity>) = Account(
     unit = SchoolUnit(id = unitId, symbol = unitSymbol, restUrl = restUrl),
     pupil = Pupil(id = pupilId),
     periods = periods.map { it.toRemote() },
-    constituentUnit = constituentId?.let(::ConstituentUnit),
+    constituentUnit = constituentId?.let { ConstituentUnit(it) },
     journal = Journal(journalStart, journalEnd, pupilNumber),
 )
 

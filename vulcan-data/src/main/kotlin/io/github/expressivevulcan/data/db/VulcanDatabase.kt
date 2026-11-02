@@ -57,8 +57,10 @@ internal class Converters {
         DayOffEntity::class,
         PresenceMonthEntity::class,
         GradeReadEntity::class,
+        SchoolInfoEntity::class,
+        NotifiedEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 @TypeConverters(Converters::class)
 abstract class VulcanDatabase : RoomDatabase() {
@@ -75,11 +77,13 @@ abstract class VulcanDatabase : RoomDatabase() {
     abstract fun dayOffDao(): DayOffDao
     abstract fun presenceMonthDao(): PresenceMonthDao
     abstract fun gradeReadDao(): GradeReadDao
+    abstract fun schoolInfoDao(): SchoolInfoDao
+    abstract fun notifiedDao(): NotifiedDao
 
     companion object {
-        fun create(context: Context): VulcanDatabase =
-            Room.databaseBuilder(context, VulcanDatabase::class.java, "vulcan.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        fun create(context: Context, name: String = "vulcan.db"): VulcanDatabase =
+            Room.databaseBuilder(context, VulcanDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

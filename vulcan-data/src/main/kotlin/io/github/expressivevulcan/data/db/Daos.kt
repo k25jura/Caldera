@@ -281,6 +281,35 @@ interface GradeReadDao {
 }
 
 @Dao
+interface SchoolInfoDao {
+
+    @Query("SELECT * FROM school_info ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<SchoolInfoEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<SchoolInfoEntity>)
+
+    @Query("DELETE FROM school_info")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(rows: List<SchoolInfoEntity>) {
+        deleteAll()
+        upsert(rows)
+    }
+}
+
+@Dao
+interface NotifiedDao {
+
+    @Query("SELECT `key` FROM notified WHERE domain = :domain")
+    suspend fun keys(domain: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(rows: List<NotifiedEntity>)
+}
+
+@Dao
 interface LuckyNumberDao {
 
     @Query("SELECT number FROM lucky_number WHERE day = :day")

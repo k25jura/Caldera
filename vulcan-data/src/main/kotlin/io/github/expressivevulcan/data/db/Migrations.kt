@@ -55,3 +55,19 @@ private val STATEMENTS_2_3 = listOf(
     "ALTER TABLE `lesson` ADD COLUMN `tripName` TEXT",
     "CREATE TABLE IF NOT EXISTS `grade_read` (`gradeId` INTEGER NOT NULL, PRIMARY KEY(`gradeId`))",
 )
+
+/** Adds columns and two tables only, so the pairing and every cache stay as they were. */
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_3_4.forEach(db::execSQL)
+}
+
+private val STATEMENTS_3_4 = listOf(
+    "ALTER TABLE `account` ADD COLUMN `loginId` INTEGER",
+    "ALTER TABLE `account` ADD COLUMN `loginRole` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `schoolTopic` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentName` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentAddress` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentPatron` TEXT",
+    "CREATE TABLE IF NOT EXISTS `school_info` (`id` INTEGER NOT NULL, `topic` TEXT NOT NULL, `content` TEXT NOT NULL, `date` TEXT, `modifiedAt` INTEGER, PRIMARY KEY(`id`))",
+    "CREATE TABLE IF NOT EXISTS `notified` (`domain` TEXT NOT NULL, `key` TEXT NOT NULL, PRIMARY KEY(`domain`, `key`))",
+)

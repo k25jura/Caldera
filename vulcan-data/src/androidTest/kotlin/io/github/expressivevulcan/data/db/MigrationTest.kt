@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
         helper.closeWhenFinished(database)
 
@@ -102,6 +103,47 @@ class MigrationTest {
             assertNull(cursor.getString(1))
         }
         assertEquals(0, database.count("grade_read"))
+    }
+
+    @Test
+    fun upgradesFrom3To4() {
+        helper.createDatabase(NAME, 3).apply {
+            execSQL(
+                """INSERT INTO account (pupilId, pupilName, schoolName, classDisplay, unitId, unitSymbol, restUrl, tenantUrl, isSample, constituentId, schoolShort, schoolAddress, schoolPatron, pupilNumber, journalStart, journalEnd, educators)
+                   VALUES (7, 'Jan Kowalski', 'SP 1', '3A', 12, '000123', 'https://rest.example', 'https://tenant.example', 0, 99, 'SP', 'Dluga 1', 'Jana', 12, '2026-09-01', '2027-08-31', 'Anna Nowak')""",
+            )
+            close()
+        }
+
+        val database = helper.runMigrationsAndValidate(NAME, 4, true, MIGRATION_3_4)
+
+        database.query("SELECT * FROM account").use { cursor ->
+            cursor.moveToFirst()
+            fun text(name: String) = cursor.getString(cursor.getColumnIndexOrThrow(name))
+            fun int(name: String) = cursor.getInt(cursor.getColumnIndexOrThrow(name))
+            assertEquals(7, int("pupilId"))
+            assertEquals("Jan Kowalski", text("pupilName"))
+            assertEquals("SP 1", text("schoolName"))
+            assertEquals("3A", text("classDisplay"))
+            assertEquals(12, int("unitId"))
+            assertEquals("000123", text("unitSymbol"))
+            assertEquals("https://rest.example", text("restUrl"))
+            assertEquals("https://tenant.example", text("tenantUrl"))
+            assertEquals(0, int("isSample"))
+            assertEquals(99, int("constituentId"))
+            assertEquals("SP", text("schoolShort"))
+            assertEquals("Dluga 1", text("schoolAddress"))
+            assertEquals("Jana", text("schoolPatron"))
+            assertEquals(12, int("pupilNumber"))
+            assertEquals("2026-09-01", text("journalStart"))
+            assertEquals("2027-08-31", text("journalEnd"))
+            assertEquals("Anna Nowak", text("educators"))
+            listOf("loginId", "loginRole", "schoolTopic", "constituentName", "constituentAddress", "constituentPatron").forEach {
+                assertTrue(it, cursor.isNull(cursor.getColumnIndexOrThrow(it)))
+            }
+        }
+        assertEquals(0, database.count("school_info"))
+        assertEquals(0, database.count("notified"))
     }
 
     private companion object {

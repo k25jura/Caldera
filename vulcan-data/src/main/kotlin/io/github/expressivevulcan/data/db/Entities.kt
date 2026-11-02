@@ -28,6 +28,12 @@ data class AccountEntity(
     val journalStart: LocalDate? = null,
     val journalEnd: LocalDate? = null,
     @ColumnInfo(defaultValue = "") val educators: List<String> = emptyList(),
+    val loginId: Int? = null,
+    val loginRole: String? = null,
+    val schoolTopic: String? = null,
+    val constituentName: String? = null,
+    val constituentAddress: String? = null,
+    val constituentPatron: String? = null,
 )
 
 @Entity(tableName = "period")
@@ -97,6 +103,20 @@ data class LessonEntity(
 /** Grade ids the pupil has seen. Survives syncs, which replace the grades themselves. */
 @Entity(tableName = "grade_read")
 data class GradeReadEntity(@PrimaryKey val gradeId: Int)
+
+/** A school announcement. [id] is the server's, so a sync replaces the table. */
+@Entity(tableName = "school_info")
+data class SchoolInfoEntity(
+    @PrimaryKey val id: Int,
+    val topic: String,
+    val content: String,
+    val date: LocalDate?,
+    val modifiedAt: Instant?,
+)
+
+/** What a notification has already announced, so a sync that sees it again stays quiet. */
+@Entity(tableName = "notified", primaryKeys = ["domain", "key"])
+data class NotifiedEntity(val domain: String, val key: String)
 
 /** False when the pupil should not expect this lesson in this slot. */
 val LessonEntity.takesPlace: Boolean

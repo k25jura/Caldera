@@ -550,6 +550,34 @@ class HebeDataEndpointsTest {
     }
 
     @Test
+    fun `an account with a null login still parses`() = runTest {
+        enqueueEnvelope(
+            """[{"Unit":{"Id":12,"Symbol":"000123","RestURL":"https://r.example/api"},"Login":null,
+                "Pupil":{"Id":777}}]""",
+        )
+
+        assertNull(client.accounts(server.url("/powiat").toString()).single().login)
+    }
+
+    @Test
+    fun `an account reads its login`() = runTest {
+        enqueueEnvelope(
+            """[{"Unit":{"Id":12,"Symbol":"000123","RestURL":"https://r.example/api","SchoolTopic":"t"},
+                "Login":{"Id":5,"LoginRole":"Uczen","Value":"x"},
+                "ConstituentUnit":{"Id":99,"Name":"SP 1","Address":"Długa 1","Patron":"Jana"},
+                "Pupil":{"Id":777}}]""",
+        )
+
+        val found = client.accounts(server.url("/powiat").toString()).single()
+
+        assertEquals(5, found.login?.id)
+        assertEquals("Uczen", found.login?.loginRole)
+        assertEquals("t", found.unit.schoolTopic)
+        assertEquals("SP 1", found.constituentUnit?.name)
+        assertEquals("Jana", found.constituentUnit?.patron)
+    }
+
+    @Test
     fun `two rows of one lesson in a slot both survive`() = runTest {
         fun row(substitution: Int) =
             """{"Id":100,"DateAt":"2026-11-02","TimeSlot":{"Start":"09:10","End":"09:55","Position":3},

@@ -18,6 +18,7 @@ data class Account(
     @SerialName("ClassDisplay") val classDisplay: String? = null,
     @SerialName("Periods") val periods: List<Period> = emptyList(),
     @SerialName("ConstituentUnit") val constituentUnit: ConstituentUnit? = null,
+    @SerialName("Login") val login: Login? = null,
     @SerialName("Journal") val journal: Journal? = null,
     @SerialName("EducatorsList") val educators: List<Educator> = emptyList(),
 ) {
@@ -35,12 +36,24 @@ data class SchoolUnit(
     @SerialName("Short") val short: String? = null,
     @SerialName("Address") val address: String? = null,
     @SerialName("Patron") val patron: String? = null,
+    @SerialName("SchoolTopic") val schoolTopic: String? = null,
 )
 
 /** The school within a [SchoolUnit]. Holidays and the lucky number are keyed on its id. */
 @Serializable
 data class ConstituentUnit(
     @SerialName("Id") val id: Int,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("Address") val address: String? = null,
+    @SerialName("Patron") val patron: String? = null,
+    @SerialName("SchoolTopic") val schoolTopic: String? = null,
+)
+
+/** The sign-in this account belongs to; the server can send it as null. */
+@Serializable
+data class Login(
+    @SerialName("Id") val id: Int? = null,
+    @SerialName("LoginRole") val loginRole: String? = null,
 )
 
 /** The pupil's school year, which [Account.periods] may not cover: VULCAN can list only the current term. */

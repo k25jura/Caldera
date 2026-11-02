@@ -7,6 +7,7 @@ import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Educator
 import io.github.expressivevulcan.hebe.Journal
+import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
@@ -500,10 +501,11 @@ class RemoteMappersTest {
     }
 
     private val remoteAccount = Account(
-        unit = SchoolUnit(id = 12, symbol = "s", restUrl = "u", displayName = "SP im. im. Jana", short = "SP", address = "A", patron = "Jana"),
+        unit = SchoolUnit(id = 12, symbol = "s", restUrl = "u", displayName = "SP im. im. Jana", short = "SP", address = "A", patron = "Jana", schoolTopic = "Temat"),
         pupil = Pupil(id = 777, firstName = "Jan"),
         periods = listOf(Period(id = 41, current = true, level = 3)),
-        constituentUnit = ConstituentUnit(99),
+        constituentUnit = ConstituentUnit(99, name = "SP 1", address = "Długa 1", patron = "Jana"),
+        login = Login(id = 5, loginRole = "Uczen"),
         journal = Journal(date, date.plusDays(300), pupilNumber = 12),
         educators = listOf(Educator("Anna Nowak"), Educator(null)),
     )
@@ -521,6 +523,30 @@ class RemoteMappersTest {
         assertEquals(date, entity.journalStart)
         assertEquals(listOf("Anna Nowak"), entity.educators)
         assertEquals(3, remoteAccount.toPeriodEntities().single().level)
+    }
+
+    @Test
+    fun `an account keeps its login and constituent school`() {
+        val entity = remoteAccount.toEntity("t")
+
+        assertEquals(5, entity.loginId)
+        assertEquals("Uczen", entity.loginRole)
+        assertEquals("Temat", entity.schoolTopic)
+        assertEquals("SP 1", entity.constituentName)
+        assertEquals("Długa 1", entity.constituentAddress)
+        assertEquals("Jana", entity.constituentPatron)
+    }
+
+    @Test
+    fun `an account without a login or constituent leaves those null`() {
+        val bare = Account(unit = SchoolUnit(id = 1, symbol = "s", restUrl = "u"), pupil = Pupil(id = 2)).toEntity("t")
+
+        assertNull(bare.loginId)
+        assertNull(bare.loginRole)
+        assertNull(bare.schoolTopic)
+        assertNull(bare.constituentName)
+        assertNull(bare.constituentAddress)
+        assertNull(bare.constituentPatron)
     }
 
     @Test
