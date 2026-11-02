@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.data.AccentColor
 import io.github.expressivevulcan.data.AppSettings
+import io.github.expressivevulcan.data.NotificationSettings
 import io.github.expressivevulcan.data.SettingsRepository
 import io.github.expressivevulcan.data.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ sealed interface SettingsEvent {
     data class SetFrostedGlass(val on: Boolean) : SettingsEvent
     data class SetLanguage(val language: AppLanguage) : SettingsEvent
     data class SetSyncOnOpen(val on: Boolean) : SettingsEvent
+    data class SetNotifications(val transform: (NotificationSettings) -> NotificationSettings) : SettingsEvent
 }
 
 class SettingsViewModel(private val repository: SettingsRepository) : ViewModel() {
@@ -49,6 +51,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
             is SettingsEvent.SetAccent -> update { it.copy(accentColor = event.accent) }
             is SettingsEvent.SetFrostedGlass -> update { it.copy(frostedGlass = event.on) }
             is SettingsEvent.SetSyncOnOpen -> update { it.copy(syncOnOpen = event.on) }
+            is SettingsEvent.SetNotifications -> update { it.copy(notifications = event.transform(it.notifications)) }
             is SettingsEvent.SetLanguage -> {
                 language.value = event.language
                 event.language.apply()

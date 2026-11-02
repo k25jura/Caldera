@@ -123,6 +123,24 @@
     <string name="language_system">Системна</string>
     <string name="settings_sync_open">Синхронізувати при запуску</string>
     <string name="settings_sync_open_desc">Оновлювати, коли ви відкриваєте застосунок</string>
+    <string name="settings_notifications">Сповіщення</string>
+    <string name="notify_master">Сповіщати мене</string>
+    <string name="notify_master_desc">Перевіряти новини у фоновому режимі</string>
+    <string name="notify_permission_refused">Android блокує сповіщення від цього застосунку, тому перемикач залишається вимкненим. Дозвольте їх у системних налаштуваннях застосунку та спробуйте ще раз.</string>
+    <string name="notify_interval">Перевіряти кожні</string>
+    <string name="notify_interval_minutes">%1$d хв</string>
+    <string name="notify_grades">Нові оцінки</string>
+    <string name="notify_tests">Нові контрольні</string>
+    <string name="notify_absences">Нові відсутності</string>
+    <string name="notify_timetable">Зміни в розкладі</string>
+    <string name="notify_watch">Стежити за сповіщеннями VULCAN</string>
+    <string name="notify_watch_desc">Потрібен доступ до сповіщень, який може надати лише користувач</string>
+    <string name="notify_dismiss">Прибирати сповіщення VULCAN</string>
+    <string name="notify_dismiss_desc">Прибрати його, щойно цей застосунок покаже власне</string>
+    <string name="notify_dismiss_needs_watch">Спершу ввімкніть стеження</string>
+    <string name="notify_access">Доступ до сповіщень</string>
+    <string name="notify_access_granted">Надано. Торкніться, щоб переглянути в налаштуваннях Android</string>
+    <string name="notify_access_missing">Не надано. Торкніться, щоб відкрити налаштування Android</string>
 
     <string name="about_title">Про застосунок</string>
     <string name="about_version">Версія %1$s</string>

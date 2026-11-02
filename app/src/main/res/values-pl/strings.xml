@@ -123,6 +123,24 @@
     <string name="language_system">Systemowy</string>
     <string name="settings_sync_open">Synchronizuj po otwarciu</string>
     <string name="settings_sync_open_desc">Odświeżaj po uruchomieniu aplikacji</string>
+    <string name="settings_notifications">Powiadomienia</string>
+    <string name="notify_master">Powiadamiaj mnie</string>
+    <string name="notify_master_desc">Sprawdzaj nowości w tle</string>
+    <string name="notify_permission_refused">Android blokuje powiadomienia z tej aplikacji, więc ta opcja pozostaje wyłączona. Zezwól na nie w ustawieniach systemu dla aplikacji i spróbuj ponownie.</string>
+    <string name="notify_interval">Sprawdzaj co</string>
+    <string name="notify_interval_minutes">%1$d min</string>
+    <string name="notify_grades">Nowe oceny</string>
+    <string name="notify_tests">Nowe sprawdziany</string>
+    <string name="notify_absences">Nowe nieobecności</string>
+    <string name="notify_timetable">Zmiany w planie lekcji</string>
+    <string name="notify_watch">Obserwuj powiadomienia VULCAN-a</string>
+    <string name="notify_watch_desc">Wymaga dostępu do powiadomień, który może nadać tylko użytkownik</string>
+    <string name="notify_dismiss">Odrzucaj powiadomienie VULCAN-a</string>
+    <string name="notify_dismiss_desc">Usuń je, gdy ta aplikacja pokaże własne</string>
+    <string name="notify_dismiss_needs_watch">Najpierw włącz obserwowanie</string>
+    <string name="notify_access">Dostęp do powiadomień</string>
+    <string name="notify_access_granted">Nadany. Dotknij, aby sprawdzić w ustawieniach Androida</string>
+    <string name="notify_access_missing">Nie nadany. Dotknij, aby otworzyć ustawienia Androida</string>
 
     <string name="about_title">O aplikacji</string>
     <string name="about_version">Wersja %1$s</string>

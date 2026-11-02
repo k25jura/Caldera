@@ -1,5 +1,8 @@
 package io.github.expressivevulcan.ui.settings
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +22,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,6 +64,13 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings = state.settings
+    val context = LocalContext.current
+    val accessGranted = rememberNotificationAccess()
+    var permissionRefused by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionRefused = !granted
+        if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
+    }
     SubPageScaffold(stringResource(R.string.settings_title), onBack, modifier) {
         LazyColumn(
             contentPadding = pageContentPadding(),
@@ -101,6 +116,21 @@ fun SettingsScreen(
                     position = RowPosition.Only,
                 ) { onEvent(SettingsEvent.SetSyncOnOpen(it)) }
             }
+            notificationSection(
+                settings = settings.notifications,
+                accessGranted = accessGranted,
+                permissionRefused = permissionRefused,
+                onMasterChange = { on ->
+                    permissionRefused = false
+                    if (on && context.needsNotificationPermission()) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onEvent(SettingsEvent.SetNotifications { it.copy(enabled = on) })
+                    }
+                },
+                onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
+                onOpenAccess = { openNotificationAccessSettings(context) },
+            )
         }
     }
 }
