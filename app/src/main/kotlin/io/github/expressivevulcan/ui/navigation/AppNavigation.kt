@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.navigation
 
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -8,8 +9,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,11 +29,13 @@ import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
+import io.github.expressivevulcan.ui.pairing.PairingEvent
 import io.github.expressivevulcan.ui.pairing.PairingScreen
 import io.github.expressivevulcan.ui.pairing.PairingViewModel
 import io.github.expressivevulcan.ui.settings.AboutScreen
 import io.github.expressivevulcan.ui.settings.SettingsScreen
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
+import kotlinx.coroutines.flow.drop
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -46,6 +51,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object About : Route
+
+    @Serializable
+    data object AddAccount : Route
 }
 
 /**
@@ -55,31 +63,66 @@ sealed interface Route : NavKey {
 @Composable
 fun AppNavigation(container: AppContainer, modifier: Modifier = Modifier, onReady: () -> Unit = {}) {
     val appViewModel: AppViewModel = viewModel(
-        factory = viewModelFactory { initializer { AppViewModel(container.repository) } },
+        factory = viewModelFactory { initializer { AppViewModel(container.accounts, container.accountsReady) } },
     )
     val destination by appViewModel.destination.collectAsStateWithLifecycle()
+    val activeId by appViewModel.activeAccountId.collectAsStateWithLifecycle()
 
     when (destination) {
         AppDestination.Loading -> Unit
         AppDestination.Pairing -> {
-            // Keyed so nothing typed into a form survives a sign-out and a later visit.
-            val pairing: PairingViewModel = viewModel(
-                key = "pairing-${appViewModel.pairingVisits}",
-                factory = viewModelFactory { initializer { PairingViewModel(container.repository) } },
-            )
-            val state by pairing.state.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { onReady() }
-            PairingScreen(state, pairing::onEvent, modifier)
+            // Keyed so nothing typed into a form survives a sign-out and a later visit.
+            PairingPage(container, key = "pairing-${appViewModel.pairingVisits}", adding = false, modifier)
         }
-        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, onReady, modifier)
+        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, activeId, onReady, modifier)
     }
 }
 
+/**
+ * The ViewModel lives in the activity's store and outlasts this page, so leaving is what cancels
+ * the chooser's session, and a rotation is not leaving.
+ */
 @Composable
-private fun SignedInStack(container: AppContainer, visit: Int, onReady: () -> Unit, modifier: Modifier = Modifier) {
+private fun PairingPage(
+    container: AppContainer,
+    key: String,
+    adding: Boolean,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
+    val pairing: PairingViewModel = viewModel(
+        key = key,
+        factory = viewModelFactory {
+            initializer { PairingViewModel(container.accounts, adding, container.applicationScope) }
+        },
+    )
+    val state by pairing.state.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    LaunchedEffect(pairing) { pairing.onEvent(PairingEvent.OfferOtherPupils) }
+    DisposableEffect(pairing) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) pairing.onEvent(PairingEvent.Cancel)
+        }
+    }
+    PairingScreen(state, pairing::onEvent, modifier, onBack)
+}
+
+@Composable
+private fun SignedInStack(
+    container: AppContainer,
+    visit: Int,
+    activeId: String?,
+    onReady: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val home: HomeViewModel = viewModel(
-        key = "home-$visit",
-        factory = viewModelFactory { initializer { HomeViewModel(container) } },
+        key = "home-$visit-$activeId",
+        factory = viewModelFactory {
+            initializer {
+                HomeViewModel(container, activeId?.let(container.accounts::repository) ?: container.accounts.activeRepository.value)
+            }
+        },
     )
     val state by home.state.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(Route.Home)
@@ -89,57 +132,70 @@ private fun SignedInStack(container: AppContainer, visit: Int, onReady: () -> Un
         if (state != null) onReady()
     }
 
+    // Runs again for each new account, which is what gives a switch its own syncOnOpen.
     LifecycleStartEffect(home) {
         home.onAppOpened()
         onStopOrDispose { }
     }
 
-    NavDisplay(
-        backStack = backStack,
-        modifier = modifier,
-        onBack = { backStack.popIfNotRoot() },
-        transitionSpec = {
-            (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
-                .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(motion.fastEffectsSpec()))
-        },
-        popTransitionSpec = {
-            (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
-        },
-        predictivePopTransitionSpec = {
-            (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
-        },
-        entryProvider = entryProvider {
-            entry<Route.Home> {
-                state?.let { HomeShell(
-                        state = it,
-                        onEvent = home::onEvent,
-                        onOpenAccount = { backStack.pushIfNew(Route.Account) },
-                    ) }
-            }
-            entry<Route.Account> {
-                state?.let {
-                    AccountScreen(
-                        state = it,
-                        deviceModel = Build.MODEL,
-                        onEvent = home::onEvent,
-                        onOpenSettings = { backStack.pushIfNew(Route.Settings) },
-                        onOpenAbout = { backStack.pushIfNew(Route.About) },
-                        onBack = { backStack.popIfNotRoot() },
-                    )
+    // A new active account is the only way an add ends, and it has nothing left to show. A
+    // recreated activity sees the current id first, so only a real change gets past the drop.
+    LaunchedEffect(Unit) {
+        container.accounts.activeAccountId.drop(1).collect { backStack.remove(Route.AddAccount) }
+    }
+
+    // Everything on screen starts again for the new account. The stack sits outside, so the page stays.
+    key(activeId) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = modifier,
+            onBack = { backStack.popIfNotRoot() },
+            transitionSpec = {
+                (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(motion.fastEffectsSpec()))
+            },
+            popTransitionSpec = {
+                (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
+            },
+            predictivePopTransitionSpec = {
+                (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
+            },
+            entryProvider = entryProvider {
+                entry<Route.Home> {
+                    state?.let { HomeShell(
+                            state = it,
+                            onEvent = home::onEvent,
+                            onOpenAccount = { backStack.pushIfNew(Route.Account) },
+                        ) }
                 }
-            }
-            entry<Route.Settings> {
-                val settings: SettingsViewModel = viewModel(
-                    factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } },
-                )
-                val settingsState by settings.state.collectAsStateWithLifecycle()
-                SettingsScreen(settingsState, settings::onEvent, onBack = { backStack.popIfNotRoot() })
-            }
-            entry<Route.About> {
-                AboutScreen(onBack = { backStack.popIfNotRoot() })
-            }
-        },
-    )
+                entry<Route.Account> {
+                    state?.let {
+                        AccountScreen(
+                            state = it,
+                            deviceModel = Build.MODEL,
+                            onEvent = home::onEvent,
+                            onOpenSettings = { backStack.pushIfNew(Route.Settings) },
+                            onOpenAbout = { backStack.pushIfNew(Route.About) },
+                            onBack = { backStack.popIfNotRoot() },
+                        )
+                    }
+                }
+                entry<Route.Settings> {
+                    val settings: SettingsViewModel = viewModel(
+                        factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } },
+                    )
+                    val settingsState by settings.state.collectAsStateWithLifecycle()
+                    SettingsScreen(settingsState, settings::onEvent, onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.About> {
+                    AboutScreen(onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.AddAccount> {
+                    PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })
+                }
+            },
+        )
+    }
 }

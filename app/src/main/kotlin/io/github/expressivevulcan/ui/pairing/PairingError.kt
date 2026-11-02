@@ -15,6 +15,7 @@ sealed interface PairingError {
     data object UnknownTokenPrefix : PairingError
     data object AppUnsupported : PairingError
     data object NoAccounts : PairingError
+    data object AlreadyAdded : PairingError
     data object Network : PairingError
     data class Other(val detail: String) : PairingError
 }

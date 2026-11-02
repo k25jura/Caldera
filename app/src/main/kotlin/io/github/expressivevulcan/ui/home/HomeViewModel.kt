@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.expressivevulcan.AppContainer
+import io.github.expressivevulcan.data.VulcanRepository
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
@@ -65,9 +66,11 @@ sealed interface HomeEvent {
     data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
 }
 
-class HomeViewModel(private val container: AppContainer) : ViewModel() {
+class HomeViewModel(private val container: AppContainer, private val repository: VulcanRepository) : ViewModel() {
 
-    private val repository = container.repository
+    // False from the moment a switch or sign-out leaves this account. This ViewModel stays in the
+    // store after that, so a read on a closed repository must not outlive the account being current.
+    private val isCurrent = container.accounts.activeRepository.map { it === repository }.distinctUntilChanged()
 
     private val now: StateFlow<LocalDateTime> = minuteTicks(container.clock)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LocalDateTime.now(container.clock))
@@ -120,8 +123,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
-    /** Null only before the first read from Room or just after signing out. */
-    val state: StateFlow<HomeUiState?> =
+    private val currentState =
         combine(rows, live, now, months.loads, termRows) { rows, (isSyncing, read), now, loads, term ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
@@ -174,7 +176,18 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
                 )
             }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        }
+
+    /** Null only before the first read from Room, just after signing out, or once another account is active. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<HomeUiState?> = isCurrent
+        .flatMapLatest { current -> if (current) currentState else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    init {
+        // A month load holds the sync lock, and signing out of the account left behind would wait for it.
+        viewModelScope.launch { isCurrent.collect { current -> if (!current) months.cancel() } }
+    }
 
     /** Runs every time the app comes to the front, not just when this ViewModel is created. */
     fun onAppOpened() {
@@ -197,7 +210,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             HomeEvent.SignOut -> {
                 // A month load holds the sync lock, and sign-out must not wait on a stalled server.
                 months.cancel()
-                container.sync.signOut()
+                val id = container.accounts.activeAccountId.value
+                if (id == null) viewModelScope.launch { container.accounts.leaveSample() } else container.sync.signOut(id)
             }
             is HomeEvent.ShowMonth -> months.show(event.month)
             is HomeEvent.ShowYear -> months.showAll(event.months)

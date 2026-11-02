@@ -17,6 +17,9 @@
     <string name="pairing_error_unknown_prefix">Ten token nie pasuje do żadnego serwera VULCAN. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_unsupported">Twoja szkoła nie zezwala na tę aplikację. Być może przeszła na eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Połączono, ale VULCAN nie zwrócił żadnych uczniów dla tego konta.</string>
+    <string name="pairing_error_already_added">Ten uczeń jest już na tym telefonie. Token został wykorzystany, więc aby dodać kogoś innego, wygeneruj nowy.</string>
+    <string name="pairing_choose_pupil">Wybierz ucznia</string>
+    <string name="add_account_title">Dodaj konto</string>
     <string name="pairing_error_network">Nie udało się połączyć z serwisem VULCAN. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="pairing_error_generic">VULCAN odrzucił żądanie: %1$s</string>
 

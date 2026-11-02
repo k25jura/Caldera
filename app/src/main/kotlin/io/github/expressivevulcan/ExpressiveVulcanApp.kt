@@ -4,19 +4,28 @@ import android.app.Application
 import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import io.github.expressivevulcan.data.AccountManager
 import io.github.expressivevulcan.data.HebeRemote
 import io.github.expressivevulcan.data.SettingsRepository
 import io.github.expressivevulcan.data.SyncCoordinator
-import io.github.expressivevulcan.data.VulcanRepository
-import io.github.expressivevulcan.data.db.VulcanDatabase
+import io.github.expressivevulcan.data.registry.AccountsDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.time.Clock
 
 class ExpressiveVulcanApp : Application() {
 
     val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        container.start()
+    }
 }
 
 /** Hand-wired dependencies, shared by every screen for the life of the process. */
@@ -24,9 +33,12 @@ class AppContainer(application: Application) {
 
     val clock: Clock = Clock.systemDefaultZone()
 
-    val repository = VulcanRepository(
-        database = VulcanDatabase.create(application),
-        remote = HebeRemote(deviceModel = Build.MODEL),
+    internal val registry = AccountsDatabase.create(application)
+
+    val accounts = AccountManager(
+        context = application,
+        registry = registry,
+        remoteFor = { HebeRemote(Build.MODEL, it) },
         clock = clock,
     )
 
@@ -34,7 +46,24 @@ class AppContainer(application: Application) {
         PreferenceDataStoreFactory.create { application.preferencesDataStoreFile("settings") },
     )
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val sync = SyncCoordinator(applicationScope, clock, repository::sync, repository::signOut)
+    val sync = SyncCoordinator(
+        scope = applicationScope,
+        clock = clock,
+        active = { SyncCoordinator.Target(accounts.activeAccountId.value, accounts.activeRepository.value::sync) },
+        signOut = { accounts.signOut(it) },
+    )
+
+    private val ready = MutableStateFlow(false)
+
+    /** Nothing may read [AccountManager.activeRepository] until this turns true. */
+    val accountsReady: StateFlow<Boolean> = ready.asStateFlow()
+
+    fun start() {
+        applicationScope.launch(Dispatchers.IO) {
+            accounts.start()
+            ready.value = true
+        }
+    }
 }

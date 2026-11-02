@@ -17,6 +17,9 @@
     <string name="pairing_error_unknown_prefix">Цей токен не відповідає жодному серверу VULCAN. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_unsupported">Ваша школа не дозволяє цей застосунок. Можливо, вона перейшла на eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Підключено, але VULCAN не повернув жодного учня для цього входу.</string>
+    <string name="pairing_error_already_added">Цей учень уже є на цьому телефоні. Токен використано, тож щоб додати когось іншого, створіть новий.</string>
+    <string name="pairing_choose_pupil">Виберіть учня</string>
+    <string name="add_account_title">Додати обліковий запис</string>
     <string name="pairing_error_network">Не вдалося зв\'язатися з VULCAN. Перевірте з\'єднання та спробуйте ще раз.</string>
     <string name="pairing_error_generic">VULCAN відхилив запит: %1$s</string>
 

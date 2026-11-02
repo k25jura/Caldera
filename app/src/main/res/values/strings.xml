@@ -19,6 +19,9 @@
     <string name="pairing_error_unknown_prefix">That token doesn\'t match any VULCAN server. Check it and try again.</string>
     <string name="pairing_error_unsupported">Your school doesn\'t allow this app. It may have moved to eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Connected, but VULCAN returned no pupils for this login.</string>
+    <string name="pairing_error_already_added">That pupil is already on this phone. The token has been used, so generate a new one to add someone else.</string>
+    <string name="pairing_choose_pupil">Choose a pupil</string>
+    <string name="add_account_title">Add account</string>
     <string name="pairing_error_network">Couldn\'t reach VULCAN. Check your connection and try again.</string>
     <string name="pairing_error_generic">VULCAN refused the request: %1$s</string>
 
