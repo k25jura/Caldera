@@ -87,10 +87,10 @@ class PairingViewModel(
         }
     }
 
-    // Coming back to QR code after a read scans afresh, so a spent token can be replaced.
+    // Leaving QR code after a read drops what it filled, so the token is never shown in the text fields
+    // and coming back scans afresh.
     private fun selectMode(mode: PairingMode) = mutableState.update {
-        val rescan = mode == PairingMode.Qr && it.mode != PairingMode.Qr && it.qrFilled
-        if (rescan) {
+        if (it.qrFilled && mode != it.mode) {
             it.copy(mode = mode, qrFilled = false, qrError = false, token = "", symbol = "")
         } else {
             it.copy(mode = mode, qrError = false)
@@ -98,7 +98,9 @@ class PairingViewModel(
     }
 
     private fun qrRead(raw: String) {
-        if (mutableState.value.isBusy) return
+        // Frames queued after the scanner left must change nothing.
+        val current = mutableState.value
+        if (current.isBusy || current.qrFilled || current.mode != PairingMode.Qr) return
         val code = HebeQrCode.decode(raw)
         mutableState.update {
             if (code == null) {

@@ -6,6 +6,7 @@
 
     <!-- Only the QR code on the pairing page uses it, and the text form works without one. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- No backup: a restored database would point at a KeyStore key that did not come with it. -->
     <application

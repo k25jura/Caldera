@@ -30,20 +30,22 @@ import java.util.concurrent.atomic.AtomicBoolean
  * main thread and is never logged here. The camera runs only while this is in the composition.
  */
 @Composable
-fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
+fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier, onFailed: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnCode by rememberUpdatedState(onCode)
+    val currentOnFailed by rememberUpdatedState(onFailed)
 
-    val scanner = remember {
-        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
-    }
-    val executor = remember { Executors.newSingleThreadExecutor() }
     val main = remember { ContextCompat.getMainExecutor(context) }
-    val providerFuture = remember { ProcessCameraProvider.getInstance(context) }
     val preview = remember { PreviewView(context) }
 
+    // Made and closed together, so a new lifecycle owner never inherits a closed scanner.
     DisposableEffect(lifecycleOwner) {
+        val scanner = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+        )
+        val executor = Executors.newSingleThreadExecutor()
+        val providerFuture = ProcessCameraProvider.getInstance(context)
         // Frames still in flight after this leaves are closed and dropped.
         val stopped = AtomicBoolean(false)
         val analysis = ImageAnalysis.Builder()
@@ -56,9 +58,10 @@ fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
         providerFuture.addListener({
             if (stopped.get()) return@addListener
             val view = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
-            runCatching {
+            val bound = runCatching {
                 providerFuture.get().bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, view, analysis)
             }
+            if (bound.isFailure) currentOnFailed()
         }, main)
 
         onDispose {

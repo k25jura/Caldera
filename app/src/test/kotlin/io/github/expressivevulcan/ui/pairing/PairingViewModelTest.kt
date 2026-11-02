@@ -72,6 +72,7 @@ class PairingViewModelTest {
     @Test
     fun aGoodCodeAfterABadOneClearsTheError() {
         val model = viewModel()
+        model.onEvent(PairingEvent.SelectMode(PairingMode.Qr))
         model.onEvent(PairingEvent.QrRead("nonsense"))
 
         model.onEvent(PairingEvent.QrRead(goodCode))
@@ -81,8 +82,40 @@ class PairingViewModelTest {
     }
 
     @Test
+    fun leavingQrAfterAReadClearsTokenAndSymbol() {
+        val model = viewModel()
+        model.onEvent(PairingEvent.SelectMode(PairingMode.Qr))
+        model.onEvent(PairingEvent.QrRead(goodCode))
+
+        model.onEvent(PairingEvent.SelectMode(PairingMode.Text))
+
+        val state = model.state.value
+        assertEquals("", state.token)
+        assertEquals("", state.symbol)
+        assertFalse(state.qrFilled)
+    }
+
+    @Test
+    fun framesAfterTheScannerLeftChangeNothing() {
+        val model = viewModel()
+        model.onEvent(PairingEvent.SelectMode(PairingMode.Qr))
+        model.onEvent(PairingEvent.QrRead(goodCode))
+        val filled = model.state.value
+
+        model.onEvent(PairingEvent.QrRead("nonsense"))
+        model.onEvent(PairingEvent.QrRead(encrypt("CERT#https://h.example/other/mobile-api#OTHERTOK#ENDCERT")))
+        assertEquals(filled, model.state.value)
+
+        // And on the Text form nothing reads at all.
+        val text = viewModel()
+        text.onEvent(PairingEvent.QrRead(goodCode))
+        assertEquals(PairingUiState(), text.state.value)
+    }
+
+    @Test
     fun typingClearsError() {
         val model = viewModel()
+        model.onEvent(PairingEvent.SelectMode(PairingMode.Qr))
         model.onEvent(PairingEvent.QrRead("nonsense"))
 
         model.onEvent(PairingEvent.PinChanged("1"))

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,9 @@ import io.github.expressivevulcan.ui.components.rowPosition
 
 private val ClearOfBackButton = 56.dp
 private val GuideSize = 200.dp
+
+// Square, so this is also its height, which keeps it on screen in landscape.
+private val CameraMaxSide = 280.dp
 
 /** Whether the camera may be used. Unknown is before the system has answered. */
 enum class CameraAccess { Unknown, Granted, Refused }
@@ -157,6 +162,8 @@ private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, 
         onSelect = { onEvent(PairingEvent.SelectMode(PairingMode.entries[it])) },
     )
     val reading = state.mode == PairingMode.Qr
+    // Here rather than in the panel, so leaving QR code and coming back does not ask again.
+    val camera = rememberCameraState()
     if (!reading) {
         PairingField(
             value = state.token,
@@ -173,7 +180,7 @@ private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, 
             onValueChange = { onEvent(PairingEvent.SymbolChanged(it)) },
         )
     } else {
-        QrPanel(state, onEvent, cameraAccess)
+        QrPanel(state, onEvent, cameraAccess, camera)
     }
     // While the camera is looking there is no PIN field: the code comes first, then the keyboard.
     if (!reading || state.qrFilled) {
@@ -235,9 +242,31 @@ private fun PairingForm(state: PairingUiState, onEvent: (PairingEvent) -> Unit, 
     }
 }
 
+private class CameraState(asked: Boolean, granted: Boolean, failed: Boolean) {
+    var asked by mutableStateOf(asked)
+    var granted by mutableStateOf(granted)
+
+    /** The camera was allowed but would not start. */
+    var failed by mutableStateOf(failed)
+}
+
+@Composable
+private fun rememberCameraState(): CameraState {
+    val context = LocalContext.current
+    return rememberSaveable(
+        saver = listSaver(
+            save = { listOf(it.asked, it.granted, it.failed) },
+            restore = { CameraState(it[0], it[1], it[2]) },
+        ),
+    ) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        CameraState(asked = false, granted = granted, failed = false)
+    }
+}
+
 /** The camera and what it says, or the confirmation once a code is read. The token is never shown. */
 @Composable
-private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, cameraAccess: CameraAccess?) {
+private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, cameraAccess: CameraAccess?, camera: CameraState) {
     if (state.qrFilled) {
         Text(
             stringResource(R.string.pairing_qr_done),
@@ -248,22 +277,18 @@ private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, came
         return
     }
 
-    val context = LocalContext.current
-    var asked by rememberSaveable { mutableStateOf(false) }
-    var granted by rememberSaveable {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera.granted = it }
     // Asked once, on entering QR code. After a refusal only the retry button asks again.
     LaunchedEffect(Unit) {
-        if (cameraAccess == null && !granted && !asked) {
-            asked = true
+        if (cameraAccess == null && !camera.granted && !camera.asked) {
+            camera.asked = true
             launcher.launch(Manifest.permission.CAMERA)
         }
     }
     val access = cameraAccess ?: when {
-        granted -> CameraAccess.Granted
-        asked -> CameraAccess.Refused
+        camera.failed -> CameraAccess.Refused
+        camera.granted -> CameraAccess.Granted
+        camera.asked -> CameraAccess.Refused
         else -> CameraAccess.Unknown
     }
 
@@ -275,7 +300,10 @@ private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, came
             textAlign = TextAlign.Center,
         )
         Button(
-            onClick = { launcher.launch(Manifest.permission.CAMERA) },
+            onClick = {
+                camera.failed = false
+                if (!camera.granted) launcher.launch(Manifest.permission.CAMERA)
+            },
             modifier = Modifier.fillMaxWidth().height(56.dp),
         ) {
             Text(stringResource(R.string.pairing_qr_allow))
@@ -290,13 +318,14 @@ private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, came
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .widthIn(max = CameraMaxSide)
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(MaterialTheme.shapes.extraLarge)
             .semantics { contentDescription = description },
     ) {
         if (access == CameraAccess.Granted) {
-            QrScanner(onCode = { onEvent(PairingEvent.QrRead(it)) }, modifier = Modifier.fillMaxSize())
+            QrScanner(onCode = { onEvent(PairingEvent.QrRead(it)) }, modifier = Modifier.fillMaxSize(), onFailed = { camera.failed = true })
         }
         Box(Modifier.size(GuideSize).border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), MaterialTheme.shapes.large))
     }
