@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.Clock
 import java.util.UUID
@@ -112,6 +113,10 @@ class AccountManager(
     /** A pupil who reached the phone since the session began is not added twice: their row's id comes back. */
     suspend fun addPupil(session: PairingSession, pupilId: Int): String = lock.withLock {
         check(!session.ended) { "The pairing has ended" }
+        if (session.keyInRegistry && dao.countUsingAlias(session.keyAlias) == 0) {
+            session.ended = true
+            error("The key went with its last account")
+        }
         val offered = session.accounts.filter { it.pupil.id == pupilId }
         require(offered.isNotEmpty()) { "Pupil $pupilId is not on this login" }
         val rows = dao.all()
@@ -151,7 +156,59 @@ class AccountManager(
     suspend fun addFromExistingLogin(pupilId: Int): String {
         val (row, remote) = checkNotNull(activeLogin()) { "No active account" }
         val fetched = remote.accounts(row.tenantUrl)
-        return addPupil(PairingSession(row.keyAlias, row.tenantUrl, fetched, remote), pupilId)
+        val session = PairingSession(row.keyAlias, row.tenantUrl, fetched, remote).apply { keyInRegistry = true }
+        return addPupil(session, pupilId)
+    }
+
+    /**
+     * Removes this account and no other. Each step leaves what [start] can recover: the active id
+     * moves first, the picture goes before the file, and the file before the row, as a row with no
+     * file is dropped while a file with no row would outlive it. [VulcanRepository.close] waits for a
+     * running sync, so the file and key outlast it; the caller cancels the sync to skip the wait.
+     */
+    suspend fun signOut(id: String) = withContext(NonCancellable) {
+        lock.withLock {
+            val rows = dao.all()
+            val row = rows.firstOrNull { it.id == id } ?: return@withLock
+            val others = rows - row
+            val next = others.firstOrNull { it.position > row.position } ?: others.firstOrNull()
+            val target = open(row)
+            when {
+                next == null -> {
+                    dao.clearActive()
+                    publish(primary().repository, null)
+                }
+                activeId.value == id -> {
+                    val repository = open(next).repository
+                    dao.setActive(next.id)
+                    publish(repository, next.id)
+                }
+            }
+            opened.remove(id)
+            target.repository.close()
+            target.database.close()
+            row.picturePath?.let { File(it).delete() }
+            context.deleteDatabase(row.databaseName)
+            dao.delete(id)
+            if (row.databaseName == PRIMARY_DATABASE) {
+                primary = null
+                if (others.isEmpty()) publish(primary().repository, null)
+            }
+            // Last, so a failure here can't leave the fallback closed. The original key goes too:
+            // this is the one path that removes it, and addPupil refuses a session that relied on it.
+            if (dao.countUsingAlias(row.keyAlias) == 0) target.remote.forgetDevice()
+        }
+    }
+
+    /** Sample rows live in vulcan.db with no row of their own, so a real account there is left alone. */
+    suspend fun leaveSample() = withContext(NonCancellable) {
+        lock.withLock {
+            if (dao.all().isNotEmpty()) return@withLock
+            val fallback = primary()
+            if (fallback.database.accountDao().account()?.isSample == true) {
+                fallback.repository.signOut(forgetKey = false)
+            }
+        }
     }
 
     /** Only for tests, which reopen the same files. The app keeps these open for its whole life. */
@@ -164,11 +221,15 @@ class AccountManager(
     /**
      * A new file is created inside the pairing transaction, so a row without one is an interrupted
      * add or sign-out. Opening it would make an empty database that passes for a paired account.
+     * A delete cut short can leave side files, and a new file with that name would replay them.
      */
     private suspend fun dropAccountsWithoutFiles() {
         dao.all()
             .filterNot { context.getDatabasePath(it.databaseName).exists() }
-            .forEach { dao.delete(it.id) }
+            .forEach {
+                context.deleteDatabase(it.databaseName)
+                dao.delete(it.id)
+            }
     }
 
     /** Reads vulcan.db and writes only to the registry. The key and every other row stay as they are. */
@@ -262,6 +323,7 @@ class AccountManager(
                 }
                 throw e
             }
+            session.keyInRegistry = true
             opened[row.id] = target
             publish(target.repository, row.id)
             row.id
@@ -275,7 +337,10 @@ class AccountManager(
         activeId.value?.let { dao.byId(it) }?.let { it to requireNotNull(opened[it.id]).remote }
     }
 
-    /** The original key stays even when no row uses it, as it always has without an account. */
+    /**
+     * After a failed or abandoned pairing the original key stays even when no row uses it, as it
+     * always has without an account. [signOut] decides by the count alone and doesn't come here.
+     */
     private suspend fun releaseKey(keyAlias: String, remote: VulcanRemote) = withContext(NonCancellable) {
         val unused = dao.countUsingAlias(keyAlias) == 0
         if (unused && keyAlias != AndroidKeyStoreDeviceKey.DEFAULT_ALIAS) remote.forgetDevice()

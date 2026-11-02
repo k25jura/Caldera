@@ -23,6 +23,9 @@ class PairingSession internal constructor(
 ) {
     // Written under AccountManager's lock. Once set the key may be gone, so nothing can be added.
     internal var ended = false
+
+    // Written under the same lock. Once a row has held the key, no row left means it was deleted.
+    internal var keyInRegistry = false
 }
 
 internal fun Account.toChoice() = PupilChoice(pupil.id, fullName(), classDisplay)
