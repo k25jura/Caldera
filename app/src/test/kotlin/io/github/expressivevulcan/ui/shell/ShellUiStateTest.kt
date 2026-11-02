@@ -58,6 +58,61 @@ class ShellUiStateTest {
         assertEquals(Instant.parse("2026-11-02T08:00:00Z"), state.lastSyncedAt)
     }
 
+    private fun school(account: io.github.expressivevulcan.data.db.AccountEntity, hasInfo: Boolean = false) =
+        shellUiState(account, emptyList(), false, hasSchoolInfo = hasInfo).school
+
+    @Test
+    fun `constituentNameIsPreferred`() {
+        val details = school(account().copy(constituentName = "Zespol Szkol nr 2", schoolName = "SP 1"))
+
+        assertEquals("Zespol Szkol nr 2", details.name)
+    }
+
+    @Test
+    fun `fallsBackToSchoolName`() {
+        assertEquals("SP 1", school(account()).name)
+        assertEquals("SP 1", school(account().copy(constituentName = " ")).name)
+    }
+
+    @Test
+    fun `address prefers the constituent's`() {
+        val both = account().copy(constituentAddress = "ul. A 1", schoolAddress = "ul. B 2")
+
+        assertEquals("ul. A 1", school(both).address)
+        assertEquals("ul. B 2", school(both.copy(constituentAddress = null)).address)
+        assertNull(school(account()).address)
+    }
+
+    @Test
+    fun `patron comes from either source`() {
+        assertEquals("Jan Paweł II", school(account().copy(schoolPatron = "Jan Paweł II")).patron)
+        assertEquals("Maria", school(account().copy(constituentPatron = "Maria", schoolPatron = "Jan")).patron)
+        assertNull(school(account()).patron)
+    }
+
+    @Test
+    fun `a patron the name already holds is not repeated`() {
+        val named = account().copy(constituentName = "SP 1 im. Jana Pawła II", constituentPatron = "Jana Pawła II")
+
+        assertNull(school(named).patron)
+    }
+
+    @Test
+    fun `educatorsShowWhenListed`() {
+        assertEquals(listOf("A B", "C D"), school(account().copy(educators = listOf("A B", " ", "C D"))).educators)
+    }
+
+    @Test
+    fun `educatorsRowHiddenWhenEmpty`() {
+        assertEquals(emptyList<String>(), school(account()).educators)
+    }
+
+    @Test
+    fun `infoRowFollowsTheRows`() {
+        assertEquals(false, school(account()).hasInfo)
+        assertEquals(true, school(account(), hasInfo = true).hasInfo)
+    }
+
     private fun stored(id: String, name: String, isParent: Boolean?, picture: String? = null) =
         StoredAccount(id, 1, 1, "", null, name, "3A", "$id.db", "key-$id", isParent, picture, 0)
 

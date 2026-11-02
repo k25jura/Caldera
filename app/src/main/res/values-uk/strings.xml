@@ -62,7 +62,7 @@
     <string name="action_cancel">Скасувати</string>
 
     <string name="sign_out_title">Вийти?</string>
-    <string name="sign_out_body">Це видалить збережені дані та ключ цього пристрою. Щоб підключитися знову, потрібен новий токен.</string>
+    <string name="sign_out_body">Обліковий запис: %1$s. Це видалить збережені дані та ключ цього пристрою. Щоб підключитися знову, потрібен новий токен.</string>
 
     <string name="sample_banner">Приклад даних</string>
     <string name="last_synced">Оновлено %1$s</string>
@@ -88,6 +88,13 @@
     <string name="account_picture_edit">Змінити фото</string>
     <string name="account_picture_choose">Вибрати фото</string>
     <string name="account_picture_remove">Видалити фото</string>
+    <string name="account_school">Школа</string>
+    <string name="account_device_model">Модель</string>
+    <string name="account_app">Застосунок</string>
+    <string name="account_patron">Патрон</string>
+    <string name="account_educators">Вчителі</string>
+    <string name="account_school_info">Інформація зі школи</string>
+    <string name="action_sign_out_account">Вийти з цього облікового запису</string>
     <string name="account_picture_failed">Не вдалося використати це фото. Поточне залишається.</string>
 
     <string name="settings_title">Налаштування</string>

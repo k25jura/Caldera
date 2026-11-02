@@ -62,7 +62,7 @@
     <string name="action_cancel">Anuluj</string>
 
     <string name="sign_out_title">Wylogować się?</string>
-    <string name="sign_out_body">Spowoduje to usunięcie zapisanych danych i klucza tego urządzenia. Aby połączyć się ponownie, potrzebny będzie nowy token.</string>
+    <string name="sign_out_body">Konto: %1$s. Spowoduje to usunięcie zapisanych danych i klucza tego urządzenia. Aby połączyć się ponownie, potrzebny będzie nowy token.</string>
 
     <string name="sample_banner">Przykładowe dane</string>
     <string name="last_synced">Zaktualizowano %1$s</string>
@@ -88,6 +88,13 @@
     <string name="account_picture_edit">Zmień zdjęcie</string>
     <string name="account_picture_choose">Wybierz zdjęcie</string>
     <string name="account_picture_remove">Usuń zdjęcie</string>
+    <string name="account_school">Szkoła</string>
+    <string name="account_device_model">Model</string>
+    <string name="account_app">Aplikacja</string>
+    <string name="account_patron">Patron</string>
+    <string name="account_educators">Nauczyciele</string>
+    <string name="account_school_info">Informacje ze szkoły</string>
+    <string name="action_sign_out_account">Wyloguj się z tego konta</string>
     <string name="account_picture_failed">Nie udało się użyć tego zdjęcia. Obecne zostaje.</string>
 
     <string name="settings_title">Ustawienia</string>

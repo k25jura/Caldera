@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,13 +41,16 @@ import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
+import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.format.syncTime
 import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeUiState
+import io.github.expressivevulcan.ui.shell.SchoolDetails
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
 import kotlinx.coroutines.flow.Flow
@@ -61,6 +66,7 @@ fun AccountScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
+    onOpenSchoolInfo: () -> Unit = {},
     pictureFailures: Flow<Unit> = emptyFlow(),
 ) {
     val shell = state.shell
@@ -77,7 +83,7 @@ fun AccountScreen(
     SubPageScaffold(stringResource(R.string.account_title), onBack, modifier) {
         LazyColumn(
             contentPadding = pageContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
@@ -89,11 +95,13 @@ fun AccountScreen(
                     onRemovePicture = { onEvent(HomeEvent.RemovePicture) },
                 )
             }
-            item { SchoolGroup(state.term, shell.pupilNumber) }
+            item { SchoolSection(shell.school, state.term, shell.pupilNumber, onOpenSchoolInfo) }
             // Sample data has nothing to sync and no paired device.
             if (!shell.isSample) {
+                item { SectionLabel(stringResource(R.string.account_device)) }
                 item { DeviceGroup(shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
             }
+            item { SectionLabel(stringResource(R.string.account_app)) }
             item {
                 RowGroup {
                     GroupRow(
@@ -110,11 +118,12 @@ fun AccountScreen(
                     )
                 }
             }
+            item { Spacer(Modifier.height(8.dp)) }
             item {
                 GroupRow(
                     position = RowPosition.Only,
                     onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut) else confirmingSignOut = true },
-                    title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out),
+                    title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out_account),
                     leading = { RowIcon(R.drawable.ic_logout, tone = GlyphTone.Error) },
                     indicator = RowIndicator.None,
                 )
@@ -126,7 +135,7 @@ fun AccountScreen(
         AlertDialog(
             onDismissRequest = { confirmingSignOut = false },
             title = { Text(stringResource(R.string.sign_out_title)) },
-            text = { Text(stringResource(R.string.sign_out_body)) },
+            text = { Text(stringResource(R.string.sign_out_body, shell.pupilName)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -178,20 +187,67 @@ private fun PupilHeader(
         (roleLine ?: shell.subtitle)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // The role line carries the class, so the school is all that is left of the subtitle.
-        shell.schoolName?.takeIf { roleLine != null }?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
     }
 }
 
 @Composable
-private fun SchoolGroup(term: PeriodEntity?, pupilNumber: Int?) {
-    if (term == null && pupilNumber == null) return
-    RowGroup {
-        term?.let { TermRow(it, if (pupilNumber == null) RowPosition.Only else RowPosition.First) }
-        pupilNumber?.let { JournalRow(it, if (term == null) RowPosition.Only else RowPosition.Last) }
+private fun SchoolSection(school: SchoolDetails, term: PeriodEntity?, pupilNumber: Int?, onOpenSchoolInfo: () -> Unit) {
+    val rows = buildList<@Composable (RowPosition) -> Unit> {
+        if (school.name != null || school.address != null) add { SchoolNameRow(school, it) }
+        school.patron?.let { patron -> add { PatronRow(patron, it) } }
+        if (school.educators.isNotEmpty()) add { EducatorsRow(school.educators, it) }
+        term?.let { term -> add { TermRow(term, it) } }
+        pupilNumber?.let { number -> add { JournalRow(number, it) } }
+        if (school.hasInfo) add { SchoolInfoRow(onOpenSchoolInfo, it) }
     }
+    if (rows.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(stringResource(R.string.account_school))
+        RowGroup { rows.forEachIndexed { index, row -> row(rowPosition(index, rows.size)) } }
+    }
+}
+
+@Composable
+private fun SchoolNameRow(school: SchoolDetails, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = school.name ?: school.address.orEmpty(),
+        subtitle = school.address.takeIf { school.name != null },
+        leading = { RowIcon(R.drawable.ic_home) },
+    )
+}
+
+@Composable
+private fun PatronRow(patron: String, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = stringResource(R.string.account_patron),
+        subtitle = patron,
+        leading = { RowIcon(R.drawable.ic_star) },
+    )
+}
+
+@Composable
+private fun EducatorsRow(educators: List<String>, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = null,
+        title = stringResource(R.string.account_educators),
+        subtitle = educators.joinToString(", "),
+        leading = { RowIcon(R.drawable.ic_assignment) },
+    )
+}
+
+@Composable
+private fun SchoolInfoRow(onClick: () -> Unit, position: RowPosition) {
+    GroupRow(
+        position = position,
+        onClick = onClick,
+        title = stringResource(R.string.account_school_info),
+        leading = { RowIcon(R.drawable.ic_info) },
+    )
 }
 
 @Composable
@@ -250,7 +306,7 @@ private fun DeviceRow(deviceModel: String, position: RowPosition) {
     GroupRow(
         position = position,
         onClick = null,
-        title = stringResource(R.string.account_device),
+        title = stringResource(R.string.account_device_model),
         subtitle = deviceModel,
         leading = { RowIcon(R.drawable.ic_smartphone) },
     )

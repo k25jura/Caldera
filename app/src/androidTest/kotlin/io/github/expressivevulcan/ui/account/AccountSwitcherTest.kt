@@ -168,7 +168,7 @@ class AccountSwitcherTest {
             }
         }
 
-        compose.onNodeWithText(context.getString(R.string.action_sign_out)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_sign_out_account)).performClick()
         compose.onNodeWithText(context.getString(R.string.sign_out_title)).assertIsDisplayed()
         active = "b"
         compose.waitForIdle()

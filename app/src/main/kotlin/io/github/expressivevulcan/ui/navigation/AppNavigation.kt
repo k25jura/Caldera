@@ -27,6 +27,7 @@ import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
+import io.github.expressivevulcan.ui.account.SchoolInfoScreen
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
 import io.github.expressivevulcan.ui.pairing.PairingEvent
@@ -51,6 +52,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object About : Route
+
+    @Serializable
+    data object SchoolInfo : Route
 
     @Serializable
     data object AddAccount : Route
@@ -180,6 +184,7 @@ private fun SignedInStack(
                             onOpenSettings = { backStack.pushIfNew(Route.Settings) },
                             onOpenAbout = { backStack.pushIfNew(Route.About) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                            onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                             onBack = { backStack.popIfNotRoot() },
                             pictureFailures = home.pictureFailures,
                         )
@@ -194,6 +199,9 @@ private fun SignedInStack(
                 }
                 entry<Route.About> {
                     AboutScreen(onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.SchoolInfo> {
+                    state?.let { SchoolInfoScreen(it.schoolInfo, onBack = { backStack.popIfNotRoot() }) }
                 }
                 entry<Route.AddAccount> {
                     PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })

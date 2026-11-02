@@ -14,6 +14,7 @@ import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
@@ -60,6 +61,7 @@ data class HomeUiState(
     val timetable: TimetableUiState,
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
+    val schoolInfo: List<SchoolInfoEntity> = emptyList(),
 )
 
 sealed interface HomeEvent {
@@ -102,11 +104,13 @@ class HomeViewModel(private val container: AppContainer, private val repository:
     @OptIn(ExperimentalCoroutinesApi::class)
     private val luckyNumber = today.flatMapLatest { repository.luckyNumber(it) }
 
-    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, luckyNumber, ::Triple)
+    private val yearRows = combine(repository.allPresenceMonths, repository.allGrades, luckyNumber, repository.schoolInfo) { months, grades, lucky, info ->
+        YearRows(months, grades, lucky, info)
+    }
 
     private val rows = combine(accountAndTerm, calendarRows, cached, lessons, yearRows) {
-            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, (presenceMonths, allGrades, lucky) ->
-        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, presenceMonths, allGrades, lucky)
+            (account, term), (terms, exams, daysOff), (grades, attendance, statuses), lessons, year ->
+        Rows(account, term, terms, exams, daysOff, grades, lessons, attendance, statuses, year.presenceMonths, year.allGrades, year.lucky, year.schoolInfo)
     }
 
     private val selectedTermId = MutableStateFlow<Int?>(null)
@@ -149,7 +153,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 val yearTerms = termsOfYear(rows.terms, timetable.range)
                 val yearTermIds = yearTerms.map { it.id }.toSet()
                 HomeUiState(
-                    shell = shellUiState(account, rows.statuses, isSyncing),
+                    shell = shellUiState(account, rows.statuses, isSyncing, hasSchoolInfo = rows.schoolInfo.isNotEmpty()),
                     term = rows.term,
                     today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now, read, account.pupilNumber),
                     grades = gradesUiState(
@@ -182,6 +186,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                         ),
                     ),
                     tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
+                    schoolInfo = rows.schoolInfo,
                 )
             }
         }
@@ -281,6 +286,14 @@ class HomeViewModel(private val container: AppContainer, private val repository:
         val presenceMonths: List<PresenceMonthEntity>,
         val allGrades: List<GradeEntity>,
         val lucky: Int?,
+        val schoolInfo: List<SchoolInfoEntity>,
+    )
+
+    private data class YearRows(
+        val presenceMonths: List<PresenceMonthEntity>,
+        val allGrades: List<GradeEntity>,
+        val lucky: Int?,
+        val schoolInfo: List<SchoolInfoEntity>,
     )
 
     private data class TermRows(

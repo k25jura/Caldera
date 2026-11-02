@@ -22,6 +22,7 @@ data class ShellUiState(
     val isParent: Boolean? = null,
     val classDisplay: String? = null,
     val schoolName: String? = null,
+    val school: SchoolDetails = SchoolDetails(),
 ) {
     private val firstName get() = pupilName.trim().split(Regex("\\s+")).first()
 
@@ -34,6 +35,32 @@ data class ShellUiState(
         }
         return listOfNotNull(role, classDisplay).joinToString(", ").ifEmpty { null }
     }
+}
+
+/** What the account page shows of the school. [hasInfo] says the school information page has rows. */
+data class SchoolDetails(
+    val name: String? = null,
+    val address: String? = null,
+    val patron: String? = null,
+    val educators: List<String> = emptyList(),
+    val hasInfo: Boolean = false,
+)
+
+private fun String?.known() = this?.takeIf { it.isNotBlank() }
+
+/** The constituent unit's words win over the school's, and nothing the server left blank is shown. */
+fun schoolDetails(account: AccountEntity, hasInfo: Boolean): SchoolDetails {
+    val name = account.constituentName.known() ?: account.schoolName.known()
+    val patron = (account.constituentPatron.known() ?: account.schoolPatron.known())
+        // Many names already read "im. Jana Pawła II", so the patron row would only repeat them.
+        ?.takeUnless { name?.contains(it, ignoreCase = true) == true }
+    return SchoolDetails(
+        name = name,
+        address = account.constituentAddress.known() ?: account.schoolAddress.known(),
+        patron = patron,
+        educators = account.educators.filter { it.isNotBlank() },
+        hasInfo = hasInfo,
+    )
 }
 
 /** One stored account as the switcher shows it. [picturePath] is unused until pictures can be chosen. */
@@ -67,6 +94,7 @@ fun shellUiState(
     isSyncing: Boolean,
     stored: List<StoredAccount> = emptyList(),
     activeId: String? = null,
+    hasSchoolInfo: Boolean = false,
 ): ShellUiState {
     val shown = statuses.filter { it.domain in SHOWN_DOMAINS }
     val worst = shown.filter { it.failure != null }.minByOrNull { FAILURE_PRIORITY.indexOf(it.failure) }
@@ -82,6 +110,7 @@ fun shellUiState(
         failureDetail = worst?.failureDetail,
         classDisplay = account.classDisplay,
         schoolName = account.schoolName,
+        school = schoolDetails(account, hasSchoolInfo),
     ).withAccounts(stored, activeId)
 }
 
