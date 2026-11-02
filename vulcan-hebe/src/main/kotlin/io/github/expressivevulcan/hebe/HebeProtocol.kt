@@ -11,6 +11,9 @@ internal object HebeProtocol {
     const val ROUTING_RULES_URL = "https://komponenty.vulcan.net.pl/UonetPlusMobile/RoutingRules.txt"
     const val TOKEN_PREFIX_LENGTH = 3
 
+    // szkolny-android Utils.VulcanQrEncryptionUtils: the AES/ECB key for the QR code on VULCAN's page
+    const val QR_KEY = "tDVS4ykCBBAeN33h"
+
     // bbrjpl1310b/iris api/_hebe.py, the newest client on the token flow (2025).
     const val APP_NAME = "DzienniczekPlus 2.0"
     const val APP_VERSION = "25.08.11 (G)"

@@ -190,6 +190,14 @@ canonical URL and the 2025 app version string.
 If a tenant returns it, the school has probably moved to eduVULCAN, or the app version string has
 aged out. The first needs the `register/jwt` flow, not a change to the app identity.
 
+## QR pairing code
+
+The QR code on VULCAN's "add a device" page is base64 (MIME, so line breaks are allowed) of
+AES/ECB/PKCS5Padding with the fixed key `tDVS4ykCBBAeN33h`, from szkolny-android
+`Utils.VulcanQrEncryptionUtils`. The plaintext is `CERT#https://host/{symbol}/mobile-api#{token}#ENDCERT`.
+The symbol is the first path segment and the token is the single-use pairing token. Anything that
+does not decrypt or match this shape is not a pairing code, and `HebeQrCode.decode` returns null.
+
 ## Live test
 
 The token is single-use, and each run registers a new device.
