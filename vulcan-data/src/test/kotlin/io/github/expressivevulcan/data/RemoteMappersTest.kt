@@ -394,6 +394,13 @@ class RemoteMappersTest {
     }
 
     @Test
+    fun `the constituent name is cleaned like the school name`() {
+        val doubled = remoteAccount.copy(constituentUnit = ConstituentUnit(99, name = "ZS im. im. Jana"))
+
+        assertEquals("ZS im. Jana", doubled.toEntity("t").constituentName)
+    }
+
+    @Test
     fun `term summaries join both endpoints`() {
         val physics = RemoteSubject(6, "Fizyka", position = 2)
         val history = RemoteSubject(7, "Historia", position = 3)

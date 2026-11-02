@@ -73,7 +73,7 @@ internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     loginId = login?.id,
     loginRole = login?.loginRole,
     schoolTopic = unit.schoolTopic,
-    constituentName = constituentUnit?.name,
+    constituentName = cleanSchoolName(constituentUnit?.name),
     constituentAddress = constituentUnit?.address,
     constituentPatron = constituentUnit?.patron,
 )

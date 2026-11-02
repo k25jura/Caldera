@@ -1,9 +1,12 @@
 package io.github.expressivevulcan.ui.account
 
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.R
@@ -64,10 +67,11 @@ class AccountScreenTest {
         )
     }
 
+    // Taller than any screen, so the lazy list composes every section and positions compare on one scale.
     private fun show(state: HomeUiState) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                AccountScreen(state, "Pixel", { events += it }, {}, {}, {}, onOpenSchoolInfo = { infoOpened++ })
+                AccountScreen(state, "Pixel", { events += it }, {}, {}, {}, Modifier.requiredHeight(3000.dp), onOpenSchoolInfo = { infoOpened++ })
             }
         }
     }
