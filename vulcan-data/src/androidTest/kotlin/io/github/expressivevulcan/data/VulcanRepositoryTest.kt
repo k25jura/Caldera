@@ -925,4 +925,65 @@ class VulcanRepositoryTest {
 
         assertEquals(emptySet<Int>(), repository.readGrades.first())
     }
+
+    @Test
+    fun signOutCanKeepTheKey() = runBlocking {
+        paired()
+
+        repository.signOut(forgetKey = false)
+
+        assertNull(repository.account.first())
+        assertEquals(0, remote.forgetCalls)
+    }
+
+    @Test
+    fun closedRepositoryIgnoresSync() = runBlocking {
+        paired()
+        repository.close()
+        val gradesBefore = remote.gradesCalls
+        val timetableBefore = remote.timetableCalls
+
+        repository.sync()
+        val loaded = repository.ensureMonth(YearMonth.from(today))
+
+        assertTrue(loaded)
+        assertEquals(gradesBefore, remote.gradesCalls)
+        assertEquals(timetableBefore, remote.timetableCalls)
+        assertFalse(repository.isSyncing.value)
+    }
+
+    @Test
+    fun closeWaitsForARunningSync() = runBlocking {
+        paired()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            started.complete(Unit)
+            release.await()
+            emptyList()
+        }
+        val syncing = async { repository.sync() }
+        started.await()
+
+        val closing = async { repository.close() }
+        kotlinx.coroutines.yield()
+        assertFalse(closing.isCompleted)
+
+        release.complete(Unit)
+        closing.await()
+        syncing.await()
+    }
+
+    @Test
+    fun pairedWithWritesAccountAndPeriods() = runBlocking {
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
+
+        val account = repository.account.first()!!
+        assertEquals(777, account.pupilId)
+        assertEquals("https://rest.example/powiat", account.tenantUrl)
+        assertFalse(account.isSample)
+        assertEquals(41, repository.currentPeriod.first()?.id)
+        assertEquals(listOf(40, 41), repository.periods.first().map { it.id }.sorted())
+        assertEquals(0, remote.registerCalls)
+    }
 }

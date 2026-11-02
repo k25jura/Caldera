@@ -42,9 +42,10 @@ interface VulcanRemote {
     suspend fun forgetDevice()
 }
 
-/** The real server, signing with this device's KeyStore key. */
+/** The real server, signing with this device's KeyStore key under [keyAlias], one per login. */
 class HebeRemote(
     private val deviceModel: String,
+    private val keyAlias: String = AndroidKeyStoreDeviceKey.DEFAULT_ALIAS,
     private val httpClient: OkHttpClient = morningSurgeClient(),
 ) : VulcanRemote {
 
@@ -54,7 +55,7 @@ class HebeRemote(
     // Key generation can take seconds, so the client is built on first use and off the main thread.
     private suspend fun client(): HebeClient = clientLock.withLock {
         client ?: withContext(Dispatchers.IO) {
-            HebeClient(AndroidKeyStoreDeviceKey.getOrCreate(), deviceModel, httpClient)
+            HebeClient(AndroidKeyStoreDeviceKey.getOrCreate(keyAlias), deviceModel, httpClient)
         }.also { client = it }
     }
 
@@ -89,7 +90,7 @@ class HebeRemote(
     override suspend fun presenceMonths(account: Account, period: Period) = client().presenceMonths(account, period)
 
     override suspend fun forgetDevice() = clientLock.withLock {
-        withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete() }
+        withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete(keyAlias) }
         client = null
     }
 

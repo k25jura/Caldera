@@ -15,6 +15,7 @@ import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.data.db.VulcanDatabase
+import io.github.expressivevulcan.hebe.Account
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +60,10 @@ class VulcanRepository(
     private val accountSync = AccountSync(database, remote, clock, backoff, wait)
     private val syncLock = Mutex()
 
+    // Written only under syncLock, so a holder never sees it change mid-run.
+    @Volatile
+    private var closed = false
+
     @Volatile
     private var loadingMonth = false
     private val syncing = MutableStateFlow(false)
@@ -96,10 +101,18 @@ class VulcanRepository(
     suspend fun pair(token: String, pin: String, symbol: String) {
         val registration = remote.register(token, pin, symbol)
         val account = remote.accounts(registration.tenantUrl).firstOrNull() ?: throw NoAccountsException()
+        pairedWith(account, registration.tenantUrl)
+    }
+
+    /**
+     * Stores an account already registered elsewhere. It clears the tables first, as [pair] always
+     * has, so replacing sample data stays in one path; on a new empty file that is harmless.
+     */
+    suspend fun pairedWith(account: Account, tenantUrl: String) {
         syncLock.withLock {
             database.withTransaction {
                 clearTables()
-                accountDao.update(account.toEntity(registration.tenantUrl), account.toPeriodEntities())
+                accountDao.update(account.toEntity(tenantUrl), account.toPeriodEntities())
             }
         }
     }
@@ -125,17 +138,32 @@ class VulcanRepository(
     /** Read marks sit in their own table, so a sync that replaces a period's grades leaves them. */
     suspend fun markGradesRead(ids: Collection<Int>) = gradeReadDao.insert(ids.map(::GradeReadEntity))
 
-    /** Waits for a running sync, which would otherwise write its rows back after the wipe. */
-    suspend fun signOut() = syncLock.withLock {
+    /**
+     * Waits for a running sync, which would otherwise write its rows back after the wipe. A caller
+     * that keeps the key (an account being removed, not the device) passes [forgetKey] false.
+     */
+    suspend fun signOut(forgetKey: Boolean = true) = syncLock.withLock {
         val wasSample = accountDao.account()?.isSample ?: true
         database.withTransaction { clearTables() }
-        if (!wasSample) remote.forgetDevice()
+        if (!wasSample && forgetKey) remote.forgetDevice()
     }
+
+    /**
+     * Waits for a running sync or month load, then turns later ones into no-ops, so the database
+     * can be deleted without a late write reopening it.
+     */
+    suspend fun close() = syncLock.withLock { closed = true }
 
     /** Refreshes every domain. A call made while one is already running returns straight away. */
     suspend fun sync() {
+        if (closed) return
         // Only a sync may drop a sync. A month load is short, and a dropped refresh would never rerun.
         if (loadingMonth) syncLock.lock() else if (!syncLock.tryLock()) return
+        // close() may have won the lock while this call waited or raced the tryLock.
+        if (closed) {
+            syncLock.unlock()
+            return
+        }
         syncing.value = true
         try {
             val cached = accountDao.account()
@@ -147,9 +175,15 @@ class VulcanRepository(
     }
 
     /** Loads a month outside the regular sync. Waits for a running one, so a sign-out cannot race it. */
-    suspend fun ensureMonth(month: YearMonth): Boolean = syncLock.withLock {
+    suspend fun ensureMonth(month: YearMonth): Boolean {
+        if (closed) return true
+        return syncLock.withLock { loadMonthLocked(month) }
+    }
+
+    private suspend fun loadMonthLocked(month: YearMonth): Boolean {
+        if (closed) return true
         loadingMonth = true
-        try {
+        return try {
             val cached = accountDao.account()
             cached == null || cached.isSample || accountSync.loadMonth(cached, month)
         } finally {
