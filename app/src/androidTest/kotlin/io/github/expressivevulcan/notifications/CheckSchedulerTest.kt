@@ -46,6 +46,16 @@ class CheckSchedulerTest {
     }
 
     @Test
+    fun repeatingTheSameSettingsLeavesTheNextRunAlone() {
+        scheduler.apply(on, hasAccounts = true)
+        val next = enqueued("checks").single().nextScheduleTimeMillis
+
+        scheduler.apply(on, hasAccounts = true)
+
+        assertEquals(next, enqueued("checks").single().nextScheduleTimeMillis)
+    }
+
+    @Test
     fun masterOffCancels() {
         scheduler.apply(on, hasAccounts = true)
         scheduler.apply(on.copy(enabled = false), hasAccounts = true)
@@ -68,5 +78,6 @@ class CheckSchedulerTest {
         scheduler.runNow()
 
         assertEquals(first, enqueued("check-now").single().id)
+        assertTrue(ONE_TIME_TAG in enqueued("check-now").single().tags)
     }
 }

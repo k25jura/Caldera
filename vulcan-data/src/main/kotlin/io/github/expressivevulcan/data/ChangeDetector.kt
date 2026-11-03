@@ -45,13 +45,17 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     /** A row that a kind watches. A [quiet] one is stored without being reported. */
     private class Row(val key: String, val title: String?, val quiet: Boolean = false)
 
-    suspend fun run(enabled: Set<ChangeKind>): List<Changes> = database.withTransaction {
-        ChangeKind.entries.mapNotNull { kind ->
-            if (kind in enabled) {
-                detect(kind)
-            } else {
-                notifiedDao.deleteDomain(kind.name)
-                null
+    suspend fun run(enabled: Set<ChangeKind>): List<Changes> {
+        // Every start with notifications off comes here, and nothing has been stored in that state.
+        if (enabled.isEmpty() && !notifiedDao.hasAny()) return emptyList()
+        return database.withTransaction {
+            ChangeKind.entries.mapNotNull { kind ->
+                if (kind in enabled) {
+                    detect(kind)
+                } else {
+                    notifiedDao.deleteDomain(kind.name)
+                    null
+                }
             }
         }
     }

@@ -25,6 +25,10 @@ internal class CheckTarget(
 
 internal enum class CheckResult { Done, Retry }
 
+/** A one-time run never retries: under KEEP it would swallow later triggers, and the periodic job covers recovery. */
+internal fun shouldRetry(result: CheckResult, tags: Set<String>): Boolean =
+    result == CheckResult.Retry && ONE_TIME_TAG !in tags
+
 /** The kinds a check reports. With the master switch off that is none, so every kind forgets. */
 internal fun NotificationSettings.enabledKinds(): Set<ChangeKind> = buildSet {
     if (!enabled) return@buildSet
@@ -61,10 +65,8 @@ internal class CheckRun(
         if (outcome != SyncOutcome.Skipped) {
             // Read after the sync, which can take minutes, so a switch turned off meanwhile counts.
             // After a dropped sync this waits for the running one, whose results are as good as ours.
-            val changes = target.collect(settings().enabledKinds())
-            if (outcome == SyncOutcome.Finished || outcome == SyncOutcome.Dropped) {
-                changes.forEach { post(target.account, it, showPupil) }
-            }
+            // The detector leaves out failed domains, and what it returns is stored, so all of it posts.
+            target.collect(settings().enabledKinds()).forEach { post(target.account, it, showPupil) }
         }
         outcome
     } catch (_: CancellationException) {
@@ -74,6 +76,21 @@ internal class CheckRun(
     } catch (_: Exception) {
         SyncOutcome.Failed
     }
+}
+
+/** Trouble in [block] stops only [block]. A closed Room database cancels from its own scope, so only our own cancellation goes on. */
+internal suspend inline fun contained(block: () -> Unit) {
+    try {
+        block()
+    } catch (_: CancellationException) {
+        currentCoroutineContext().ensureActive()
+    } catch (_: Exception) {
+    }
+}
+
+/** Turning on later is then a first run. One account that can't forget doesn't hold up the next. */
+internal suspend fun forgetAll(targets: suspend () -> List<CheckTarget>) {
+    targets().forEach { contained { it.collect(emptySet()) } }
 }
 
 /** Every account now, for a check or for forgetting. One signing out as this runs is left out. */
@@ -94,10 +111,8 @@ class CheckWorker internal constructor(
 
     constructor(context: Context, params: WorkerParameters) : this(context, params, null)
 
-    override suspend fun doWork(): Result = when ((testRun ?: appRun()).run()) {
-        CheckResult.Done -> Result.success()
-        CheckResult.Retry -> Result.retry()
-    }
+    override suspend fun doWork(): Result =
+        if (shouldRetry((testRun ?: appRun()).run(), tags)) Result.retry() else Result.success()
 
     private suspend fun appRun(): CheckRun {
         val container = (applicationContext as ExpressiveVulcanApp).container

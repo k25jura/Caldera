@@ -70,7 +70,7 @@ class CheckRunTest {
 
     @Test
     fun `one failure does not stop the next`() = runTest {
-        val result = run(target("a", { SyncOutcome.Failed }), target("b")).run()
+        val result = run(target("a", { SyncOutcome.Failed }, emptyList()), target("b")).run()
 
         assertEquals(CheckResult.Done, result)
         assertEquals(listOf("sync a", "collect a", "sync b", "collect b"), calls)
@@ -86,10 +86,17 @@ class CheckRunTest {
     }
 
     @Test
-    fun `a failed sync sends nothing even when something comes back`() = runTest {
-        run(target("a", { SyncOutcome.Failed }), target("b", { SyncOutcome.Finished }, emptyList())).run()
+    fun `a failed sync sends nothing`() = runTest {
+        run(target("a", { SyncOutcome.Failed }, emptyList())).run()
 
         assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun `what collect returned posts whatever the outcome, as it is already stored`() = runTest {
+        run(target("a", { SyncOutcome.NotPaired }), target("b", { SyncOutcome.Failed })).run()
+
+        assertEquals(listOf("a", "b"), posted.map { it.first })
     }
 
     @Test
@@ -102,7 +109,7 @@ class CheckRunTest {
 
     @Test
     fun `an unpaired account stays quiet and leaves the others working`() = runTest {
-        val result = run(target("a", { SyncOutcome.NotPaired }), target("b")).run()
+        val result = run(target("a", { SyncOutcome.NotPaired }, emptyList()), target("b")).run()
 
         assertEquals(CheckResult.Done, result)
         assertEquals(listOf("b"), posted.map { it.first })
@@ -110,7 +117,7 @@ class CheckRunTest {
 
     @Test
     fun `an unpaired account alone does not retry, as waiting cannot pair it`() = runTest {
-        assertEquals(CheckResult.Done, run(target("a", { SyncOutcome.NotPaired })).run())
+        assertEquals(CheckResult.Done, run(target("a", { SyncOutcome.NotPaired }, emptyList())).run())
         assertTrue(posted.isEmpty())
     }
 
@@ -224,6 +231,22 @@ class CheckRunTest {
         run(target("a"), target("b")).run()
 
         assertEquals(listOf(false, true, true), posted.map { it.third })
+    }
+
+    @Test
+    fun `a periodic run retries and a one-time run does not`() {
+        assertTrue(shouldRetry(CheckResult.Retry, setOf("other")))
+        assertFalse(shouldRetry(CheckResult.Retry, setOf(ONE_TIME_TAG)))
+        assertFalse(shouldRetry(CheckResult.Done, emptySet()))
+    }
+
+    @Test
+    fun `one account that cannot forget leaves the next to forget`() = runTest {
+        val broken = CheckTarget(stored("a"), { SyncOutcome.Finished }, { error("disk") })
+
+        forgetAll { listOf(broken, target("b")) }
+
+        assertEquals(listOf("collect b"), calls)
     }
 
     @Test

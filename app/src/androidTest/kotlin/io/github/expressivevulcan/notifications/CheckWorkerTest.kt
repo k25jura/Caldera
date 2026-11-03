@@ -144,7 +144,7 @@ class CheckWorkerTest {
         it.remote.grades = listOf(grade(1))
     }
 
-    private fun work(vararg pupils: Pupil): ListenableWorker.Result {
+    private fun work(vararg pupils: Pupil, tags: List<String> = emptyList()): ListenableWorker.Result {
         val run = CheckRun(
             time = { time },
             settings = { settings },
@@ -155,7 +155,7 @@ class CheckWorkerTest {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
                 CheckWorker(appContext, workerParameters, run)
         }
-        val worker = TestListenableWorkerBuilder.from(context, CheckWorker::class.java).setWorkerFactory(factory).build()
+        val worker = TestListenableWorkerBuilder.from(context, CheckWorker::class.java).setWorkerFactory(factory).setTags(tags).build()
         return worker.startWork().get()
     }
 
@@ -193,6 +193,13 @@ class CheckWorkerTest {
 
         assertEquals(ListenableWorker.Result.retry(), work(first, second))
         assertTrue(posted.isEmpty())
+    }
+
+    @Test
+    fun oneTimeRunDoesNotRetry() {
+        val failing = pupil("a", 1).apply { remote.failure = IOException("down") }
+
+        assertEquals(ListenableWorker.Result.success(), work(failing, tags = listOf(ONE_TIME_TAG)))
     }
 
     @Test

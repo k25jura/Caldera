@@ -16,6 +16,7 @@ import io.github.expressivevulcan.hebe.RemoteSubject
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -399,6 +400,13 @@ class ChangeDetectorTest {
         assertEquals(emptyList<Changes>(), repository.collectChanges(emptySet()))
 
         assertEquals(setOf("1"), stored(ChangeKind.Grades))
+    }
+
+    @Test
+    fun forgettingWithNothingStoredStoresNothing() = runBlocking {
+        assertEquals(emptyList<Changes>(), repository.collectChanges(emptySet()))
+
+        assertFalse(db.notifiedDao().hasAny())
     }
 
     @Test

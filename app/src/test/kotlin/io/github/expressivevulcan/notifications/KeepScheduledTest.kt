@@ -31,6 +31,17 @@ class KeepScheduledTest {
     }
 
     @Test
+    fun `trouble forgetting still applies`() = runTest {
+        keepScheduled(
+            state = flowOf(NotificationSettings() to true),
+            forget = { error("disk") },
+            apply = { settings, hasAccounts -> calls += "apply ${settings.enabled} $hasAccounts" },
+        )
+
+        assertEquals(listOf("apply false true"), calls)
+    }
+
+    @Test
     fun `an unchanged state applies once`() = runTest {
         val on = NotificationSettings(enabled = true)
         follow(on to true, on to true)

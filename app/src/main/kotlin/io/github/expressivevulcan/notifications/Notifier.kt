@@ -53,12 +53,9 @@ class Notifier(
         if (!canPost()) return
         val kind = changes.kind
         createChannel(kind)
-        // Read first: a post isn't in this list straight away, so only the others can be counted on.
-        val othersShowing = manager.activeNotifications.any {
-            it.notification.group == GROUP && !it.notification.isSummary() && !(it.tag == account.id && it.id == kind.ordinal)
-        }
         manager.notify(account.id, kind.ordinal, build(account, changes, showPupil))
-        if (othersShowing) manager.notify(SUMMARY_ID, summary(kind))
+        // Posted every time: Android shows a group of one as that one, and the active list lags.
+        manager.notify(SUMMARY_ID, summary(kind))
     }
 
     internal fun build(account: StoredAccount, changes: Changes, showPupil: Boolean): Notification {
@@ -121,8 +118,6 @@ class Notifier(
             NotificationChannel(channelId(kind), context.getString(kind.label), NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
-
-    private fun Notification.isSummary() = flags and Notification.FLAG_GROUP_SUMMARY != 0
 
     @get:StringRes
     private val ChangeKind.label: Int

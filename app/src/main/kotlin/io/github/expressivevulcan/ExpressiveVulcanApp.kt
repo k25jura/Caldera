@@ -13,6 +13,7 @@ import io.github.expressivevulcan.data.SyncCoordinator
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.notifications.CheckScheduler
 import io.github.expressivevulcan.notifications.checkTargets
+import io.github.expressivevulcan.notifications.forgetAll
 import io.github.expressivevulcan.notifications.keepScheduled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,7 @@ class AppContainer(application: Application) {
             ready.value = true
             keepScheduled(
                 state = combine(settings.settings.map { it.notifications }, accounts.accounts.map { it.isNotEmpty() }, ::Pair),
-                forget = { checkTargets().forEach { it.collect(emptySet()) } },
+                forget = { forgetAll(::checkTargets) },
                 apply = checks::apply,
             )
         }

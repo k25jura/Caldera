@@ -320,6 +320,9 @@ interface NotifiedDao {
     @Query("SELECT `key` FROM notified WHERE domain = :domain")
     suspend fun keys(domain: String): List<String>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM notified)")
+    suspend fun hasAny(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(rows: List<NotifiedEntity>)
 
