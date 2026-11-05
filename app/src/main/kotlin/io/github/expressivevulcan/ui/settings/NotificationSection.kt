@@ -142,7 +142,9 @@ fun NotificationsSettings(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (!context.needsNotificationPermission()) permissionRefused = false
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    // Remembered: the launcher registers again whenever the contract instance changes.
+    val permissionContract = remember { ActivityResultContracts.RequestPermission() }
+    val permissionLauncher = rememberLauncherForActivityResult(permissionContract) { granted ->
         permissionRefused = !granted
         if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
     }

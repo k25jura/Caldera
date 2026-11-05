@@ -37,7 +37,7 @@ class LeavingPageTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val taps = mutableMapOf("under" to 0, "leaving" to 0)
+    private val taps = mutableMapOf("under" to 0, "leaving" to 0, "next" to 0)
     private val backStack = mutableStateListOf("under", "leaving")
 
     private fun setPages() {
@@ -100,7 +100,21 @@ class LeavingPageTest {
         assertTaps(under = 1, leaving = 0)
     }
 
-    /** What a system dialog does to the activity in the middle of a pop. */
+    /** Going forward, the entering page is on top from the start, so a tap mid-transition opens nothing behind it. */
+    @Test
+    fun aTapDuringAPushReachesTheEnteringPage() {
+        setPages()
+        compose.runOnIdle { backStack.add("next") }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(FADE_MILLIS / 4L)
+        tapMiddle()
+        compose.runOnIdle {
+            assertEquals("next", 1, taps.getValue("next"))
+            assertEquals("leaving", 0, taps.getValue("leaving"))
+        }
+    }
+
+    /** What a system dialog does to the activity in the middle of a pop: a regression check, as frames keep running. */
     @Test
     fun aPauseAndResumeDuringThePopLeavesThePageUnderneathTappable() {
         setPages()

@@ -182,24 +182,27 @@ private fun SignedInStack(
         if (openTab != null) while (backStack.size > 1) backStack.popIfNotRoot()
     }
 
+    // Every exit fades with this, and the leaving-page decorator must know it to tell when a page is out of sight.
+    val leaveFade = motion.fastEffectsSpec<Float>()
+
     // Everything on screen starts again for the new account. The stack sits outside, so the page stays.
     key(activeId) {
         NavDisplay(
             backStack = backStack,
             modifier = modifier,
             onBack = { backStack.popIfNotRoot() },
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(motion.fastEffectsSpec())),
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(leaveFade)),
             transitionSpec = {
                 (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(motion.fastEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(leaveFade))
             },
             popTransitionSpec = {
                 (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(leaveFade))
             },
             predictivePopTransitionSpec = {
                 (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(motion.fastEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(leaveFade))
             },
             entryProvider = entryProvider {
                 entry<Route.Home> {
