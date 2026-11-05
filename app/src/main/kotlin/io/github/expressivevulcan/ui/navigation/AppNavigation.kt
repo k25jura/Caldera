@@ -188,7 +188,7 @@ private fun SignedInStack(
             backStack = backStack,
             modifier = modifier,
             onBack = { backStack.popIfNotRoot() },
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator()),
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(motion.fastEffectsSpec())),
             transitionSpec = {
                 (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
                     .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(motion.fastEffectsSpec()))

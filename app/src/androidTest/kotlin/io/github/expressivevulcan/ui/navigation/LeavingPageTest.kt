@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.navigation
 
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,10 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.Lifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -25,12 +27,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Two full-screen pages that count their taps, with a slow pop so the test can tap in the middle of it. */
+/**
+ * Two full-screen pages that count their taps. The pop slides slowly and fades fast, like the app's,
+ * so the test can tap while the leaving page is fading, and again once it has faded but still slides.
+ */
 @RunWith(AndroidJUnit4::class)
 class LeavingPageTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val taps = mutableMapOf("under" to 0, "leaving" to 0)
     private val backStack = mutableStateListOf("under", "leaving")
@@ -38,26 +43,27 @@ class LeavingPageTest {
     private fun setPages() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            // A fixed duration here only makes "the middle of the pop" a known instant.
-            val slide = tween<IntOffset>(POP_MILLIS)
+            // Fixed durations here only make the instants in the pop known.
+            val slide = tween<IntOffset>(SLIDE_MILLIS)
+            val fade = tween<Float>(FADE_MILLIS)
             NavDisplay(
                 backStack = backStack,
                 onBack = { backStack.removeAt(backStack.lastIndex) },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator()),
-                transitionSpec = { slideInHorizontally(slide) togetherWith slideOutHorizontally(slide) },
-                popTransitionSpec = { (slideInHorizontally(slide) { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { it / 4 } + fadeOut()) },
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(fade)),
+                transitionSpec = { slideInHorizontally(slide) togetherWith (slideOutHorizontally(slide) + fadeOut(fade)) },
+                popTransitionSpec = { (slideInHorizontally(slide) { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { it / 4 } + fadeOut(fade)) },
                 entryProvider = { key ->
                     NavEntry(key) { Box(Modifier.fillMaxSize().clickable { taps[key] = taps.getValue(key) + 1 }) }
                 },
             )
         }
-        compose.mainClock.advanceTimeBy(POP_MILLIS * 2L)
+        compose.mainClock.advanceTimeBy(SLIDE_MILLIS * 2L)
     }
 
-    private fun pop() {
+    private fun popAndWait(millis: Long) {
         compose.runOnIdle { backStack.removeAt(backStack.lastIndex) }
         compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(POP_MILLIS / 3L)
+        compose.mainClock.advanceTimeBy(millis)
     }
 
     private fun tapMiddle() {
@@ -65,27 +71,49 @@ class LeavingPageTest {
         compose.mainClock.advanceTimeByFrame()
     }
 
+    private fun assertTaps(under: Int, leaving: Int) = compose.runOnIdle {
+        assertEquals("leaving", leaving, taps.getValue("leaving"))
+        assertEquals("under", under, taps.getValue("under"))
+    }
+
     @Test
-    fun aTapDuringAPopNeverReachesTheLeavingPage() {
+    fun aTapWhileTheLeavingPageFadesNeverReachesIt() {
         setPages()
-        pop()
+        popAndWait(FADE_MILLIS / 4L)
         tapMiddle()
-        compose.runOnIdle { assertEquals(0, taps.getValue("leaving")) }
+        assertTaps(under = 0, leaving = 0)
+    }
+
+    @Test
+    fun aTapOnceTheLeavingPageHasFadedReachesThePageUnderneath() {
+        setPages()
+        popAndWait(FADE_MILLIS * 3L)
+        tapMiddle()
+        assertTaps(under = 1, leaving = 0)
     }
 
     @Test
     fun aTapAfterThePopReachesThePageUnderneath() {
         setPages()
-        pop()
-        compose.mainClock.advanceTimeBy(POP_MILLIS * 2L)
+        popAndWait(SLIDE_MILLIS * 2L)
         tapMiddle()
-        compose.runOnIdle {
-            assertEquals(1, taps.getValue("under"))
-            assertEquals(0, taps.getValue("leaving"))
-        }
+        assertTaps(under = 1, leaving = 0)
+    }
+
+    /** What a system dialog does to the activity in the middle of a pop. */
+    @Test
+    fun aPauseAndResumeDuringThePopLeavesThePageUnderneathTappable() {
+        setPages()
+        popAndWait(FADE_MILLIS / 4L)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.mainClock.advanceTimeBy(FADE_MILLIS * 3L)
+        tapMiddle()
+        assertTaps(under = 1, leaving = 0)
     }
 
     private companion object {
-        const val POP_MILLIS = 1_200
+        const val SLIDE_MILLIS = 1_200
+        const val FADE_MILLIS = 120
     }
 }
