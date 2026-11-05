@@ -32,6 +32,7 @@ import io.github.expressivevulcan.ui.account.AccountScreen
 import io.github.expressivevulcan.ui.account.SchoolInfoScreen
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
+import io.github.expressivevulcan.ui.teachers.TeachersScreen
 import io.github.expressivevulcan.ui.pairing.PairingEvent
 import io.github.expressivevulcan.ui.pairing.PairingScreen
 import io.github.expressivevulcan.ui.pairing.PairingViewModel
@@ -75,6 +76,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object SchoolInfo : Route
+
+    @Serializable
+    data object Teachers : Route
 
     @Serializable
     data object AddAccount : Route
@@ -211,6 +215,8 @@ private fun SignedInStack(
                             onEvent = home::onEvent,
                             onOpenAccount = { backStack.pushIfNew(Route.Account) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                            onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
+                            onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                             openTab = openTab,
                             onTabOpened = onOpened,
                         ) }
@@ -224,7 +230,6 @@ private fun SignedInStack(
                             onOpenSettings = { backStack.pushIfNew(Route.Settings) },
                             onOpenAbout = { backStack.pushIfNew(Route.About) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
-                            onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                             onBack = { backStack.popIfNotRoot() },
                             pictureFailures = home.pictureFailures,
                         )
@@ -255,6 +260,9 @@ private fun SignedInStack(
                 }
                 entry<Route.SchoolInfo> {
                     state?.let { SchoolInfoScreen(it.schoolInfo, onBack = { backStack.popIfNotRoot() }) }
+                }
+                entry<Route.Teachers> {
+                    state?.let { TeachersScreen(it.teachers, onBack = { backStack.popIfNotRoot() }) }
                 }
                 entry<Route.AddAccount> {
                     PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })

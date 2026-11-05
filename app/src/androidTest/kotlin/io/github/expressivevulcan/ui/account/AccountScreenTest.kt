@@ -6,6 +6,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -14,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -27,7 +29,6 @@ import io.github.expressivevulcan.ui.today.todayUiState
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,25 +43,30 @@ class AccountScreenTest {
     private val today = LocalDate.of(2026, 11, 1)
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val events = mutableListOf<HomeEvent>()
-    private var infoOpened = 0
 
     private fun entity(
         constituentName: String? = null,
         schoolName: String? = "SP 1",
-        educators: List<String> = emptyList(),
+        patron: String? = null,
     ) = AccountEntity(
         pupilId = 1, pupilName = "Jan Kowalski", schoolName = schoolName, classDisplay = "3A", unitId = 1, unitSymbol = "1",
-        restUrl = "", tenantUrl = "", isSample = false, educators = educators, constituentName = constituentName,
+        restUrl = "", tenantUrl = "", isSample = false, constituentName = constituentName, schoolPatron = patron,
     )
 
-    private fun state(account: AccountEntity = entity(), hasInfo: Boolean = false, isSample: Boolean = false): HomeUiState {
+    private fun state(
+        account: AccountEntity = entity(),
+        hasInfo: Boolean = false,
+        isSample: Boolean = false,
+        pupilNumber: Int? = null,
+        term: PeriodEntity? = null,
+    ): HomeUiState {
         val range = today.minusMonths(3)..today.plusMonths(3)
         return HomeUiState(
             shell = ShellUiState(
                 "Jan Kowalski", "JK", null, isSample = isSample, isSyncing = false, lastSyncedAt = null, failure = null, failureDetail = null,
-                isParent = false, classDisplay = "3A", school = schoolDetails(account, hasInfo),
+                pupilNumber = pupilNumber, isParent = false, classDisplay = "3A", school = schoolDetails(account, hasInfo),
             ),
-            term = null,
+            term = term,
             today = todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), null, LocalDateTime.of(today, LocalTime.NOON), emptySet()),
             grades = gradesUiState(emptyList()),
             timetable = timetableUiState(emptyList(), emptyList(), emptyList(), range, today, emptySet(), emptySet()),
@@ -72,7 +78,7 @@ class AccountScreenTest {
     private fun show(state: HomeUiState, modifier: Modifier = Modifier) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                AccountScreen(state, "Pixel", { events += it }, {}, {}, {}, modifier, onOpenSchoolInfo = { infoOpened++ })
+                AccountScreen(state, "Pixel", { events += it }, {}, {}, {}, modifier)
             }
         }
     }
@@ -115,35 +121,33 @@ class AccountScreenTest {
     }
 
     @Test
-    fun educatorsShowWhenListed() {
-        show(state(entity(educators = listOf("Anna Nowak", "Piotr Lis"))))
+    fun journalNumberAndTermAreTiles() {
+        show(state(pupilNumber = 7, term = PeriodEntity(1, 1, true, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 31))))
 
-        compose.onNodeWithText(context.getString(R.string.account_educators)).assertIsDisplayed()
-        compose.onNodeWithText("Anna Nowak, Piotr Lis").assertIsDisplayed()
+        compose.onNodeWithTag("journal_tile").assertIsDisplayed()
+        compose.onNodeWithTag("term_tile").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.account_journal_number)).assertIsDisplayed()
+        compose.onNodeWithText("7").assertIsDisplayed()
+        val journal = compose.onNodeWithTag("journal_tile").fetchSemanticsNode().boundsInRoot
+        val term = compose.onNodeWithTag("term_tile").fetchSemanticsNode().boundsInRoot
+        assertTrue(journal.right <= term.left && journal.top == term.top)
     }
 
     @Test
-    fun educatorsRowHiddenWhenEmpty() {
-        show(state())
+    fun schoolNameAndPatronShareOneRow() {
+        show(state(entity(schoolName = "SP nr 5", patron = "Jana Pawła II")))
 
-        compose.onNodeWithText(context.getString(R.string.account_educators)).assertDoesNotExist()
+        compose.onNodeWithText("SP nr 5 im. Jana Pawła II").assertIsDisplayed()
     }
 
     @Test
-    fun infoRowHiddenWhenEmpty() {
-        show(state(hasInfo = false))
+    fun educatorsAndInfoLeftTheAccountPage() {
+        show(state(entity(), hasInfo = true))
 
         compose.onNodeWithText(context.getString(R.string.account_school_info)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.tab_teachers)).assertDoesNotExist()
     }
 
-    @Test
-    fun infoRowOpensThePage() {
-        show(state(hasInfo = true))
-
-        compose.onNodeWithText(context.getString(R.string.account_school_info)).performClick()
-
-        assertEquals(1, infoOpened)
-    }
 
     @Test
     fun signOutNamesThePupil() {

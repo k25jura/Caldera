@@ -42,11 +42,22 @@ data class SchoolDetails(
     val name: String? = null,
     val address: String? = null,
     val patron: String? = null,
-    val educators: List<String> = emptyList(),
+    val nameWithPatron: String? = null,
     val hasInfo: Boolean = false,
 )
 
 private fun String?.known() = this?.takeIf { it.isNotBlank() }
+
+/**
+ * "SP nr 5 im. Jana Pawła II": the name and patron on one line. A name that already holds the patron
+ * stays as it is, and a patron that starts with "im." gets no second one.
+ */
+fun nameWithPatron(name: String?, patron: String?): String? {
+    val school = name.known() ?: return null
+    val honoured = patron.known() ?: return school
+    if (school.contains(honoured, ignoreCase = true)) return school
+    return if (honoured.startsWith("im.", ignoreCase = true)) "$school $honoured" else "$school im. $honoured"
+}
 
 /** The constituent unit's words win over the school's, and nothing the server left blank is shown. */
 fun schoolDetails(account: AccountEntity, hasInfo: Boolean): SchoolDetails {
@@ -58,7 +69,7 @@ fun schoolDetails(account: AccountEntity, hasInfo: Boolean): SchoolDetails {
         name = name,
         address = account.constituentAddress.known() ?: account.schoolAddress.known(),
         patron = patron,
-        educators = account.educators.filter { it.isNotBlank() },
+        nameWithPatron = nameWithPatron(name, account.constituentPatron.known() ?: account.schoolPatron.known()),
         hasInfo = hasInfo,
     )
 }
@@ -121,7 +132,7 @@ fun ShellUiState.withAccounts(stored: List<StoredAccount>, activeId: String?) = 
     isParent = stored.firstOrNull { it.id == activeId }?.isParent,
 )
 
-private fun initialsOf(name: String): String {
+internal fun initialsOf(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     return when (parts.size) {
         0 -> "?"

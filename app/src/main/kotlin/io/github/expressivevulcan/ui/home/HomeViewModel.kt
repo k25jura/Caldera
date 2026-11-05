@@ -28,6 +28,8 @@ import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.shellUiState
 import io.github.expressivevulcan.ui.shell.withAccounts
+import io.github.expressivevulcan.ui.teachers.TeacherLists
+import io.github.expressivevulcan.ui.teachers.teacherLists
 import io.github.expressivevulcan.ui.tests.TestsUiState
 import io.github.expressivevulcan.ui.tests.testsUiState
 import io.github.expressivevulcan.ui.timetable.TimetableUiState
@@ -45,11 +47,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
@@ -62,6 +66,7 @@ data class HomeUiState(
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
     val schoolInfo: List<SchoolInfoEntity> = emptyList(),
+    val teachers: TeacherLists = TeacherLists(emptyList(), emptyList()),
 )
 
 sealed interface HomeEvent {
@@ -192,8 +197,16 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             }
         }
 
-    private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
-        state?.copy(shell = state.shell.withAccounts(stored, activeId))
+    // Every lesson and grade the account holds, not just this year's, so a teacher from last term still shows.
+    private val teachers = combine(
+        repository.lessons(EARLIEST_LESSON, LATEST_LESSON),
+        repository.allGrades,
+        repository.teachers,
+        ::teacherLists,
+    ).flowOn(Dispatchers.Default)
+
+    private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId, teachers) { state, stored, activeId, teachers ->
+        state?.copy(shell = state.shell.withAccounts(stored, activeId), teachers = teachers)
     }
 
     /** Null only before the first read from Room, just after signing out, or once another account is active. */
@@ -306,5 +319,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        val EARLIEST_LESSON: LocalDate = LocalDate.of(2000, 1, 1)
+        val LATEST_LESSON: LocalDate = LocalDate.of(2100, 12, 31)
     }
 }

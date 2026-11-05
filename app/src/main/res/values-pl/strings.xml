@@ -40,6 +40,7 @@
     <string name="tab_timetable">Plan lekcji</string>
     <string name="tab_attendance">Frekwencja</string>
     <string name="tab_tests">Sprawdziany</string>
+    <string name="tab_teachers">Nauczyciele</string>
     <string name="action_more_pages">Więcej stron</string>
     <string name="calendar_today">Dziś</string>
     <string name="calendar_previous_month">Poprzedni miesiąc</string>
@@ -80,9 +81,9 @@
 
     <string name="account_title">Konto</string>
     <string name="account_term">Bieżący okres</string>
-    <string name="account_journal_number">Numer w dzienniku</string>
+    <string name="account_term_tile">%1$d · do %2$s</string>
+    <string name="account_journal_number">Nr w dzienniku</string>
     <string name="account_term_value">Okres %1$d</string>
-    <string name="account_term_ends">Okres %1$d, do %2$s</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_device">To urządzenie</string>
     <string name="account_picture_edit">Zmień zdjęcie</string>
@@ -91,9 +92,11 @@
     <string name="account_school">Szkoła</string>
     <string name="account_device_model">Model</string>
     <string name="account_app">Aplikacja</string>
-    <string name="account_patron">Patron</string>
-    <string name="account_educators">Nauczyciele</string>
     <string name="account_school_info">Informacje ze szkoły</string>
+    <string name="teachers_search">Szukaj nauczycieli lub przedmiotów</string>
+    <string name="teachers_yours">Twoi nauczyciele</string>
+    <string name="teachers_everyone">Wszyscy w szkole</string>
+    <string name="teachers_none">Brak nauczycieli do pokazania</string>
     <string name="action_sign_out_account">Wyloguj się z tego konta</string>
     <string name="account_picture_failed">Nie udało się użyć tego zdjęcia. Obecne zostaje.</string>
 

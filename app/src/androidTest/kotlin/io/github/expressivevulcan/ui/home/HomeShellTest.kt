@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -18,6 +20,7 @@ import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
 import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.grades.gradesUiState
+import io.github.expressivevulcan.ui.shell.SchoolDetails
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.tests.testsUiState
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
@@ -25,6 +28,7 @@ import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.todayUiState
 import java.time.LocalDate
 import java.time.LocalDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,10 +44,13 @@ class HomeShellTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val locale = context.resources.configuration.locales[0]
 
-    private fun state(daysOff: List<DayOffEntity>): HomeUiState {
+    private fun state(daysOff: List<DayOffEntity>, hasInfo: Boolean = false): HomeUiState {
         val range = today.minusMonths(3)..today.plusMonths(3)
         return HomeUiState(
-            shell = ShellUiState("Jan Kowalski", "JK", null, isSample = true, isSyncing = false, lastSyncedAt = null, failure = null, failureDetail = null),
+            shell = ShellUiState(
+                "Jan Kowalski", "JK", null, isSample = true, isSyncing = false, lastSyncedAt = null, failure = null, failureDetail = null,
+                school = SchoolDetails(hasInfo = hasInfo),
+            ),
             term = null,
             today = todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), daysOff, null, LocalDateTime.of(today, java.time.LocalTime.NOON), emptySet()),
             grades = gradesUiState(emptyList()),
@@ -55,10 +62,19 @@ class HomeShellTest {
 
     private val events = mutableListOf<HomeEvent>()
 
-    private fun show(daysOff: List<DayOffEntity>) {
+    private var teachersOpened = 0
+    private var infoOpened = 0
+
+    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                HomeShell(state(daysOff), onEvent = { events += it }, onOpenAccount = {})
+                HomeShell(
+                    state(daysOff, hasInfo),
+                    onEvent = { events += it },
+                    onOpenAccount = {},
+                    onOpenTeachers = { teachersOpened++ },
+                    onOpenSchoolInfo = { infoOpened++ },
+                )
             }
         }
     }
@@ -91,5 +107,28 @@ class HomeShellTest {
         compose.waitForIdle()
 
         assertTrue(HomeEvent.Refresh in events)
+    }
+
+    @Test
+    fun moreMenuOpensTeachersAndSchoolInfo() {
+        show(emptyList(), hasInfo = true)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(context.getString(R.string.tab_teachers)).performClick()
+        assertEquals(1, teachersOpened)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(context.getString(R.string.account_school_info)).performClick()
+        assertEquals(1, infoOpened)
+    }
+
+    @Test
+    fun moreMenuHidesSchoolInfoWithNoRows() {
+        show(emptyList(), hasInfo = false)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more_pages)).performClick()
+
+        compose.onNodeWithText(context.getString(R.string.tab_teachers)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.account_school_info)).assertDoesNotExist()
     }
 }

@@ -72,6 +72,11 @@ fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String?
 fun shortDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale()))
 
+/** Day and month in words, as `31 Jan`, for a deadline whose year is obvious. */
+@Composable
+@ReadOnlyComposable
+fun shortDayMonth(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM", appLocale()))
+
 private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
 
 /** Day and month as `02.11`, for rows whose year is obvious. */

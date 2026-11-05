@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -31,8 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.PeriodEntity
@@ -45,8 +49,7 @@ import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
-import io.github.expressivevulcan.ui.components.rowPosition
-import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.format.shortDayMonth
 import io.github.expressivevulcan.ui.format.syncTime
 import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeUiState
@@ -66,7 +69,6 @@ fun AccountScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
-    onOpenSchoolInfo: () -> Unit = {},
     pictureFailures: Flow<Unit> = emptyFlow(),
 ) {
     val shell = state.shell
@@ -95,7 +97,7 @@ fun AccountScreen(
                     onRemovePicture = { onEvent(HomeEvent.RemovePicture) },
                 )
             }
-            item { SchoolSection(shell.school, state.term, shell.pupilNumber, onOpenSchoolInfo) }
+            item { SchoolSection(shell.school, state.term, shell.pupilNumber) }
             // Sample data has nothing to sync and no paired device.
             if (!shell.isSample) {
                 item { SectionLabel(stringResource(R.string.account_device)) }
@@ -192,73 +194,54 @@ private fun PupilHeader(
 }
 
 @Composable
-private fun SchoolSection(school: SchoolDetails, term: PeriodEntity?, pupilNumber: Int?, onOpenSchoolInfo: () -> Unit) {
-    val rows = buildList<@Composable (RowPosition) -> Unit> {
-        if (school.name != null || school.address != null) add { SchoolNameRow(school, it) }
-        school.patron?.let { patron -> add { PatronRow(patron, it) } }
-        if (school.educators.isNotEmpty()) add { EducatorsRow(school.educators, it) }
-        term?.let { term -> add { TermRow(term, it) } }
-        pupilNumber?.let { number -> add { JournalRow(number, it) } }
-        if (school.hasInfo) add { SchoolInfoRow(onOpenSchoolInfo, it) }
-    }
-    if (rows.isEmpty()) return
+private fun SchoolSection(school: SchoolDetails, term: PeriodEntity?, pupilNumber: Int?) {
+    val hasName = school.name != null || school.address != null
+    if (!hasName && term == null && pupilNumber == null) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(stringResource(R.string.account_school))
-        RowGroup { rows.forEachIndexed { index, row -> row(rowPosition(index, rows.size)) } }
+        if (term != null || pupilNumber != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                pupilNumber?.let { InfoTile(stringResource(R.string.account_journal_number), it.toString(), "journal_tile", Modifier.weight(1f)) }
+                term?.let { InfoTile(stringResource(R.string.account_term), termText(it), "term_tile", Modifier.weight(1f)) }
+            }
+        }
+        if (hasName) SchoolNameRow(school)
+    }
+}
+
+/** "1 · to 31 Jan", or only the number when the term has no end. */
+@Composable
+private fun termText(term: PeriodEntity): String {
+    val number = term.number ?: 1
+    val end = term.end ?: return number.toString()
+    return stringResource(R.string.account_term_tile, number, shortDayMonth(end))
+}
+
+@Composable
+private fun InfoTile(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun SchoolNameRow(school: SchoolDetails, position: RowPosition) {
+private fun SchoolNameRow(school: SchoolDetails) {
+    val title = school.nameWithPatron ?: school.address.orEmpty()
     GroupRow(
-        position = position,
+        position = RowPosition.Only,
         onClick = null,
-        title = school.name ?: school.address.orEmpty(),
-        subtitle = school.address.takeIf { school.name != null },
+        title = title,
+        titleMaxLines = 3,
+        subtitle = school.address.takeIf { school.nameWithPatron != null },
         leading = { RowIcon(R.drawable.ic_home) },
-    )
-}
-
-@Composable
-private fun PatronRow(patron: String, position: RowPosition) {
-    GroupRow(
-        position = position,
-        onClick = null,
-        title = stringResource(R.string.account_patron),
-        subtitle = patron,
-        leading = { RowIcon(R.drawable.ic_star) },
-    )
-}
-
-@Composable
-private fun EducatorsRow(educators: List<String>, position: RowPosition) {
-    GroupRow(
-        position = position,
-        onClick = null,
-        title = stringResource(R.string.account_educators),
-        subtitle = educators.joinToString(", "),
-        leading = { RowIcon(R.drawable.ic_assignment) },
-    )
-}
-
-@Composable
-private fun SchoolInfoRow(onClick: () -> Unit, position: RowPosition) {
-    GroupRow(
-        position = position,
-        onClick = onClick,
-        title = stringResource(R.string.account_school_info),
-        leading = { RowIcon(R.drawable.ic_info) },
-    )
-}
-
-@Composable
-private fun JournalRow(number: Int, position: RowPosition) {
-    GroupRow(
-        position = position,
-        onClick = null,
-        title = stringResource(R.string.account_journal_number),
-        subtitle = number.toString(),
-        leading = { RowIcon(R.drawable.ic_tag) },
     )
 }
 
@@ -268,23 +251,6 @@ private fun DeviceGroup(shell: ShellUiState, deviceModel: String, onSync: () -> 
         SyncRow(shell, RowPosition.First, onSync)
         DeviceRow(deviceModel, RowPosition.Last)
     }
-}
-
-@Composable
-private fun TermRow(term: PeriodEntity, position: RowPosition) {
-    val number = term.number ?: 1
-    val end = term.end
-    GroupRow(
-        position = position,
-        onClick = null,
-        title = stringResource(R.string.account_term),
-        subtitle = if (end != null) {
-            stringResource(R.string.account_term_ends, number, shortDate(end))
-        } else {
-            stringResource(R.string.account_term_value, number)
-        },
-        leading = { RowIcon(R.drawable.ic_school) },
-    )
 }
 
 @Composable

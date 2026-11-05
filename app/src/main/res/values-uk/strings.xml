@@ -40,6 +40,7 @@
     <string name="tab_timetable">Розклад</string>
     <string name="tab_attendance">Відвідування</string>
     <string name="tab_tests">Тести</string>
+    <string name="tab_teachers">Вчителі</string>
     <string name="action_more_pages">Більше сторінок</string>
     <string name="calendar_today">Сьогодні</string>
     <string name="calendar_previous_month">Попередній місяць</string>
@@ -80,9 +81,9 @@
 
     <string name="account_title">Обліковий запис</string>
     <string name="account_term">Поточний семестр</string>
-    <string name="account_journal_number">Номер у журналі</string>
+    <string name="account_term_tile">%1$d · до %2$s</string>
+    <string name="account_journal_number">№ у журналі</string>
     <string name="account_term_value">Семестр %1$d</string>
-    <string name="account_term_ends">Семестр %1$d, до %2$s</string>
     <string name="account_sync_now">Синхронізувати</string>
     <string name="account_device">Цей пристрій</string>
     <string name="account_picture_edit">Змінити фото</string>
@@ -91,9 +92,11 @@
     <string name="account_school">Школа</string>
     <string name="account_device_model">Модель</string>
     <string name="account_app">Застосунок</string>
-    <string name="account_patron">Патрон</string>
-    <string name="account_educators">Вчителі</string>
     <string name="account_school_info">Інформація зі школи</string>
+    <string name="teachers_search">Шукати вчителів або предмети</string>
+    <string name="teachers_yours">Ваші вчителі</string>
+    <string name="teachers_everyone">Усі в школі</string>
+    <string name="teachers_none">Немає вчителів для показу</string>
     <string name="action_sign_out_account">Вийти з цього облікового запису</string>
     <string name="account_picture_failed">Не вдалося використати це фото. Поточне залишається.</string>
 

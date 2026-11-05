@@ -34,6 +34,7 @@ import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
@@ -99,6 +100,7 @@ class CheckWorkerTest {
         override suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation> = emptyList<RemoteVacation>().also { answer() }
         override suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber? = null.also { answer() }
         override suspend fun presenceMonths(account: Account, period: Period): List<RemotePresenceMonth> = emptyList<RemotePresenceMonth>().also { answer() }
+        override suspend fun teachers(account: Account, period: Period): List<RemoteTeacher> = emptyList<RemoteTeacher>().also { answer() }
         override suspend fun forgetDevice() = Unit
     }
 

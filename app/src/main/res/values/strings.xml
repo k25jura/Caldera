@@ -42,6 +42,7 @@
     <string name="tab_timetable">Timetable</string>
     <string name="tab_attendance">Attendance</string>
     <string name="tab_tests">Tests</string>
+    <string name="tab_teachers">Teachers</string>
     <string name="action_more_pages">More pages</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_previous_month">Previous month</string>
@@ -82,9 +83,9 @@
 
     <string name="account_title">Account</string>
     <string name="account_term">Current term</string>
-    <string name="account_journal_number">Journal number</string>
+    <string name="account_term_tile">%1$d · to %2$s</string>
+    <string name="account_journal_number">Journal no.</string>
     <string name="account_term_value">Term %1$d</string>
-    <string name="account_term_ends">Term %1$d, ends %2$s</string>
     <string name="account_sync_now">Sync now</string>
     <string name="account_device">This device</string>
     <string name="account_picture_edit">Change picture</string>
@@ -93,9 +94,11 @@
     <string name="account_school">School</string>
     <string name="account_device_model">Model</string>
     <string name="account_app">App</string>
-    <string name="account_patron">Patron</string>
-    <string name="account_educators">Educators</string>
     <string name="account_school_info">School information</string>
+    <string name="teachers_search">Search teachers or subjects</string>
+    <string name="teachers_yours">Your teachers</string>
+    <string name="teachers_everyone">Everyone at school</string>
+    <string name="teachers_none">No teachers to show</string>
     <string name="action_sign_out_account">Sign out of this account</string>
     <string name="account_picture_failed">That picture could not be used. The current one stays.</string>
 

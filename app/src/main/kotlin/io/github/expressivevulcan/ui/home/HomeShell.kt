@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
 import io.github.expressivevulcan.ui.components.FloatingNavPill
@@ -91,6 +92,8 @@ fun HomeShell(
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
+    onOpenTeachers: () -> Unit = {},
+    onOpenSchoolInfo: () -> Unit = {},
     openTab: HomeTab? = null,
     onTabOpened: () -> Unit = {},
 ) {
@@ -169,13 +172,22 @@ fun HomeShell(
                 anchor = switcherAnchor,
                 onDismiss = { switcherOpen = false },
                 items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount),
+                // The avatar sits at the start of the page, so the menu grows from there.
+                fromStart = true,
             )
             GlassMenu(
                 expanded = moreOpen,
                 anchor = moreAnchor,
                 onDismiss = { moreOpen = false },
-                items = extraTabs.map { page ->
-                    GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page })
+                items = buildList {
+                    extraTabs.forEach { page ->
+                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page }))
+                    }
+                    add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
+                    // With no rows the page would only be empty.
+                    if (state.shell.school.hasInfo) {
+                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, onClick = onOpenSchoolInfo))
+                    }
                 },
             )
         },
@@ -310,7 +322,7 @@ private fun HomeTopBar(
     }
 }
 
-/** The accounts with a tick on the active one, then the two ways out. Sample data can't add. */
+/** The accounts, each with its avatar and a tick on the active one, then Add account, a line and the account page. Sample data can't add. */
 @Composable
 private fun switcherItems(
     shell: ShellUiState,
@@ -319,8 +331,16 @@ private fun switcherItems(
     onAddAccount: () -> Unit,
 ): List<GlassMenuItem> = buildList {
     shell.accounts.forEach { chip ->
-        add(GlassMenuItem(chip.label, selected = chip.id == shell.activeAccountId, onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) }))
+        add(
+            GlassMenuItem(
+                chip.label,
+                selected = chip.id == shell.activeAccountId,
+                leading = { AccountAvatar(chip.initials, chip.picturePath, 28.dp) },
+                onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) },
+            ),
+        )
     }
-    add(GlassMenuItem(stringResource(R.string.action_account_page), onClick = onOpenAccount))
     if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), R.drawable.ic_add, onClick = onAddAccount))
+    if (isNotEmpty()) add(GlassMenuItem.Divider)
+    add(GlassMenuItem(stringResource(R.string.action_account_page), R.drawable.ic_person, onClick = onOpenAccount))
 }

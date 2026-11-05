@@ -111,13 +111,32 @@ class ShellUiStateTest {
     }
 
     @Test
-    fun `educatorsShowWhenListed`() {
-        assertEquals(listOf("A B", "C D"), school(account().copy(educators = listOf("A B", " ", "C D"))).educators)
+    fun `the name and patron read as one line`() {
+        assertEquals("SP nr 5 im. Jana Pawła II", nameWithPatron("SP nr 5", "Jana Pawła II"))
     }
 
     @Test
-    fun `educatorsRowHiddenWhenEmpty`() {
-        assertEquals(emptyList<String>(), school(account()).educators)
+    fun `a name that already holds the patron is unchanged`() {
+        assertEquals("SP nr 5 im. Jana Pawła II", nameWithPatron("SP nr 5 im. Jana Pawła II", "jana pawła ii"))
+    }
+
+    @Test
+    fun `a patron already starting with im is not given a second one`() {
+        assertEquals("SP nr 5 im. Jana Pawła II", nameWithPatron("SP nr 5", "im. Jana Pawła II"))
+    }
+
+    @Test
+    fun `no patron leaves the name`() {
+        assertEquals("SP nr 5", nameWithPatron("SP nr 5", null))
+        assertEquals("SP nr 5", nameWithPatron("SP nr 5", "  "))
+        assertNull(nameWithPatron(null, "Jana Pawła II"))
+    }
+
+    @Test
+    fun `the school details carry the joined name`() {
+        val joined = school(account().copy(schoolName = "SP nr 5", schoolPatron = "Jana Pawła II"))
+
+        assertEquals("SP nr 5 im. Jana Pawła II", joined.nameWithPatron)
     }
 
     @Test
