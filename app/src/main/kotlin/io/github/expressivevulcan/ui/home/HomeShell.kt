@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -335,7 +336,8 @@ private fun switcherItems(
             GlassMenuItem(
                 chip.label,
                 selected = chip.id == shell.activeAccountId,
-                leading = { AccountAvatar(chip.initials, chip.picturePath, 28.dp) },
+                // The label beside it names the account, so the initials would be read out twice.
+                leading = { AccountAvatar(chip.initials, chip.picturePath, 28.dp, Modifier.clearAndSetSemantics {}) },
                 onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) },
             ),
         )

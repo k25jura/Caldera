@@ -98,16 +98,16 @@ class ShellUiStateTest {
 
     @Test
     fun `patron comes from either source`() {
-        assertEquals("Jan Paweł II", school(account().copy(schoolPatron = "Jan Paweł II")).patron)
-        assertEquals("Maria", school(account().copy(constituentPatron = "Maria", schoolPatron = "Jan")).patron)
-        assertNull(school(account()).patron)
+        assertEquals("SP im. Jan Paweł II", school(account().copy(schoolName = "SP", schoolPatron = "Jan Paweł II")).nameWithPatron)
+        assertEquals("SP im. Maria", school(account().copy(schoolName = "SP", constituentPatron = "Maria", schoolPatron = "Jan")).nameWithPatron)
+        assertEquals("SP 1", school(account()).nameWithPatron)
     }
 
     @Test
     fun `a patron the name already holds is not repeated`() {
         val named = account().copy(constituentName = "SP 1 im. Jana Pawła II", constituentPatron = "Jana Pawła II")
 
-        assertNull(school(named).patron)
+        assertEquals("SP 1 im. Jana Pawła II", school(named).nameWithPatron)
     }
 
     @Test

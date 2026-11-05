@@ -134,6 +134,13 @@ class AccountScreenTest {
     }
 
     @Test
+    fun aTermWithNoEndShowsOnlyItsNumber() {
+        show(state(term = PeriodEntity(1, 2, true, LocalDate.of(2026, 9, 1), null)))
+
+        compose.onNodeWithTag("term_tile").assertIsDisplayed()
+        compose.onNodeWithText("2").assertIsDisplayed()
+    }
+    @Test
     fun schoolNameAndPatronShareOneRow() {
         show(state(entity(schoolName = "SP nr 5", patron = "Jana Pawła II")))
 

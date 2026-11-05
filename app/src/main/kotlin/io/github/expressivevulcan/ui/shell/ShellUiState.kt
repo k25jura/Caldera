@@ -41,7 +41,6 @@ data class ShellUiState(
 data class SchoolDetails(
     val name: String? = null,
     val address: String? = null,
-    val patron: String? = null,
     val nameWithPatron: String? = null,
     val hasInfo: Boolean = false,
 )
@@ -62,13 +61,9 @@ fun nameWithPatron(name: String?, patron: String?): String? {
 /** The constituent unit's words win over the school's, and nothing the server left blank is shown. */
 fun schoolDetails(account: AccountEntity, hasInfo: Boolean): SchoolDetails {
     val name = account.constituentName.known() ?: account.schoolName.known()
-    val patron = (account.constituentPatron.known() ?: account.schoolPatron.known())
-        // Many names already read "im. Jana Pawła II", so the patron row would only repeat them.
-        ?.takeUnless { name?.contains(it, ignoreCase = true) == true }
     return SchoolDetails(
         name = name,
         address = account.constituentAddress.known() ?: account.schoolAddress.known(),
-        patron = patron,
         nameWithPatron = nameWithPatron(name, account.constituentPatron.known() ?: account.schoolPatron.known()),
         hasInfo = hasInfo,
     )

@@ -66,7 +66,6 @@ data class HomeUiState(
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
     val schoolInfo: List<SchoolInfoEntity> = emptyList(),
-    val teachers: TeacherLists = TeacherLists(emptyList(), emptyList()),
 )
 
 sealed interface HomeEvent {
@@ -197,16 +196,21 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             }
         }
 
-    // Every lesson and grade the account holds, not just this year's, so a teacher from last term still shows.
-    private val teachers = combine(
+    /**
+     * Every lesson and grade the account holds, not just this year's, so a teacher from last term still
+     * shows. Read only while the Teachers page is open, so Home never waits on it.
+     */
+    val teachers: StateFlow<TeacherLists> = combine(
         repository.lessons(EARLIEST_LESSON, LATEST_LESSON),
         repository.allGrades,
         repository.teachers,
         ::teacherLists,
-    ).flowOn(Dispatchers.Default)
+    )
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TeacherLists(emptyList(), emptyList()))
 
-    private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId, teachers) { state, stored, activeId, teachers ->
-        state?.copy(shell = state.shell.withAccounts(stored, activeId), teachers = teachers)
+    private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
+        state?.copy(shell = state.shell.withAccounts(stored, activeId))
     }
 
     /** Null only before the first read from Room, just after signing out, or once another account is active. */

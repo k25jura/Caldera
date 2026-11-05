@@ -160,10 +160,10 @@ private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        if (item.leading != null || item.icon != null) {
-            Box(Modifier.size(LeadingSize), contentAlignment = Alignment.Center) {
-                item.leading?.invoke() ?: item.icon?.let { Icon(painterResource(it), null, Modifier.size(24.dp), scheme.primary) }
-            }
+        if (item.leading != null) {
+            Box(Modifier.size(LeadingSize), contentAlignment = Alignment.Center, content = { item.leading.invoke() })
+        } else {
+            item.icon?.let { Icon(painterResource(it), null, Modifier.size(24.dp), scheme.primary) }
         }
         Text(
             text = item.label,

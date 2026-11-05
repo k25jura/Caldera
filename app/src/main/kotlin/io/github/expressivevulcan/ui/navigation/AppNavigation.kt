@@ -262,7 +262,7 @@ private fun SignedInStack(
                     state?.let { SchoolInfoScreen(it.schoolInfo, onBack = { backStack.popIfNotRoot() }) }
                 }
                 entry<Route.Teachers> {
-                    state?.let { TeachersScreen(it.teachers, onBack = { backStack.popIfNotRoot() }) }
+                    TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() })
                 }
                 entry<Route.AddAccount> {
                     PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })
