@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.home
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -41,6 +44,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -342,7 +346,12 @@ private fun switcherItems(
             ),
         )
     }
-    if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), R.drawable.ic_add, onClick = onAddAccount))
+    if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), leading = { SwitcherIcon(R.drawable.ic_add) }, onClick = onAddAccount))
     if (isNotEmpty()) add(GlassMenuItem.Divider)
-    add(GlassMenuItem(stringResource(R.string.action_account_page), R.drawable.ic_person, onClick = onOpenAccount))
+    add(GlassMenuItem(stringResource(R.string.action_account_page), leading = { SwitcherIcon(R.drawable.ic_person) }, onClick = onOpenAccount))
 }
+
+/** An icon in the 28dp leading box the avatars use, so every switcher row's text starts on one line. */
+@Composable
+private fun SwitcherIcon(@DrawableRes icon: Int) =
+    Icon(painterResource(icon), null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
