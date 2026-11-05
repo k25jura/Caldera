@@ -31,7 +31,7 @@ class TeachersScreenTest {
         others = listOf(TeacherRow("Ewa Adamska", emptyList(), "Pedagog")),
     )
 
-    private fun show(shown: TeacherLists = lists) {
+    private fun show(shown: TeacherLists? = lists) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 TeachersScreen(shown, onBack = {})
@@ -70,5 +70,20 @@ class TeachersScreenTest {
 
         compose.onNodeWithText(context.getString(R.string.teachers_yours)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.teachers_everyone)).assertDoesNotExist()
+    }
+
+    @Test
+    fun nothingShowsBeforeTheFirstRead() {
+        show(null)
+
+        compose.onNodeWithText(context.getString(R.string.teachers_none)).assertDoesNotExist()
+        compose.onNodeWithTag("teachers_search").assertDoesNotExist()
+    }
+
+    @Test
+    fun anEmptyReadSaysThereAreNoTeachers() {
+        show(TeacherLists(emptyList(), emptyList()))
+
+        compose.onNodeWithText(context.getString(R.string.teachers_none)).assertIsDisplayed()
     }
 }

@@ -198,16 +198,24 @@ class HomeViewModel(private val container: AppContainer, private val repository:
 
     /**
      * Every lesson and grade the account holds, not just this year's, so a teacher from last term still
-     * shows. Read only while the Teachers page is open, so Home never waits on it.
+     * shows. Read only while the Teachers page is open, so Home never waits on it. Null until Room has
+     * answered, and again once another account is active.
      */
-    val teachers: StateFlow<TeacherLists> = combine(
-        repository.lessons(EARLIEST_LESSON, LATEST_LESSON),
-        repository.allGrades,
-        repository.teachers,
-        ::teacherLists,
-    )
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TeacherLists(emptyList(), emptyList()))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val teachers: StateFlow<TeacherLists?> = isCurrent
+        .flatMapLatest { current ->
+            if (current) {
+                combine(
+                    repository.lessons(EARLIEST_LESSON, LATEST_LESSON),
+                    repository.allGrades,
+                    repository.teachers,
+                    ::teacherLists,
+                ).flowOn(Dispatchers.Default)
+            } else {
+                flowOf(null)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
         state?.copy(shell = state.shell.withAccounts(stored, activeId))

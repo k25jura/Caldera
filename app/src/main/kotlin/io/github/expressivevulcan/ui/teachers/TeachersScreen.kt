@@ -42,11 +42,12 @@ private val RowGap = 5.dp
 /**
  * The teachers named on this pupil's lessons and grades, then the rest of the school's staff. A section
  * shows only when it has rows, so a school list that has not synced is never read as an empty school.
+ * While [lists] is null, Room has not answered yet and the page shows nothing under the title.
  */
 @Composable
-fun TeachersScreen(lists: TeacherLists, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(lists, query) { lists.search(query) }
+    val shown = remember(lists, query) { lists?.search(query) }
     SubPageScaffold(stringResource(R.string.tab_teachers), onBack, modifier) {
         LazyColumn(
             contentPadding = pageContentPadding(),
@@ -54,6 +55,7 @@ fun TeachersScreen(lists: TeacherLists, onBack: () -> Unit, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (shown == null) return@LazyColumn
             item {
                 OutlinedTextField(
                     value = query,
