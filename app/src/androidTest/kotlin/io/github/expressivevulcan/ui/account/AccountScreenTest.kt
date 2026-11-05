@@ -140,6 +140,7 @@ class AccountScreenTest {
         compose.onNodeWithTag("term_tile").assertIsDisplayed()
         compose.onNodeWithText("2").assertIsDisplayed()
     }
+
     @Test
     fun schoolNameAndPatronShareOneRow() {
         show(state(entity(schoolName = "SP nr 5", patron = "Jana Pawła II")))
