@@ -22,7 +22,7 @@
 
     <string name="pairing_error_wrong_pin">Неправильний PIN-код. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_wrong_token">Цей токен недійсний. Перевірте його та спробуйте ще раз.</string>
-    <string name="pairing_error_used_token">Цей токен уже використано. Створіть новий в онлайн-щоденнику.</string>
+    <string name="pairing_error_used_token">Цей токен уже використано. Перевірте список пристроїв на сайті VULCAN і створіть новий токен.</string>
     <string name="pairing_error_expired_token">Термін дії токена минув. Створіть новий в онлайн-щоденнику.</string>
     <string name="pairing_error_unknown_symbol">VULCAN не розпізнає цей символ. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_unknown_prefix">Цей токен не відповідає жодному серверу VULCAN. Перевірте його та спробуйте ще раз.</string>

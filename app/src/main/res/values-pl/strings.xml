@@ -22,7 +22,7 @@
 
     <string name="pairing_error_wrong_pin">Ten PIN jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_wrong_token">Ten token jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
-    <string name="pairing_error_used_token">Ten token został już użyty. Wygeneruj nowy w dzienniku internetowym.</string>
+    <string name="pairing_error_used_token">Ten token został już użyty. Sprawdź listę urządzeń w serwisie VULCAN i wygeneruj nowy token.</string>
     <string name="pairing_error_expired_token">Ten token wygasł. Wygeneruj nowy w dzienniku internetowym.</string>
     <string name="pairing_error_unknown_symbol">VULCAN nie rozpoznaje tego symbolu. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_unknown_prefix">Ten token nie pasuje do żadnego serwera VULCAN. Sprawdź go i spróbuj ponownie.</string>
