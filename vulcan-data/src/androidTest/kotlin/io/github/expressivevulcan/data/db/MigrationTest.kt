@@ -150,22 +150,47 @@ class MigrationTest {
     fun upgradesFrom4To5() {
         helper.createDatabase(NAME, 4).apply {
             execSQL(
-                """INSERT INTO account (pupilId, pupilName, schoolName, classDisplay, unitId, unitSymbol, restUrl, tenantUrl, isSample)
-                   VALUES (7, 'Jan Kowalski', 'SP 1', '3A', 12, '000123', 'https://rest.example', 'https://tenant.example', 0)""",
+                """INSERT INTO account (pupilId, pupilName, schoolName, classDisplay, unitId, unitSymbol, restUrl, tenantUrl, isSample, constituentId, schoolShort, schoolAddress, schoolPatron, pupilNumber, journalStart, journalEnd, educators, loginId, loginRole, schoolTopic, constituentName, constituentAddress, constituentPatron)
+                   VALUES (7, 'Jan Kowalski', 'SP 1', '3A', 12, '000123', 'https://rest.example', 'https://tenant.example', 0, 99, 'SP', 'Dluga 1', 'Jana', 12, '2026-09-01', '2027-08-31', 'Anna Nowak', 55, 'Uczen', 'Temat', 'ZS 2', 'Krotka 2', 'Adama')""",
             )
+            execSQL("INSERT INTO period (id, number, isCurrent, start, end, level) VALUES (41, 2, 1, '2026-09-01', '2027-01-31', 3)")
             execSQL(
                 """INSERT INTO grade (id, periodId, subjectId, subjectName, content, value, weight, columnName)
                    VALUES (1, 41, 5, 'Matematyka', '5', 5.0, 2.0, 'K')""",
             )
+            execSQL("INSERT INTO sync_status (domain, lastSuccessAt) VALUES ('Grades', 1)")
             close()
         }
 
         val database = helper.runMigrationsAndValidate(NAME, 5, true, MIGRATION_4_5)
 
-        database.query("SELECT pupilId, pupilName FROM account").use { cursor ->
+        database.query("SELECT * FROM account").use { cursor ->
             cursor.moveToFirst()
-            assertEquals(7, cursor.getInt(0))
-            assertEquals("Jan Kowalski", cursor.getString(1))
+            fun text(name: String) = cursor.getString(cursor.getColumnIndexOrThrow(name))
+            fun int(name: String) = cursor.getInt(cursor.getColumnIndexOrThrow(name))
+            assertEquals(7, int("pupilId"))
+            assertEquals("Jan Kowalski", text("pupilName"))
+            assertEquals("SP 1", text("schoolName"))
+            assertEquals("3A", text("classDisplay"))
+            assertEquals(12, int("unitId"))
+            assertEquals("000123", text("unitSymbol"))
+            assertEquals("https://rest.example", text("restUrl"))
+            assertEquals("https://tenant.example", text("tenantUrl"))
+            assertEquals(0, int("isSample"))
+            assertEquals(99, int("constituentId"))
+            assertEquals("SP", text("schoolShort"))
+            assertEquals("Dluga 1", text("schoolAddress"))
+            assertEquals("Jana", text("schoolPatron"))
+            assertEquals(12, int("pupilNumber"))
+            assertEquals("2026-09-01", text("journalStart"))
+            assertEquals("2027-08-31", text("journalEnd"))
+            assertEquals("Anna Nowak", text("educators"))
+            assertEquals(55, int("loginId"))
+            assertEquals("Uczen", text("loginRole"))
+            assertEquals("Temat", text("schoolTopic"))
+            assertEquals("ZS 2", text("constituentName"))
+            assertEquals("Krotka 2", text("constituentAddress"))
+            assertEquals("Adama", text("constituentPatron"))
         }
         database.query("SELECT id, periodId, content, value FROM grade").use { cursor ->
             cursor.moveToFirst()
@@ -174,6 +199,19 @@ class MigrationTest {
             assertEquals("5", cursor.getString(2))
             assertEquals(5.0, cursor.getDouble(3), 0.0)
         }
+        database.query("SELECT number, isCurrent, start, end, level FROM period WHERE id = 41").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals(2, cursor.getInt(0))
+            assertEquals(1, cursor.getInt(1))
+            assertEquals("2026-09-01", cursor.getString(2))
+            assertEquals("2027-01-31", cursor.getString(3))
+            assertEquals(3, cursor.getInt(4))
+        }
+        database.query("SELECT lastSuccessAt FROM sync_status WHERE domain = 'Grades'").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals(1, cursor.getInt(0))
+        }
+        listOf("account", "grade", "period", "sync_status").forEach { assertEquals(it, 1, database.count(it)) }
         assertEquals(0, database.count("teacher"))
     }
 

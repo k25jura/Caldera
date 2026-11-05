@@ -114,7 +114,7 @@ data class SchoolInfoEntity(
     val modifiedAt: Instant?,
 )
 
-/** A teacher of the school, kept for the whole school and never for this pupil alone. [id] is the server's. */
+/** School-wide, not only this pupil's teachers. [id] is the server's. */
 @Entity(tableName = "teacher")
 data class TeacherEntity(
     @PrimaryKey val id: Int,

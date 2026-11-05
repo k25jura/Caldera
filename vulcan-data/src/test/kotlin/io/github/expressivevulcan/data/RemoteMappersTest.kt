@@ -3,6 +3,7 @@ package io.github.expressivevulcan.data
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Educator
@@ -22,7 +23,6 @@ import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
-import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.hebe.RemoteEmployee
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
