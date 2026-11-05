@@ -101,7 +101,11 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_data">Data</string>
+    <string name="settings_appearance_summary">Theme, accent, glass</string>
+    <string name="settings_sync_data">Sync and data</string>
+    <string name="settings_sync_summary">Sync on open</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

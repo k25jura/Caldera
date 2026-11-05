@@ -99,7 +99,11 @@
 
     <string name="settings_title">Налаштування</string>
     <string name="settings_appearance">Вигляд</string>
-    <string name="settings_data">Дані</string>
+    <string name="settings_appearance_summary">Тема, акцент, скло</string>
+    <string name="settings_sync_data">Синхронізація та дані</string>
+    <string name="settings_sync_summary">Синхронізація під час запуску</string>
+    <string name="settings_on">Увімкнено</string>
+    <string name="settings_off">Вимкнено</string>
     <string name="theme_system">Система</string>
     <string name="theme_light">Світла</string>
     <string name="theme_dark">Темна</string>

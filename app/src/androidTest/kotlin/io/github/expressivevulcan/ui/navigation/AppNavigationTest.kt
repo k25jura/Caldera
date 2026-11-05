@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -165,12 +166,15 @@ class AppNavigationTest {
     fun choosingALanguageKeepsTheSettingsPage() {
         openSettings()
         compose.onNodeWithText(text(R.string.settings_language)).performClick()
+        assertTitle(R.string.settings_language)
+        // The page title and the row share the name, so the row is the last one in the tree.
+        compose.onAllNodesWithText(text(R.string.settings_language)).onLast().performClick()
 
         compose.onNodeWithText(text(R.string.language_pl)).performClick()
 
-        assertTitle(R.string.settings_title)
+        assertTitle(R.string.settings_language)
         compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Ustawienia").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Język").fetchSemanticsNodes().isNotEmpty()
         }
     }
 

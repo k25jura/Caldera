@@ -1,0 +1,139 @@
+package io.github.expressivevulcan.ui.settings
+
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.expressivevulcan.ExpressiveVulcanApp
+import io.github.expressivevulcan.MainActivity
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.AppSettings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Runs on the sample pupil in the `qa` build, so the real app is untouched. Needs an unlocked phone. */
+@RunWith(AndroidJUnit4::class)
+class SettingsHomeTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val container
+        get() = ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container
+
+    private var original: AppSettings? = null
+
+    private fun text(id: Int) = compose.activity.getString(id)
+
+    private fun assertTitle(id: Int) {
+        compose.waitUntil(WAIT_MILLIS) {
+            runCatching { compose.onNodeWithTag("page_title").assertTextEquals(text(id)) }.isSuccess
+        }
+    }
+
+    @Before
+    fun loadSamplePupil() {
+        runBlocking {
+            original = container.settings.settings.first()
+            container.accountsReady.first { it }
+            container.accounts.activeRepository.value.loadSampleData()
+        }
+        openSettings()
+    }
+
+    /** The process outlives each test, so a changed setting would leak into the next one. */
+    @After
+    fun restore() {
+        runBlocking {
+            original?.let { saved -> container.settings.update { saved } }
+            container.registry.registryDao().all().forEach { container.accounts.signOut(it.id) }
+        }
+    }
+
+    private fun openSettings() {
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("JP").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("JP").performClick()
+        assertTitle(R.string.account_title)
+        compose.onNodeWithText(text(R.string.settings_title)).performClick()
+        assertTitle(R.string.settings_title)
+    }
+
+    private fun assertRow(title: Int, subtitle: String) {
+        compose.onNodeWithText(text(title)).assertExists()
+        compose.onNodeWithText(subtitle).assertExists()
+    }
+
+    @Test
+    fun homeListsFourCategories() {
+        assertRow(R.string.settings_appearance, text(R.string.settings_appearance_summary))
+        compose.onNodeWithText(text(R.string.settings_notifications)).assertExists()
+        assertRow(R.string.settings_sync_data, text(R.string.settings_sync_summary))
+        compose.onNodeWithText(text(R.string.settings_language)).assertExists()
+    }
+
+    @Test
+    fun notificationsSubtitleFollowsTheSwitch() {
+        setNotifications(false)
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.settings_off)).fetchSemanticsNodes().isNotEmpty() }
+
+        setNotifications(true)
+        // Android 13 and later hold a stored "on" back until the permission is granted, as the page does.
+        val shown = if (compose.activity.needsNotificationPermission()) R.string.settings_off else R.string.settings_on
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(shown)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun eachRowOpensItsPage() {
+        listOf(
+            R.string.settings_appearance,
+            R.string.settings_notifications,
+            R.string.settings_sync_data,
+            R.string.settings_language,
+        ).forEach { title ->
+            compose.onNodeWithText(text(title)).performClick()
+            assertTitle(title)
+            Espresso.pressBack()
+            assertTitle(R.string.settings_title)
+        }
+    }
+
+    @Test
+    fun backFromASubPageReturnsToSettings() {
+        compose.onNodeWithText(text(R.string.settings_notifications)).performClick()
+        assertTitle(R.string.settings_notifications)
+
+        Espresso.pressBack()
+        assertTitle(R.string.settings_title)
+
+        Espresso.pressBack()
+        assertTitle(R.string.account_title)
+    }
+
+    @Test
+    fun subPageSurvivesRecreation() {
+        compose.onNodeWithText(text(R.string.settings_sync_data)).performClick()
+        assertTitle(R.string.settings_sync_data)
+
+        compose.activityRule.scenario.recreate()
+
+        assertTitle(R.string.settings_sync_data)
+    }
+
+    private fun setNotifications(on: Boolean) {
+        runBlocking { container.settings.update { it.copy(notifications = it.notifications.copy(enabled = on)) } }
+    }
+
+    private companion object {
+        const val WAIT_MILLIS = 5_000L
+    }
+}

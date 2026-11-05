@@ -99,7 +99,11 @@
 
     <string name="settings_title">Ustawienia</string>
     <string name="settings_appearance">Wygląd</string>
-    <string name="settings_data">Dane</string>
+    <string name="settings_appearance_summary">Motyw, akcent, szkło</string>
+    <string name="settings_sync_data">Synchronizacja i dane</string>
+    <string name="settings_sync_summary">Synchronizacja po otwarciu</string>
+    <string name="settings_on">Włączone</string>
+    <string name="settings_off">Wyłączone</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>

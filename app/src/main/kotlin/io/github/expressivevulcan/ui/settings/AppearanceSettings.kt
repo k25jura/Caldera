@@ -1,8 +1,5 @@
 package io.github.expressivevulcan.ui.settings
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,25 +19,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.AccentColor
 import io.github.expressivevulcan.data.ThemeMode
@@ -51,7 +41,6 @@ import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.rowPosition
@@ -59,34 +48,21 @@ import io.github.expressivevulcan.ui.components.rowShape
 import io.github.expressivevulcan.ui.theme.seed
 
 @Composable
-fun SettingsScreen(
+fun AppearanceSettings(
     state: SettingsUiState,
     onEvent: (SettingsEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = state.settings
-    val context = LocalContext.current
-    val accessGranted = rememberNotificationAccess()
-    val permissionMissing = rememberNotificationPermissionMissing()
-    var permissionRefused by rememberSaveable { mutableStateOf(false) }
-    // A refusal that was fixed in system settings is no longer true once the user comes back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (!context.needsNotificationPermission()) permissionRefused = false
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionRefused = !granted
-        if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
-    }
-    SubPageScaffold(stringResource(R.string.settings_title), onBack, modifier) {
+    SubPageScaffold(stringResource(R.string.settings_appearance), onBack, modifier) {
         LazyColumn(
             contentPadding = pageContentPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item { SectionLabel(stringResource(R.string.settings_appearance)) }
             item {
-                val count = if (state.supportsGlassAndWallpaper) 5 else 3
+                val count = if (state.supportsGlassAndWallpaper) 4 else 2
                 RowGroup {
                     ThemeRow(settings.themeMode, rowPosition(0, count)) { onEvent(SettingsEvent.SetTheme(it)) }
                     if (state.supportsGlassAndWallpaper) {
@@ -108,38 +84,10 @@ fun SettingsScreen(
                     AccentRow(
                         selected = settings.accentColor,
                         enabled = !(state.supportsGlassAndWallpaper && settings.wallpaperColors),
-                        position = rowPosition(count - 2, count),
+                        position = rowPosition(count - 1, count),
                     ) { onEvent(SettingsEvent.SetAccent(it)) }
-                    LanguageRow(state.language, rowPosition(count - 1, count)) { onEvent(SettingsEvent.SetLanguage(it)) }
                 }
             }
-            item { SectionLabel(stringResource(R.string.settings_data)) }
-            item {
-                SwitchRow(
-                    icon = R.drawable.ic_sync,
-                    title = R.string.settings_sync_open,
-                    subtitle = R.string.settings_sync_open_desc,
-                    checked = settings.syncOnOpen,
-                    position = RowPosition.Only,
-                ) { onEvent(SettingsEvent.SetSyncOnOpen(it)) }
-            }
-            notificationSection(
-                settings = settings.notifications.copy(
-                    enabled = effectiveNotificationsEnabled(settings.notifications.enabled, permissionMissing),
-                ),
-                accessGranted = accessGranted,
-                permissionRefused = permissionRefused || (settings.notifications.enabled && permissionMissing),
-                onMasterChange = { on ->
-                    permissionRefused = false
-                    if (on && context.needsNotificationPermission()) {
-                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        onEvent(SettingsEvent.SetNotifications { it.copy(enabled = on) })
-                    }
-                },
-                onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
-                onOpenAccess = { openNotificationAccessSettings(context) },
-            )
         }
     }
 }
@@ -164,7 +112,7 @@ private val ThemeMode.label: Int
     }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     icon: Int,
     title: Int,
     subtitle: Int,
@@ -268,24 +216,4 @@ private val AccentColor.label: Int
         AccentColor.Green -> R.string.accent_green
         AccentColor.Teal -> R.string.accent_teal
         AccentColor.Pink -> R.string.accent_pink
-    }
-
-@Composable
-private fun LanguageRow(selected: AppLanguage, position: RowPosition, onSelect: (AppLanguage) -> Unit) {
-    DropdownRow(
-        title = stringResource(R.string.settings_language),
-        selected = selected,
-        options = AppLanguage.entries.map { DropdownOption(it, stringResource(it.label)) },
-        onSelect = onSelect,
-        position = position,
-        icon = R.drawable.ic_language,
-    )
-}
-
-private val AppLanguage.label: Int
-    get() = when (this) {
-        AppLanguage.System -> R.string.language_system
-        AppLanguage.English -> R.string.language_en
-        AppLanguage.Polish -> R.string.language_pl
-        AppLanguage.Ukrainian -> R.string.language_uk
     }

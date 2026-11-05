@@ -35,8 +35,14 @@ import io.github.expressivevulcan.ui.pairing.PairingEvent
 import io.github.expressivevulcan.ui.pairing.PairingScreen
 import io.github.expressivevulcan.ui.pairing.PairingViewModel
 import io.github.expressivevulcan.ui.settings.AboutScreen
-import io.github.expressivevulcan.ui.settings.SettingsScreen
+import io.github.expressivevulcan.ui.settings.AppearanceSettings
+import io.github.expressivevulcan.ui.settings.LanguageSettings
+import io.github.expressivevulcan.ui.settings.NotificationsSettings
+import io.github.expressivevulcan.ui.settings.SettingsEvent
+import io.github.expressivevulcan.ui.settings.SettingsHome
+import io.github.expressivevulcan.ui.settings.SettingsUiState
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
+import io.github.expressivevulcan.ui.settings.SyncSettings
 import kotlinx.coroutines.flow.drop
 import kotlinx.serialization.Serializable
 
@@ -50,6 +56,18 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object Settings : Route
+
+    @Serializable
+    data object SettingsAppearance : Route
+
+    @Serializable
+    data object SettingsNotifications : Route
+
+    @Serializable
+    data object SettingsSync : Route
+
+    @Serializable
+    data object SettingsLanguage : Route
 
     @Serializable
     data object About : Route
@@ -208,11 +226,24 @@ private fun SignedInStack(
                     }
                 }
                 entry<Route.Settings> {
-                    val settings: SettingsViewModel = viewModel(
-                        factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } },
-                    )
-                    val settingsState by settings.state.collectAsStateWithLifecycle()
-                    SettingsScreen(settingsState, settings::onEvent, onBack = { backStack.popIfNotRoot() })
+                    val (settingsState, _) = settingsViewModel(container)
+                    SettingsHome(settingsState, onOpen = { backStack.pushIfNew(it) }, onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.SettingsAppearance> {
+                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                    AppearanceSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.SettingsNotifications> {
+                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                    NotificationsSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.SettingsSync> {
+                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                    SyncSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+                }
+                entry<Route.SettingsLanguage> {
+                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                    LanguageSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
                 }
                 entry<Route.About> {
                     AboutScreen(onBack = { backStack.popIfNotRoot() })
@@ -226,4 +257,17 @@ private fun SignedInStack(
             },
         )
     }
+}
+
+/**
+ * One store for the home page and the four pages under it, so a language picked on one is what the
+ * home row shows. The ViewModel lives in the activity's store, like every other one here.
+ */
+@Composable
+private fun settingsViewModel(container: AppContainer): Pair<SettingsUiState, (SettingsEvent) -> Unit> {
+    val settings: SettingsViewModel = viewModel(
+        factory = viewModelFactory { initializer { SettingsViewModel(container.settings) } },
+    )
+    val state by settings.state.collectAsStateWithLifecycle()
+    return state to settings::onEvent
 }

@@ -6,7 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -15,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,6 +47,8 @@ import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
+import io.github.expressivevulcan.ui.components.SubPageScaffold
+import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.rowPosition
 
 /** Only Android 13 and later make the app ask before it may post. */
@@ -82,6 +90,54 @@ fun rememberNotificationPermissionMissing(): Boolean {
 /** Opens Android's own page, where the user grants or revokes the access. */
 fun openNotificationAccessSettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** The permission launcher and the access checks live here, so the page decides what Android allows. */
+@Composable
+fun NotificationsSettings(
+    state: SettingsUiState,
+    onEvent: (SettingsEvent) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = state.settings
+    val context = LocalContext.current
+    val accessGranted = rememberNotificationAccess()
+    val permissionMissing = rememberNotificationPermissionMissing()
+    var permissionRefused by rememberSaveable { mutableStateOf(false) }
+    // A refusal that was fixed in system settings is no longer true once the user comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!context.needsNotificationPermission()) permissionRefused = false
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionRefused = !granted
+        if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
+    }
+    SubPageScaffold(stringResource(R.string.settings_notifications), onBack, modifier) {
+        LazyColumn(
+            contentPadding = pageContentPadding(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            notificationSection(
+                settings = settings.notifications.copy(
+                    enabled = effectiveNotificationsEnabled(settings.notifications.enabled, permissionMissing),
+                ),
+                accessGranted = accessGranted,
+                permissionRefused = permissionRefused || (settings.notifications.enabled && permissionMissing),
+                onMasterChange = { on ->
+                    permissionRefused = false
+                    if (on && context.needsNotificationPermission()) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onEvent(SettingsEvent.SetNotifications { it.copy(enabled = on) })
+                    }
+                },
+                onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
+                onOpenAccess = { openNotificationAccessSettings(context) },
+            )
+        }
+    }
 }
 
 /**
