@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.navigation
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,7 +14,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,11 +30,17 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.expressivevulcan.AppContainer
+import io.github.expressivevulcan.R
 import io.github.expressivevulcan.notifications.OpenRequest
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
+import io.github.expressivevulcan.ui.account.CROP_PREVIEW_SIDE
+import io.github.expressivevulcan.ui.account.CropFrame
+import io.github.expressivevulcan.ui.account.CropImage
+import io.github.expressivevulcan.ui.account.CropScreen
 import io.github.expressivevulcan.ui.account.SchoolInfoScreen
+import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeViewModel
 import io.github.expressivevulcan.ui.teachers.TeachersScreen
@@ -82,6 +93,10 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object AddAccount : Route
+
+    /** The photo just chosen for the account picture, as the picker's Uri in text. */
+    @Serializable
+    data class CropPicture(val uri: String) : Route
 }
 
 /**
@@ -232,6 +247,7 @@ private fun SignedInStack(
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                             onBack = { backStack.popIfNotRoot() },
                             pictureFailures = home.pictureFailures,
+                            onCropPicture = { backStack.pushIfNew(Route.CropPicture(it)) },
                         )
                     }
                 }
@@ -264,12 +280,42 @@ private fun SignedInStack(
                 entry<Route.Teachers> {
                     TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() })
                 }
+                entry<Route.CropPicture> { route ->
+                    CropPage(
+                        container,
+                        route,
+                        // Removing the route answers once, so a second tap while the page leaves does nothing.
+                        onSave = { frame -> if (backStack.remove(route)) home.onEvent(HomeEvent.ChoosePicture(route.uri.toUri(), frame)) },
+                        onCancel = { backStack.remove(route) },
+                    )
+                }
                 entry<Route.AddAccount> {
                     PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })
                 }
             },
         )
     }
+}
+
+/**
+ * Reads the photo straight away, while the picker's grant is fresh. One that can't be read leaves
+ * with the same message a failed save gives, and the current picture stays.
+ */
+@Composable
+private fun CropPage(container: AppContainer, route: Route.CropPicture, onSave: (CropFrame) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val image by produceState<CropImage?>(null, route.uri) {
+        val uri = route.uri.toUri()
+        val size = container.avatars.uprightSize(uri)
+        val preview = size?.let { container.avatars.preview(uri, CROP_PREVIEW_SIDE) }
+        if (size == null || preview == null) {
+            Toast.makeText(context, R.string.account_picture_failed, Toast.LENGTH_SHORT).show()
+            onCancel()
+        } else {
+            value = CropImage(preview.asImageBitmap(), size.width, size.height)
+        }
+    }
+    CropScreen(image, onSave, onCancel)
 }
 
 /**

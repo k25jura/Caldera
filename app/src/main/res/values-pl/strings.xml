@@ -61,6 +61,7 @@
     <string name="action_sign_out">Wyloguj się</string>
     <string name="action_leave_sample">Zamknij przykładowe dane</string>
     <string name="action_cancel">Anuluj</string>
+    <string name="action_save">Zapisz</string>
 
     <string name="sign_out_title">Wylogować się?</string>
     <string name="sign_out_body">Konto: %1$s. Spowoduje to usunięcie danych zapisanych dla tego konta na tym telefonie. Jeśli żadne inne konto tutaj nie korzysta z tego samego loginu, usunięty zostanie też klucz tego urządzenia i do ponownego połączenia potrzebny będzie nowy token.</string>
@@ -99,6 +100,8 @@
     <string name="teachers_none">Brak nauczycieli do pokazania</string>
     <string name="action_sign_out_account">Wyloguj się z tego konta</string>
     <string name="account_picture_failed">Nie udało się użyć tego zdjęcia. Obecne zostaje.</string>
+    <string name="crop_title">Przytnij zdjęcie</string>
+    <string name="crop_hint">Przesuń i rozsuń palce, aby dopasować zdjęcie do koła</string>
 
     <string name="settings_title">Ustawienia</string>
     <string name="settings_appearance">Wygląd</string>

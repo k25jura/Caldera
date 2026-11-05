@@ -63,6 +63,7 @@
     <string name="action_sign_out">Sign out</string>
     <string name="action_leave_sample">Leave sample data</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
 
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_body">Account: %1$s. This deletes the data saved for this account on this phone. If no other account here uses the same login, this device\'s key goes too and you\'ll need a new token to connect again.</string>
@@ -101,6 +102,8 @@
     <string name="teachers_none">No teachers to show</string>
     <string name="action_sign_out_account">Sign out of this account</string>
     <string name="account_picture_failed">That picture could not be used. The current one stays.</string>
+    <string name="crop_title">Crop picture</string>
+    <string name="crop_hint">Drag and pinch to fit the picture in the circle</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

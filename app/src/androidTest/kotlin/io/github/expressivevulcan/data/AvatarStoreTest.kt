@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.expressivevulcan.ui.account.CropFrame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,15 +46,15 @@ class AvatarStoreTest {
         File(context.filesDir, "avatars").listFiles { f -> f.name.startsWith(id) }?.forEach { it.delete() }
     }
 
-    /** Top half red, bottom half blue. */
-    private fun picture(name: String, width: Int, height: Int, png: Boolean = true): File {
+    /** Top half red, bottom half blue, or left and right with [sideways]. */
+    private fun picture(name: String, width: Int, height: Int, png: Boolean = true, sideways: Boolean = false): File {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint()
         paint.color = Color.RED
-        canvas.drawRect(0f, 0f, width.toFloat(), height / 2f, paint)
+        if (sideways) canvas.drawRect(0f, 0f, width / 2f, height.toFloat(), paint) else canvas.drawRect(0f, 0f, width.toFloat(), height / 2f, paint)
         paint.color = Color.BLUE
-        canvas.drawRect(0f, height / 2f, width.toFloat(), height.toFloat(), paint)
+        if (sideways) canvas.drawRect(width / 2f, 0f, width.toFloat(), height.toFloat(), paint) else canvas.drawRect(0f, height / 2f, width.toFloat(), height.toFloat(), paint)
         val file = File(sources, name)
         file.outputStream().use { bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 100, it) }
         return file
@@ -70,6 +71,72 @@ class AvatarStoreTest {
         assertEquals(512, bitmap.height)
         assertTrue(path.contains("avatars"))
         assertTrue(path.endsWith(".jpg"))
+    }
+
+    @Test
+    fun saveWithAFrameStoresThatArea() = runBlocking {
+        val source = Uri.fromFile(picture("halves.png", 1000, 600, sideways = true))
+
+        val bitmap = decode(store.save(id, source, CropFrame(centerX = 750f, centerY = 300f, radius = 200f))!!)
+
+        assertEquals(512, bitmap.width)
+        assertEquals(512, bitmap.height)
+        val centre = bitmap.getPixel(256, 256)
+        assertTrue("centre should be blue", Color.blue(centre) > 150 && Color.red(centre) < 100)
+        // The circle sits wholly in the blue half, so even its left edge is blue.
+        val edge = bitmap.getPixel(8, 256)
+        assertTrue("left edge should be blue", Color.blue(edge) > 150 && Color.red(edge) < 100)
+    }
+
+    @Test
+    fun noFrameKeepsTheCentreCrop() = runBlocking {
+        val bitmap = decode(store.save(id, Uri.fromFile(picture("halves.png", 1000, 600, sideways = true)), null)!!)
+
+        val left = bitmap.getPixel(100, 256)
+        val right = bitmap.getPixel(412, 256)
+        assertTrue("left should be red", Color.red(left) > 150 && Color.blue(left) < 100)
+        assertTrue("right should be blue", Color.blue(right) > 150 && Color.red(right) < 100)
+    }
+
+    @Test
+    fun aFrameIsReadInUprightPixels() = runBlocking {
+        val file = picture("turned.jpg", 400, 200, png = false)
+        // Upright, the picture is 200 wide and 400 tall with red on the right: a frame low and right is red.
+        ExifInterface(file.path).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+
+        val bitmap = decode(store.save(id, Uri.fromFile(file), CropFrame(centerX = 150f, centerY = 300f, radius = 40f))!!)
+
+        val centre = bitmap.getPixel(256, 256)
+        assertTrue("centre should be red", Color.red(centre) > 150 && Color.blue(centre) < 100)
+    }
+
+    @Test
+    fun previewIsUprightAndSampled() = runBlocking {
+        val file = picture("turned.jpg", 4000, 2000, png = false)
+        ExifInterface(file.path).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            saveAttributes()
+        }
+        val source = Uri.fromFile(file)
+
+        val preview = store.preview(source, maxSide = 1024)!!
+        val size = store.uprightSize(source)!!
+
+        assertEquals(2000, size.width)
+        assertEquals(4000, size.height)
+        assertTrue(preview.height <= 1024)
+        assertTrue("upright, so taller than wide", preview.height > preview.width)
+    }
+
+    @Test
+    fun previewOfJunkIsNull() = runBlocking {
+        val junk = Uri.fromFile(File(sources, "junk.png").apply { writeText("not a picture") })
+
+        assertNull(store.preview(junk, maxSide = 1024))
+        assertNull(store.uprightSize(junk))
     }
 
     @Test

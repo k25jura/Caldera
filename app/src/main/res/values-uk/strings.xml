@@ -61,6 +61,7 @@
     <string name="action_sign_out">Вийти</string>
     <string name="action_leave_sample">Закрити приклад даних</string>
     <string name="action_cancel">Скасувати</string>
+    <string name="action_save">Зберегти</string>
 
     <string name="sign_out_title">Вийти?</string>
     <string name="sign_out_body">Обліковий запис: %1$s. Це видалить дані, збережені для цього облікового запису на цьому телефоні. Якщо жоден інший обліковий запис тут не використовує той самий логін, ключ цього пристрою також буде видалено, і для повторного підключення знадобиться новий токен.</string>
@@ -99,6 +100,8 @@
     <string name="teachers_none">Немає вчителів для показу</string>
     <string name="action_sign_out_account">Вийти з цього облікового запису</string>
     <string name="account_picture_failed">Не вдалося використати це фото. Поточне залишається.</string>
+    <string name="crop_title">Обрізати фото</string>
+    <string name="crop_hint">Перетягніть і зведіть пальці, щоб умістити фото в коло</string>
 
     <string name="settings_title">Налаштування</string>
     <string name="settings_appearance">Вигляд</string>
