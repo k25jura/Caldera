@@ -28,8 +28,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Two full-screen pages that count their taps. The pop slides slowly and fades fast, like the app's,
- * so the test can tap while the leaving page is fading, and again once it has faded but still slides.
+ * Full-screen pages that count their taps. Push and pop slide and fade like the app's, only with a slow
+ * slide and a fast fade, so the test can tap while the leaving page fades, and again once it has faded.
  */
 @RunWith(AndroidJUnit4::class)
 class LeavingPageTest {
@@ -50,7 +50,7 @@ class LeavingPageTest {
                 backStack = backStack,
                 onBack = { backStack.removeAt(backStack.lastIndex) },
                 entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(fade)),
-                transitionSpec = { slideInHorizontally(slide) togetherWith (slideOutHorizontally(slide) + fadeOut(fade)) },
+                transitionSpec = { (slideInHorizontally(slide) { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { -it / 8 } + fadeOut(fade)) },
                 popTransitionSpec = { (slideInHorizontally(slide) { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { it / 4 } + fadeOut(fade)) },
                 entryProvider = { key ->
                     NavEntry(key) { Box(Modifier.fillMaxSize().clickable { taps[key] = taps.getValue(key) + 1 }) }
@@ -100,13 +100,28 @@ class LeavingPageTest {
         assertTaps(under = 1, leaving = 0)
     }
 
-    /** Going forward, the entering page is on top from the start, so a tap mid-transition opens nothing behind it. */
-    @Test
-    fun aTapDuringAPushReachesTheEnteringPage() {
-        setPages()
+    private fun pushAndWait(millis: Long) {
         compose.runOnIdle { backStack.add("next") }
         compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(FADE_MILLIS / 4L)
+        compose.mainClock.advanceTimeBy(millis)
+    }
+
+    /**
+     * Going forward the entering page is on top, but it slides in from the right, so where it does not
+     * cover yet the leaving page is still under the finger. That page must not react, whatever is there.
+     */
+    @Test
+    fun aTapDuringAPushNeverReachesTheLeavingPage() {
+        setPages()
+        pushAndWait(FADE_MILLIS / 4L)
+        tapMiddle()
+        compose.runOnIdle { assertEquals("leaving", 0, taps.getValue("leaving")) }
+    }
+
+    @Test
+    fun aTapOnceThePushHasFadedTheLeavingPageReachesTheEnteringPage() {
+        setPages()
+        pushAndWait(FADE_MILLIS * 3L)
         tapMiddle()
         compose.runOnIdle {
             assertEquals("next", 1, taps.getValue("next"))
