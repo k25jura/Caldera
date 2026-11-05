@@ -136,6 +136,7 @@
     <string name="notify_master">Notify me</string>
     <string name="notify_master_desc">Check for new items in the background</string>
     <string name="notify_permission_refused">Android is blocking notifications for this app, so this stays off. Allow them in the system settings for the app, then try again.</string>
+    <string name="notify_what">What to notify</string>
     <string name="notify_interval">Check every</string>
     <string name="notify_interval_minutes">%1$d min</string>
     <string name="notify_grades">New grades</string>
@@ -147,6 +148,8 @@
     <string name="notify_dismiss">Dismiss VULCAN\'s notification</string>
     <string name="notify_dismiss_desc">Remove it once this app has shown its own</string>
     <string name="notify_dismiss_needs_watch">Turn on watching first</string>
+    <string name="notify_vulcan_app">VULCAN app</string>
+    <string name="notify_access_needed">Notification access is needed</string>
     <string name="notify_access">Notification access</string>
     <string name="notify_access_granted">Granted. Tap to review it in Android\'s settings</string>
     <string name="notify_access_missing">Not granted. Tap to open Android\'s settings</string>

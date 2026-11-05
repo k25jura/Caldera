@@ -131,6 +131,7 @@
     <string name="notify_master">Сповіщати мене</string>
     <string name="notify_master_desc">Перевіряти новини у фоновому режимі</string>
     <string name="notify_permission_refused">Android блокує сповіщення від цього застосунку, тому перемикач залишається вимкненим. Дозвольте їх у системних налаштуваннях застосунку та спробуйте ще раз.</string>
+    <string name="notify_what">Про що сповіщати</string>
     <string name="notify_interval">Перевіряти кожні</string>
     <string name="notify_interval_minutes">%1$d хв</string>
     <string name="notify_grades">Нові оцінки</string>
@@ -142,6 +143,8 @@
     <string name="notify_dismiss">Прибирати сповіщення VULCAN</string>
     <string name="notify_dismiss_desc">Прибрати його, щойно цей застосунок покаже власне</string>
     <string name="notify_dismiss_needs_watch">Спершу ввімкніть стеження</string>
+    <string name="notify_vulcan_app">Застосунок VULCAN</string>
+    <string name="notify_access_needed">Потрібен доступ до сповіщень</string>
     <string name="notify_access">Доступ до сповіщень</string>
     <string name="notify_access_granted">Надано. Торкніться, щоб переглянути в налаштуваннях Android</string>
     <string name="notify_access_missing">Не надано. Торкніться, щоб відкрити налаштування Android</string>

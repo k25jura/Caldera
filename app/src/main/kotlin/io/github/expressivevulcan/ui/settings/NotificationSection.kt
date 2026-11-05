@@ -8,6 +8,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -44,6 +48,7 @@ import io.github.expressivevulcan.ui.components.DropdownOption
 import io.github.expressivevulcan.ui.components.DropdownRow
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
@@ -58,6 +63,15 @@ fun needsNotificationPermission(sdk: Int, granted: Boolean): Boolean =
 /** A stored "on" does not count while Android blocks posting; the stored value is left for a later re-grant. */
 fun effectiveNotificationsEnabled(enabled: Boolean, permissionMissing: Boolean): Boolean =
     enabled && !permissionMissing
+
+/** Which greyed-out rows are live: the interval and categories follow the master switch, dismiss follows watching. */
+data class RowsEnabled(val interval: Boolean, val categories: Boolean, val dismiss: Boolean)
+
+fun notificationRowsEnabled(settings: NotificationSettings): RowsEnabled =
+    RowsEnabled(interval = settings.enabled, categories = settings.enabled, dismiss = settings.watchVulcan)
+
+/** Watching only counts while Android grants the access; the stored value is left for a later grant. */
+fun watchSwitchOn(stored: Boolean, accessGranted: Boolean): Boolean = stored && accessGranted
 
 fun Context.needsNotificationPermission(): Boolean =
     needsNotificationPermission(
@@ -105,6 +119,14 @@ fun NotificationsSettings(
     val accessGranted = rememberNotificationAccess()
     val permissionMissing = rememberNotificationPermissionMissing()
     var permissionRefused by rememberSaveable { mutableStateOf(false) }
+    // Set when the user turned watching on and was sent to Android's access page.
+    var watchRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(accessGranted, watchRequested) {
+        if (watchRequested && accessGranted) {
+            watchRequested = false
+            onEvent(SettingsEvent.SetNotifications { it.copy(watchVulcan = true) })
+        }
+    }
     // A refusal that was fixed in system settings is no longer true once the user comes back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (!context.needsNotificationPermission()) permissionRefused = false
@@ -135,6 +157,11 @@ fun NotificationsSettings(
                 },
                 onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
                 onOpenAccess = { openNotificationAccessSettings(context) },
+                accessNeeded = watchRequested && !accessGranted,
+                onWatchWithoutAccess = {
+                    watchRequested = true
+                    openNotificationAccessSettings(context)
+                },
             )
         }
     }
@@ -142,7 +169,8 @@ fun NotificationsSettings(
 
 /**
  * The master switch only reports what the user chose; whether Android lets it turn on is decided by
- * the caller, which sets [permissionRefused] when it did not.
+ * the caller, which sets [permissionRefused] when it did not. Turning watching on without
+ * [accessGranted] stores nothing and calls [onWatchWithoutAccess]; [accessNeeded] adds the line under it.
  */
 fun LazyListScope.notificationSection(
     settings: NotificationSettings,
@@ -151,22 +179,24 @@ fun LazyListScope.notificationSection(
     onMasterChange: (Boolean) -> Unit,
     onChange: ((NotificationSettings) -> NotificationSettings) -> Unit,
     onOpenAccess: () -> Unit,
+    accessNeeded: Boolean = false,
+    onWatchWithoutAccess: () -> Unit = onOpenAccess,
 ) {
-    item { SectionLabel(stringResource(R.string.settings_notifications)) }
+    val watching = watchSwitchOn(settings.watchVulcan, accessGranted)
+    val live = notificationRowsEnabled(settings.copy(watchVulcan = watching))
     item {
         RowGroup {
-            NotificationSwitchRow(R.string.notify_master, R.string.notify_master_desc, settings.enabled, rowPosition(0, 6), onChange = onMasterChange)
+            NotificationSwitchRow(R.string.notify_master, R.string.notify_master_desc, settings.enabled, rowPosition(0, 2), icon = R.drawable.ic_notifications, onChange = onMasterChange)
             DropdownRow(
                 title = stringResource(R.string.notify_interval),
                 selected = settings.intervalMinutes,
                 options = NOTIFICATION_INTERVALS.map { DropdownOption(it, stringResource(R.string.notify_interval_minutes, it)) },
                 onSelect = { minutes -> onChange { it.copy(intervalMinutes = minutes) } },
-                position = rowPosition(1, 6),
+                position = rowPosition(1, 2),
+                icon = R.drawable.ic_schedule,
+                enabled = live.interval,
+                modifier = Modifier.dimmed(live.interval),
             )
-            NotificationSwitchRow(R.string.notify_grades, null, settings.grades, rowPosition(2, 6)) { on -> onChange { it.copy(grades = on) } }
-            NotificationSwitchRow(R.string.notify_tests, null, settings.tests, rowPosition(3, 6)) { on -> onChange { it.copy(tests = on) } }
-            NotificationSwitchRow(R.string.notify_absences, null, settings.absences, rowPosition(4, 6)) { on -> onChange { it.copy(absences = on) } }
-            NotificationSwitchRow(R.string.notify_timetable, null, settings.timetable, rowPosition(5, 6)) { on -> onChange { it.copy(timetable = on) } }
         }
     }
     if (permissionRefused) {
@@ -179,18 +209,34 @@ fun LazyListScope.notificationSection(
             )
         }
     }
+    item { SectionLabel(stringResource(R.string.notify_what)) }
+    item {
+        RowGroup {
+            NotificationSwitchRow(R.string.notify_grades, null, settings.grades, rowPosition(0, 4), live.categories, R.drawable.ic_star) { on -> onChange { it.copy(grades = on) } }
+            NotificationSwitchRow(R.string.notify_tests, null, settings.tests, rowPosition(1, 4), live.categories, R.drawable.ic_assignment) { on -> onChange { it.copy(tests = on) } }
+            NotificationSwitchRow(R.string.notify_absences, null, settings.absences, rowPosition(2, 4), live.categories, R.drawable.ic_event_busy) { on -> onChange { it.copy(absences = on) } }
+            NotificationSwitchRow(R.string.notify_timetable, null, settings.timetable, rowPosition(3, 4), live.categories, R.drawable.ic_calendar_month) { on -> onChange { it.copy(timetable = on) } }
+        }
+    }
+    item { SectionLabel(stringResource(R.string.notify_vulcan_app)) }
     item {
         // Watching is not tied to the master switch: with the switch off, nothing is synced or posted anyway.
         RowGroup {
-            NotificationSwitchRow(R.string.notify_watch, R.string.notify_watch_desc, settings.watchVulcan, rowPosition(0, 3)) { on ->
-                onChange { it.copy(watchVulcan = on, dismissVulcan = it.dismissVulcan && on) }
+            NotificationSwitchRow(
+                title = R.string.notify_watch,
+                subtitle = R.string.notify_watch_desc,
+                checked = watching,
+                position = rowPosition(0, 3),
+                statusLine = if (accessNeeded) R.string.notify_access_needed else null,
+            ) { on ->
+                if (on && !accessGranted) onWatchWithoutAccess() else onChange { it.copy(watchVulcan = on, dismissVulcan = it.dismissVulcan && on) }
             }
             NotificationSwitchRow(
                 title = R.string.notify_dismiss,
-                subtitle = if (settings.watchVulcan) R.string.notify_dismiss_desc else R.string.notify_dismiss_needs_watch,
+                subtitle = if (watching) R.string.notify_dismiss_desc else R.string.notify_dismiss_needs_watch,
                 checked = settings.dismissVulcan,
                 position = rowPosition(1, 3),
-                enabled = settings.watchVulcan,
+                enabled = live.dismiss,
             ) { on -> onChange { it.copy(dismissVulcan = on) } }
             GroupRow(
                 position = rowPosition(2, 3),
@@ -209,6 +255,8 @@ private fun NotificationSwitchRow(
     checked: Boolean,
     position: RowPosition,
     enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    statusLine: Int? = null,
     onChange: (Boolean) -> Unit,
 ) {
     GroupRow(
@@ -216,16 +264,27 @@ private fun NotificationSwitchRow(
         onClick = if (enabled) ({ onChange(!checked) }) else null,
         title = stringResource(title),
         subtitle = subtitle?.let { stringResource(it) },
+        statusLine = statusLine?.let { stringResource(it) },
+        leading = icon?.let { { RowIcon(it, Modifier.testTag(NOTIFY_ICON_TAG)) } },
         trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         indicator = RowIndicator.None,
         modifier = Modifier
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .dimmed(enabled)
             .semantics(mergeDescendants = true) {
                 role = Role.Switch
                 toggleableState = ToggleableState(checked)
-                if (!enabled) disabled()
             },
     )
 }
+
+/** Draws a row at reduced alpha while [enabled] is false, and has TalkBack read it as disabled. */
+@Composable
+private fun Modifier.dimmed(enabled: Boolean): Modifier {
+    val alpha by animateFloatAsState(if (enabled) 1f else DISABLED_ALPHA, MaterialTheme.motionScheme.defaultEffectsSpec())
+    return alpha(alpha).semantics { if (!enabled) disabled() }
+}
+
+/** Marks the leading icons so a device test can count them. */
+const val NOTIFY_ICON_TAG = "notify_row_icon"
 
 private const val DISABLED_ALPHA = 0.6f

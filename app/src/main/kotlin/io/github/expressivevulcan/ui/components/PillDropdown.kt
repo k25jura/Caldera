@@ -49,13 +49,14 @@ fun <T> DropdownRow(
     position: RowPosition,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
+    enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
 
     GroupRow(
         position = position,
-        onClick = { open = true },
+        onClick = if (enabled) ({ open = true }) else null,
         indicator = RowIndicator.None,
         title = title,
         leading = icon?.let { { RowIcon(it) } },
@@ -63,7 +64,7 @@ fun <T> DropdownRow(
             ValuePill(
                 value = options.firstOrNull { it.value == selected }?.label.orEmpty(),
                 open = open,
-                onOpenChange = { open = it },
+                onOpenChange = { if (enabled) open = it },
                 modifier = Modifier.onGloballyPositioned { anchor = it.boundsInRoot() },
             )
         },

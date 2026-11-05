@@ -1,6 +1,8 @@
 package io.github.expressivevulcan.ui.settings
 
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -84,12 +86,18 @@ class SettingsHomeTest {
     @Test
     fun notificationsSubtitleFollowsTheSwitch() {
         setNotifications(false)
-        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.settings_off)).fetchSemanticsNodes().isNotEmpty() }
+        waitForNotificationsSubtitle(R.string.settings_off)
 
         setNotifications(true)
         // Android 13 and later hold a stored "on" back until the permission is granted, as the page does.
         val shown = if (compose.activity.needsNotificationPermission()) R.string.settings_off else R.string.settings_on
-        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(shown)).fetchSemanticsNodes().isNotEmpty() }
+        waitForNotificationsSubtitle(shown)
+    }
+
+    /** The Sync row also says "Off", so the subtitle is looked up on the Notifications row alone. */
+    private fun waitForNotificationsSubtitle(subtitle: Int) {
+        val row: SemanticsMatcher = hasText(text(R.string.settings_notifications)) and hasText(text(subtitle))
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
