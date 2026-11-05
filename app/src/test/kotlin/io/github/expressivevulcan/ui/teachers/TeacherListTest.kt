@@ -92,4 +92,59 @@ class TeacherListTest {
         val lists = teacherLists(listOf(taught(1, "Anna Nowak", "Historia")), emptyList(), listOf(staff(1, "Ewa Łuk")))
         assertEquals(lists, lists.search("  "))
     }
+
+    @Test
+    fun oneStaffMemberReachedByTwoSpellingsIsOneRow() {
+        val lists = teacherLists(
+            lessons = listOf(taught(1, "Anna Nowak", "Historia"), taught(2, "Nowak Anna Maria", "WOS")),
+            grades = emptyList(),
+            staff = listOf(staff(1, "Nowak Anna Maria", "Nauczyciel", name = "Anna", surname = "Nowak")),
+        )
+        assertEquals(listOf(TeacherRow("Nowak Anna Maria", listOf("Historia", "WOS"), "Nauczyciel")), lists.yours)
+        assertEquals(emptyList<TeacherRow>(), lists.others)
+    }
+
+    @Test
+    fun matchedRowsSortBySurnameFieldAndUnmatchedByLastWord() {
+        val lists = teacherLists(
+            lessons = listOf(taught(1, "Nowak Anna", "Historia"), taught(2, "Jan Kos", "Fizyka"), taught(3, "Ewa Zet", "Chemia")),
+            grades = emptyList(),
+            staff = listOf(staff(1, "Nowak Anna", name = "Anna", surname = "Nowak")),
+        )
+        assertEquals(listOf("Jan Kos", "Nowak Anna", "Ewa Zet"), lists.yours.map { it.name })
+    }
+
+    @Test
+    fun subjectsMergeAndSortIgnoringCaseAndDiacritics() {
+        val lists = teacherLists(
+            listOf(taught(1, "Anna Nowak", "Żywienie"), taught(2, "Anna Nowak", "Fizyka"), taught(3, "Anna Nowak", "fizyka"), taught(4, "Anna Nowak", "Zoologia")),
+            emptyList(),
+            emptyList(),
+        )
+        assertEquals(listOf("Fizyka", "Zoologia", "Żywienie"), lists.yours.single().subjects)
+    }
+
+    @Test
+    fun threeWordNameMatchesInAnyOrder() {
+        val lists = teacherLists(listOf(taught(1, "Anna Maria Nowak", "Historia")), emptyList(), listOf(staff(1, "Nowak Maria Anna", "Dyrektor")))
+        assertEquals(listOf(TeacherRow("Nowak Maria Anna", listOf("Historia"), "Dyrektor")), lists.yours)
+    }
+
+    @Test
+    fun searchCanMatchInBothLists() {
+        val lists = teacherLists(listOf(taught(1, "Anna Nowak", "Historia")), emptyList(), listOf(staff(1, "Adam Nowicki")))
+        val found = lists.search("now")
+        assertEquals(listOf("Anna Nowak"), found.yours.map { it.name })
+        assertEquals(listOf("Adam Nowicki"), found.others.map { it.name })
+    }
+
+    @Test
+    fun searchWordsMayMatchANameAndASubject() {
+        val lists = teacherLists(
+            listOf(taught(1, "Anna Nowak", "Język polski"), taught(2, "Jan Kos", "Język polski")),
+            emptyList(),
+            emptyList(),
+        )
+        assertEquals(listOf("Anna Nowak"), lists.search("nowak jezyk").yours.map { it.name })
+    }
 }

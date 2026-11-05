@@ -14,8 +14,9 @@ data class TeacherLists(val yours: List<TeacherRow>, val others: List<TeacherRow
 
 /**
  * Teachers named on [lessons] and [grades] come first with their subjects. A name is matched to [staff]
- * as text through [nameKey], so "Nowak Anna" and "Anna Nowak" are one teacher. Staff nobody here names
- * are [TeacherLists.others]. Both lists are sorted by surname.
+ * as text through [nameKey], so "Nowak Anna" and "Anna Nowak" are one teacher, and every spelling of
+ * one staff member joins a single row. Staff nobody here names are [TeacherLists.others]. Both lists
+ * are sorted by surname, the staff's own field when there is one, else the last word of the name.
  */
 fun teacherLists(
     lessons: List<LessonEntity>,
@@ -23,44 +24,41 @@ fun teacherLists(
     staff: List<TeacherEntity>,
 ): TeacherLists {
     val named = LinkedHashMap<String, String>()
-    val subjects = HashMap<String, MutableSet<String>>()
+    val subjects = HashMap<String, MutableMap<String, String>>()
     fun note(teacher: String?, subject: String?) {
         val name = teacher?.collapsed().orEmpty()
         if (name.isEmpty()) return
         val key = nameKey(name)
         named.getOrPut(key) { name }
         val subjectName = subject?.collapsed().orEmpty()
-        if (subjectName.isNotEmpty()) subjects.getOrPut(key) { mutableSetOf() }.add(subjectName)
+        if (subjectName.isNotEmpty()) subjects.getOrPut(key) { mutableMapOf() }.putIfAbsent(plain(subjectName), subjectName)
     }
     lessons.forEach { note(it.teacherName, it.subjectName) }
     grades.forEach { note(it.teacherName, it.subjectName) }
 
-    val school = LinkedHashMap<String, TeacherRow>()
+    val school = LinkedHashMap<String, Listed>()
     val alias = HashMap<String, String>()
     for (member in staff) {
-        val display = member.displayName?.collapsed().orEmpty().ifEmpty {
-            listOfNotNull(member.name, member.surname).joinToString(" ").collapsed()
-        }
+        val parts = listOfNotNull(member.name, member.surname).joinToString(" ").collapsed()
+        val display = member.displayName?.collapsed().orEmpty().ifEmpty { parts }
         if (display.isEmpty()) continue
         val key = nameKey(display)
-        school.getOrPut(key) { TeacherRow(display, emptyList(), member.description?.trim()?.ifEmpty { null }) }
+        val role = member.description?.trim()?.ifEmpty { null }
+        school.getOrPut(key) { Listed(display, role, member.surname?.collapsed()?.ifEmpty { null }, emptyMap()) }
         // The display name can differ from name and surname, so either one finds the member.
-        val parts = listOfNotNull(member.name, member.surname).joinToString(" ").collapsed()
         if (parts.isNotEmpty()) alias.putIfAbsent(nameKey(parts), key)
     }
     fun staffKey(key: String): String? = if (key in school) key else alias[key]
 
-    val yours = named.map { (key, lessonName) ->
-        val found = staffKey(key)?.let { school[it] }
-        TeacherRow(
-            name = found?.name ?: lessonName,
-            subjects = subjects[key].orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
-            role = found?.role,
-        )
+    val yours = LinkedHashMap<String, Listed>()
+    for ((key, lessonName) in named) {
+        val found = staffKey(key)
+        val group = found ?: key
+        val base = yours[group] ?: (found?.let { school.getValue(it) } ?: Listed(lessonName, null, null, emptyMap()))
+        yours[group] = base.copy(subjects = base.subjects + subjects[key].orEmpty())
     }
-    val taken = named.keys.mapNotNull { staffKey(it) }.toSet()
-    val others = school.filterKeys { it !in taken }.values.toList()
-    return TeacherLists(yours.sortedBySurname(), others.sortedBySurname())
+    val others = school.filterKeys { it !in yours }.values
+    return TeacherLists(yours.values.sortedBySurname(), others.sortedBySurname())
 }
 
 /** Keeps the rows whose name or subjects contain every word of [query], ignoring case and diacritics. */
@@ -81,13 +79,21 @@ fun TeacherLists.search(query: String): TeacherLists {
 fun nameKey(name: String): String =
     plain(name).split(' ').filter { it.isNotEmpty() }.sorted().joinToString(" ")
 
+/** A teacher before it becomes a row. [subjects] maps the plain form of each subject to its spelling. */
+private data class Listed(val name: String, val role: String?, val surname: String?, val subjects: Map<String, String>) {
+    fun row() = TeacherRow(name, subjects.toSortedMap().values.toList(), role)
+}
+
+private val MARKS = Regex("\\p{Mn}+")
+private val SPACES = Regex("\\s+")
+
 private fun plain(text: String): String =
     Normalizer.normalize(text.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
+        .replace(MARKS, "")
         .replace("ł", "l")
-        .replace(Regex("\\s+"), " ")
+        .replace(SPACES, " ")
 
-private fun String.collapsed(): String = trim().replace(Regex("\\s+"), " ")
+private fun String.collapsed(): String = trim().replace(SPACES, " ")
 
-private fun List<TeacherRow>.sortedBySurname(): List<TeacherRow> =
-    sortedWith(compareBy({ plain(it.name.substringAfterLast(' ')) }, { nameKey(it.name) }))
+private fun Collection<Listed>.sortedBySurname(): List<TeacherRow> =
+    sortedWith(compareBy({ plain(it.surname ?: it.name.substringAfterLast(' ')) }, { nameKey(it.name) })).map { it.row() }
