@@ -33,8 +33,14 @@ class VulcanWatchTest {
     }
 
     @Test
-    fun `notificationsMasterOffStillObeysWatch`() = assertEquals(
-        WatchAction(sync = true, dismiss = false),
-        watchAction(VULCAN_PACKAGE, NotificationSettings(enabled = false, watchVulcan = true)),
-    )
+    fun `notificationsMasterOffStillObeysWatch`() {
+        assertEquals(
+            WatchAction(sync = true, dismiss = false),
+            watchAction(VULCAN_PACKAGE, NotificationSettings(enabled = false, watchVulcan = true)),
+        )
+        assertEquals(
+            WatchAction(sync = true, dismiss = true),
+            watchAction(VULCAN_PACKAGE, NotificationSettings(enabled = false, watchVulcan = true, dismissVulcan = true)),
+        )
+    }
 }

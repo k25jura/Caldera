@@ -30,11 +30,13 @@ class VulcanNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val packageName = sbn.packageName
         val key = sbn.key
-        val container = (applicationContext as ExpressiveVulcanApp).container
         scope.launch {
-            val action = watchAction(packageName, container.settings.settings.map { it.notifications }.first())
-            if (action.sync) container.checks.runNow()
-            if (action.dismiss) cancelNotification(key)
+            val container = (applicationContext as ExpressiveVulcanApp).container
+            var settings: NotificationSettings? = null
+            contained { settings = container.settings.settings.map { it.notifications }.first() }
+            val action = settings?.let { watchAction(packageName, it) } ?: return@launch
+            if (action.sync) contained { container.checks.runNow() }
+            if (action.dismiss) contained { cancelNotification(key) }
         }
     }
 
