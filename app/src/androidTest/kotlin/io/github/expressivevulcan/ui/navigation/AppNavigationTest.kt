@@ -5,10 +5,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -167,12 +167,11 @@ class AppNavigationTest {
         openSettings()
         compose.onNodeWithText(text(R.string.settings_language)).performClick()
         assertTitle(R.string.settings_language)
-        // The page title and the row share the name, so the row is the last one in the tree.
-        // The home row can still be in the tree while the page slides in, so wait until only title and row remain.
-        compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText(text(R.string.settings_language)).fetchSemanticsNodes().size == 2
-        }
-        compose.onAllNodesWithText(text(R.string.settings_language)).onLast().performClick()
+        // The page title shares the row's name and is drawn after the content, so the row is found by excluding the title.
+        // The home row can still be in the tree while the page slides in, so wait until only the page's row is left.
+        val row = hasText(text(R.string.settings_language)) and !hasTestTag("page_title")
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().size == 1 }
+        compose.onNode(row).performClick()
 
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.language_pl)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text(R.string.language_pl)).performClick()
