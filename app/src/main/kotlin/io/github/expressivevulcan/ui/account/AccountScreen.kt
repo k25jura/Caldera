@@ -71,15 +71,17 @@ fun AccountScreen(
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
     pictureFailures: Flow<Unit> = emptyFlow(),
-    onCropPicture: (String) -> Unit = {},
+    onCropPicture: (accountId: String, uri: String) -> Unit = { _, _ -> },
 ) {
     val shell = state.shell
     // Keyed on the account so a dialog for one never answers for another, whatever restores the state.
     var confirmingSignOut by rememberSaveable(shell.activeAccountId) { mutableStateOf(false) }
     val context = LocalContext.current
     // The answer can come after the process was rebuilt, so the crop page gets the Uri as text and reads it again.
+    // Sample data has no account to keep a picture for.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onCropPicture(uri.toString())
+        val id = shell.activeAccountId
+        if (uri != null && id != null) onCropPicture(id, uri.toString())
     }
     LaunchedEffect(pictureFailures) {
         pictureFailures.collect { Toast.makeText(context, R.string.account_picture_failed, Toast.LENGTH_SHORT).show() }

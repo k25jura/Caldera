@@ -12,6 +12,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals

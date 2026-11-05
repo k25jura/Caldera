@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +37,7 @@ import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
 import io.github.expressivevulcan.ui.account.CROP_PREVIEW_SIDE
-import io.github.expressivevulcan.ui.account.CropFrame
+import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.ui.account.CropImage
 import io.github.expressivevulcan.ui.account.CropScreen
 import io.github.expressivevulcan.ui.account.SchoolInfoScreen
@@ -57,6 +58,8 @@ import io.github.expressivevulcan.ui.settings.SettingsUiState
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
 import io.github.expressivevulcan.ui.settings.SyncSettings
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -94,9 +97,9 @@ sealed interface Route : NavKey {
     @Serializable
     data object AddAccount : Route
 
-    /** The photo just chosen for the account picture, as the picker's Uri in text. */
+    /** The photo just chosen as [accountId]'s picture, as the picker's Uri in text. */
     @Serializable
-    data class CropPicture(val uri: String) : Route
+    data class CropPicture(val accountId: String, val uri: String) : Route
 }
 
 /**
@@ -247,7 +250,7 @@ private fun SignedInStack(
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                             onBack = { backStack.popIfNotRoot() },
                             pictureFailures = home.pictureFailures,
-                            onCropPicture = { backStack.pushIfNew(Route.CropPicture(it)) },
+                            onCropPicture = { id, uri -> backStack.pushIfNew(Route.CropPicture(id, uri)) },
                         )
                     }
                 }
@@ -285,7 +288,7 @@ private fun SignedInStack(
                         container,
                         route,
                         // Removing the route answers once, so a second tap while the page leaves does nothing.
-                        onSave = { frame -> if (backStack.remove(route)) home.onEvent(HomeEvent.ChoosePicture(route.uri.toUri(), frame)) },
+                        onSave = { frame -> if (backStack.remove(route)) home.onEvent(route.saved(frame)) },
                         onCancel = { backStack.remove(route) },
                     )
                 }
@@ -297,13 +300,22 @@ private fun SignedInStack(
     }
 }
 
+/** The save a crop page asks for: always for the account it was opened for. */
+internal fun Route.CropPicture.saved(frame: CropFrame) = HomeEvent.ChoosePicture(accountId, uri.toUri(), frame)
+
 /**
  * Reads the photo straight away, while the picker's grant is fresh. One that can't be read leaves
- * with the same message a failed save gives, and the current picture stays.
+ * with the same message a failed save gives, and the current picture stays. The page closes when
+ * its account stops being the current one.
  */
 @Composable
 private fun CropPage(container: AppContainer, route: Route.CropPicture, onSave: (CropFrame) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
+    val close by rememberUpdatedState(onCancel)
+    LaunchedEffect(route.accountId) {
+        container.accounts.activeAccountId.filterNotNull().first { it != route.accountId }
+        close()
+    }
     val image by produceState<CropImage?>(null, route.uri) {
         val uri = route.uri.toUri()
         val size = container.avatars.uprightSize(uri)

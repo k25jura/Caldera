@@ -3,15 +3,15 @@ package io.github.expressivevulcan.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.RectF
 import android.net.Uri
 import android.util.Size
 import androidx.exifinterface.media.ExifInterface
-import io.github.expressivevulcan.ui.account.CropFrame
-import io.github.expressivevulcan.ui.account.centredFrame
-import io.github.expressivevulcan.ui.account.clampFrame
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -122,25 +122,19 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
         val photo = inspect(source) ?: return null
         val circle = clampFrame(frame ?: centredFrame(photo.width, photo.height), photo.width, photo.height)
         val diameter = circle.radius * 2
+        val region = storedSquare(photo, circle)
 
         // Halving while the circle stays at or above the target keeps the later scale-down sharp.
         // The longer side is capped as well, so a panorama can't exhaust memory.
         var sample = 1
-        while (diameter / (sample * 2) >= SIZE || maxOf(photo.width, photo.height) / sample > MAX_SIDE) sample *= 2
-        // Orientation first: the square is cut from the upright picture, the scale is last.
-        val upright = upright(source, photo, sample) ?: return null
+        while (diameter / (sample * 2) >= SIZE || maxOf(region.width(), region.height()) / sample > MAX_SIDE) sample *= 2
+        // Only the square is read where the format allows, so a close crop of a big photo stays small.
+        val cut = readRegion(source, region, sample) ?: readWholeAndCut(source, photo, region, sample) ?: return null
 
-        // The decoder rounds sampled sizes its own way, so the frame follows the real ratio.
-        val ratio = upright.width.toFloat() / photo.width
-        val side = (diameter * ratio).roundToInt().coerceIn(1, minOf(upright.width, upright.height))
-        val square = Bitmap.createBitmap(
-            upright,
-            ((circle.centerX - circle.radius) * ratio).roundToInt().coerceIn(0, upright.width - side),
-            ((circle.centerY - circle.radius) * ratio).roundToInt().coerceIn(0, upright.height - side),
-            side,
-            side,
-        )
-        if (square !== upright) upright.recycle()
+        // Orientation after the cut, on the square alone; the scale is last.
+        val matrix = Matrix().apply { orient(photo.orientation) }
+        val square = Bitmap.createBitmap(cut, 0, 0, cut.width, cut.height, matrix, true)
+        if (square !== cut) cut.recycle()
         val scaled = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
         // JPEG has no alpha, so a transparent PNG would turn black without a backdrop.
         val flat = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
@@ -151,6 +145,64 @@ class AvatarStore(private val context: Context, private val ioDispatcher: Corout
         scaled.recycle()
         if (scaled !== square) square.recycle()
         return flat
+    }
+
+    /** The circle's square in the stored picture's pixels: [circle] is upright, so the EXIF turn is undone. */
+    private fun storedSquare(photo: Photo, circle: CropFrame): Rect {
+        val toUpright = Matrix().apply { orient(photo.orientation) }
+        // The turn alone moves the picture off the origin; createBitmap moves it back, and so does this.
+        val bounds = RectF(0f, 0f, photo.storedWidth.toFloat(), photo.storedHeight.toFloat())
+        toUpright.mapRect(bounds)
+        toUpright.postTranslate(-bounds.left, -bounds.top)
+        val toStored = Matrix().also { toUpright.invert(it) }
+        val square = RectF(circle.centerX - circle.radius, circle.centerY - circle.radius, circle.centerX + circle.radius, circle.centerY + circle.radius)
+        toStored.mapRect(square)
+        val left = square.left.roundToInt().coerceIn(0, photo.storedWidth - 1)
+        val top = square.top.roundToInt().coerceIn(0, photo.storedHeight - 1)
+        return Rect(
+            left,
+            top,
+            square.right.roundToInt().coerceIn(left + 1, photo.storedWidth),
+            square.bottom.roundToInt().coerceIn(top + 1, photo.storedHeight),
+        )
+    }
+
+    /** Null when the format has no region decoder (GIF, for one), and the whole picture is read instead. */
+    private fun readRegion(source: Uri, region: Rect, sample: Int): Bitmap? = try {
+        context.contentResolver.openInputStream(source)?.use { stream ->
+            @Suppress("DEPRECATION") // The replacement needs API 31.
+            val decoder = BitmapRegionDecoder.newInstance(stream, false) ?: return null
+            try {
+                decoder.decodeRegion(region, BitmapFactory.Options().apply { inSampleSize = sample })
+            } finally {
+                decoder.recycle()
+            }
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    private fun readWholeAndCut(source: Uri, photo: Photo, region: Rect, regionSample: Int): Bitmap? {
+        var sample = regionSample
+        while (maxOf(photo.storedWidth, photo.storedHeight) / sample > MAX_SIDE) sample *= 2
+        val whole = context.contentResolver.openInputStream(source)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return null
+        // The decoder rounds sampled sizes its own way, so the square follows the real ratio.
+        val ratio = whole.width.toFloat() / photo.storedWidth
+        val left = (region.left * ratio).roundToInt().coerceIn(0, whole.width - 1)
+        val top = (region.top * ratio).roundToInt().coerceIn(0, whole.height - 1)
+        val cut = Bitmap.createBitmap(
+            whole,
+            left,
+            top,
+            (region.width() * ratio).roundToInt().coerceIn(1, whole.width - left),
+            (region.height() * ratio).roundToInt().coerceIn(1, whole.height - top),
+        )
+        if (cut !== whole) whole.recycle()
+        return cut
     }
 
     private fun Matrix.orient(orientation: Int) {

@@ -1,5 +1,9 @@
 package io.github.expressivevulcan.ui.account
 
+import io.github.expressivevulcan.data.CropFrame
+import io.github.expressivevulcan.data.MAX_ZOOM
+import io.github.expressivevulcan.data.centredFrame
+import io.github.expressivevulcan.data.clampFrame
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -55,5 +59,36 @@ class CropMathTest {
         // Now four screen px per image px, so 100 px right of the centre is 25 image px.
         assertEquals(550f, after.centerX + 100f / 4f, 0.001f)
         assertEquals(500f, after.centerY, 0.001f)
+    }
+
+    @Test
+    fun pinchingPastTheLargestCircleDoesNotSlideThePhoto() {
+        // Already as far out as it goes: a pinch in with the fingers off-centre must leave the frame alone.
+        val largest = CropFrame(1000f, 300f, 300f)
+
+        val after = gestureFrame(largest, scale = 2f, centroidX = 200f, centroidY = -150f, panX = 0f, panY = 0f, zoom = 0.5f, imageWidth = 2000, imageHeight = 600)
+
+        assertEquals(largest, after)
+    }
+
+    @Test
+    fun pinchingPastTheSmallestCircleDoesNotSlideThePhoto() {
+        val smallest = CropFrame(1000f, 300f, 300f / MAX_ZOOM)
+
+        val after = gestureFrame(smallest, scale = 2f, centroidX = 200f, centroidY = -150f, panX = 0f, panY = 0f, zoom = 3f, imageWidth = 2000, imageHeight = 600)
+
+        assertEquals(smallest, after)
+    }
+
+    @Test
+    fun pinchingUpToTheLimitUsesOnlyTheZoomLeft() {
+        // From 200 to the cap of 300 is a zoom of 2/3, not the 1/2 asked for; the fingers' point stays put.
+        val before = CropFrame(1000f, 300f, 200f)
+
+        val after = gestureFrame(before, scale = 1f, centroidX = 30f, centroidY = 0f, panX = 0f, panY = 0f, zoom = 0.5f, imageWidth = 2000, imageHeight = 600)
+
+        assertEquals(300f, after.radius, 0.001f)
+        // Under the fingers before: 1000 + 30. After, at 300/200 times fewer screen px per photo px: 30 / (2/3).
+        assertEquals(1030f, after.centerX + 30f / (2f / 3f), 0.01f)
     }
 }

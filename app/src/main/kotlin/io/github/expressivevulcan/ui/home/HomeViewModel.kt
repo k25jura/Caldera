@@ -13,11 +13,11 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.data.db.SyncStatusEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
-import io.github.expressivevulcan.ui.account.CropFrame
 import io.github.expressivevulcan.ui.attendance.AttendanceUiState
 import io.github.expressivevulcan.ui.attendance.attendancePercent
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
@@ -78,8 +78,8 @@ sealed interface HomeEvent {
     data class ShowYear(val months: List<YearMonth>) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
     data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
-    /** [frame] is the circle chosen on the crop page; null keeps the centre. */
-    data class ChoosePicture(val uri: Uri, val frame: CropFrame? = null) : HomeEvent
+    /** For [accountId], the account the crop page was opened for. [frame] is the circle chosen there; null keeps the centre. */
+    data class ChoosePicture(val accountId: String, val uri: Uri, val frame: CropFrame? = null) : HomeEvent
     data object RemovePicture : HomeEvent
 }
 
@@ -263,7 +263,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             is HomeEvent.ShowYear -> months.showAll(event.months)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
             is HomeEvent.MarkGradesRead -> viewModelScope.launch { repository.markGradesRead(event.ids) }
-            is HomeEvent.ChoosePicture -> choosePicture(event.uri, event.frame)
+            is HomeEvent.ChoosePicture -> choosePicture(event.accountId, event.uri, event.frame)
             HomeEvent.RemovePicture -> removePicture()
         }
     }
@@ -273,9 +273,9 @@ class HomeViewModel(private val container: AppContainer, private val repository:
     /** Fires when a chosen picture could not be used. The picture the account had stays. */
     val pictureFailures: Flow<Unit> = pictureFailed.receiveAsFlow()
 
-    // The account is read once, before the slow part: a switch in the meantime must not move the picture.
-    private fun choosePicture(uri: Uri, frame: CropFrame?) {
-        val id = container.accounts.activeAccountId.value ?: return
+    // The account comes with the event, from the page that chose the photo: a switch in the meantime
+    // must not move the picture. One signed out by then makes setPicture fail, and the file goes.
+    private fun choosePicture(id: String, uri: Uri, frame: CropFrame?) {
         viewModelScope.launch {
             val previous = currentPicture(id)
             val path = container.avatars.save(id, uri, frame)

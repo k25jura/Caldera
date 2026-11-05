@@ -37,10 +37,14 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.CropFrame
+import io.github.expressivevulcan.data.centredFrame
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import kotlin.math.roundToInt
 
@@ -129,16 +133,18 @@ private fun CropCanvas(image: CropImage, frame: () -> CropFrame, onMove: (CropFr
     // Read through [frame] at each step, as several moves can arrive before the next recomposition.
     val read by rememberUpdatedState(frame)
     val move by rememberUpdatedState(onMove)
+    val description = stringResource(R.string.crop_hint)
     val dim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)
     Canvas(
         Modifier
             .fillMaxSize()
             .clipToBounds()
+            .semantics { contentDescription = description }
             .pointerInput(image) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
                     val current = read()
                     val radius = circleRadius(size.width, size.height, CircleInset.toPx())
-                    val moved = transformFrame(
+                    val moved = gestureFrame(
                         current,
                         scale = radius / current.radius,
                         centroidX = centroid.x - size.width / 2f,
@@ -146,8 +152,10 @@ private fun CropCanvas(image: CropImage, frame: () -> CropFrame, onMove: (CropFr
                         panX = pan.x,
                         panY = pan.y,
                         zoom = zoom,
+                        imageWidth = image.width,
+                        imageHeight = image.height,
                     )
-                    move(clampFrame(moved, image.width, image.height))
+                    move(moved)
                 }
             },
     ) {
