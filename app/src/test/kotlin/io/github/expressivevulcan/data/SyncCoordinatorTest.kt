@@ -168,6 +168,29 @@ class SyncCoordinatorTest {
     }
 
     @Test
+    fun aFailedSignOutLeavesTheAccountSyncingAndTheScopeAlive() = runBlocking {
+        val attempts = AtomicInteger()
+        val failing = SyncCoordinator(
+            scope = scope,
+            clock = clock,
+            active = { SyncCoordinator.Target("a") { syncs.incrementAndGet() } },
+            signOut = {
+                if (attempts.incrementAndGet() == 1) throw IllegalStateException("disk full")
+                signedOut.complete(it)
+            },
+        )
+
+        failing.signOut("a")
+        settle()
+        failing.requestSync()
+        settle()
+        assertEquals(1, syncs.get())
+
+        failing.signOut("a")
+        assertEquals("a", signedOut.await())
+    }
+
+    @Test
     fun gapIsPerAccount() = runBlocking {
         coordinator.requestSyncIfDue()
         settle()

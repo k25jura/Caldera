@@ -80,7 +80,10 @@ class PairingViewModel(
             is PairingEvent.SelectMode -> selectMode(event.mode)
             is PairingEvent.QrRead -> qrRead(event.raw)
             PairingEvent.Connect -> connect()
-            PairingEvent.UseSampleData -> viewModelScope.launch { accounts.activeRepository.value.loadSampleData() }
+            PairingEvent.UseSampleData -> {
+                // Sample data would replace the account the user is adding to.
+                if (!adding) viewModelScope.launch { accounts.loadSample() }
+            }
             PairingEvent.OfferOtherPupils -> offerOtherPupils()
             is PairingEvent.PickPupil -> pick(event.id)
             PairingEvent.Cancel -> cancel()

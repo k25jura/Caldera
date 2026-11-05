@@ -64,7 +64,7 @@
     <string name="action_cancel">Cancel</string>
 
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_body">Account: %1$s. This deletes your cached data and this device\'s key. You\'ll need a new token to connect again.</string>
+    <string name="sign_out_body">Account: %1$s. This deletes the data saved for this account on this phone. If no other account here uses the same login, this device\'s key goes too and you\'ll need a new token to connect again.</string>
 
     <string name="sample_banner">Sample data</string>
     <string name="last_synced">Updated %1$s</string>

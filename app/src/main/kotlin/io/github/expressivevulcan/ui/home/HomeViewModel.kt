@@ -66,7 +66,8 @@ data class HomeUiState(
 
 sealed interface HomeEvent {
     data object Refresh : HomeEvent
-    data object SignOut : HomeEvent
+    /** Carries the account the screen showed, so a switch in between never signs out another. Null is sample data. */
+    data class SignOut(val accountId: String?) : HomeEvent
     data class SwitchAccount(val id: String) : HomeEvent
     data class ShowMonth(val month: YearMonth) : HomeEvent
     data class ShowYear(val months: List<YearMonth>) : HomeEvent
@@ -224,10 +225,10 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 container.sync.requestSync()
                 months.reload()
             }
-            HomeEvent.SignOut -> {
+            is HomeEvent.SignOut -> {
                 // A month load holds the sync lock, and sign-out must not wait on a stalled server.
                 months.cancel()
-                val id = container.accounts.activeAccountId.value
+                val id = event.accountId
                 if (id == null) viewModelScope.launch { container.accounts.leaveSample() } else container.sync.signOut(id)
             }
             is HomeEvent.SwitchAccount -> viewModelScope.launch { container.accounts.switchTo(event.id) }

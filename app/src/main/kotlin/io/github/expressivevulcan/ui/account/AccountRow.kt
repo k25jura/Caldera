@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +45,8 @@ private val BadgeSize = 36.dp
  * The accounts at the top of the account page: the active one large, the others smaller, then a
  * plus. With one account only the large avatar and the plus show, and on sample data no plus.
  * The pencil on the large avatar shows only when [canEditPicture] is set, and removing only when [hasPicture].
+ * The row scrolls sideways, so a handful of accounts at a large text size are never clipped; [fallbackLabel]
+ * names the large avatar for sample data, which has no chip.
  */
 @Composable
 fun AccountRow(
@@ -57,6 +61,7 @@ fun AccountRow(
     onChoosePicture: () -> Unit = {},
     onRemovePicture: () -> Unit = {},
     modifier: Modifier = Modifier,
+    fallbackLabel: String? = null,
 ) {
     val motion = MaterialTheme.motionScheme
     // Active first, the rest in their stored order. Sample data has no row, so its initials stand in.
@@ -65,9 +70,17 @@ fun AccountRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        modifier = modifier.animateContentSize(motion.defaultSpatialSpec()),
+        modifier = modifier.animateContentSize(motion.defaultSpatialSpec()).horizontalScroll(rememberScrollState()),
     ) {
-        ActiveAvatar(active?.initials ?: fallbackInitials, active?.picturePath, canEditPicture, hasPicture, onChoosePicture, onRemovePicture)
+        ActiveAvatar(
+            initials = active?.initials ?: fallbackInitials,
+            label = active?.label ?: fallbackLabel,
+            picturePath = active?.picturePath,
+            canEdit = canEditPicture,
+            hasPicture = hasPicture,
+            onChoose = onChoosePicture,
+            onRemove = onRemovePicture,
+        )
         others.forEach { chip ->
             val source = remember { MutableInteractionSource() }
             AccountAvatar(
@@ -109,6 +122,7 @@ fun AccountRow(
 @Composable
 private fun ActiveAvatar(
     initials: String,
+    label: String?,
     picturePath: String?,
     canEdit: Boolean,
     hasPicture: Boolean,
@@ -118,7 +132,12 @@ private fun ActiveAvatar(
     var open by remember { mutableStateOf(false) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
     Box {
-        AccountAvatar(initials, picturePath, ActiveSize, Modifier.testTag("account_active"))
+        AccountAvatar(
+            initials,
+            picturePath,
+            ActiveSize,
+            Modifier.testTag("account_active").then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        )
         if (canEdit) {
             Box(
                 contentAlignment = Alignment.Center,

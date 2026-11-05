@@ -228,6 +228,16 @@ class AccountManager(
         }
     }
 
+    /** Fills vulcan.db with sample data, but never over a registered account or a real pairing that has no row yet. */
+    suspend fun loadSample() = withContext(NonCancellable) {
+        lock.withLock {
+            if (dao.all().isNotEmpty()) return@withLock
+            val fallback = primary()
+            val stored = fallback.database.accountDao().account()
+            if (stored == null || stored.isSample) fallback.repository.loadSampleData()
+        }
+    }
+
     /** Sample rows live in vulcan.db with no row of their own, so a real account there is left alone. */
     suspend fun leaveSample() = withContext(NonCancellable) {
         lock.withLock {

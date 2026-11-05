@@ -127,19 +127,8 @@ class VulcanRepository(
     fun luckyNumber(day: LocalDate): Flow<Int?> = luckyNumberDao.observe(day)
 
     /**
-     * Enrolls this device and stores the pupil. Failures reach the caller as they are, because the
-     * pairing form has to tell a wrong PIN from a used token. Nothing is written until it succeeds.
-     * With several pupils on one login, only the first is kept.
-     */
-    suspend fun pair(token: String, pin: String, symbol: String) {
-        val registration = remote.register(token, pin, symbol)
-        val account = remote.accounts(registration.tenantUrl).firstOrNull() ?: throw NoAccountsException()
-        pairedWith(account, registration.tenantUrl)
-    }
-
-    /**
-     * Stores an account already registered elsewhere. It clears the tables first, as [pair] always
-     * has, so replacing sample data stays in one path; on a new empty file that is harmless.
+     * Stores an account that [AccountManager] registered. It clears the tables first, so replacing
+     * sample data stays in one path; on a new empty file that is harmless.
      */
     suspend fun pairedWith(account: Account, tenantUrl: String) {
         syncLock.withLock {

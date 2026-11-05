@@ -11,15 +11,19 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 internal const val VULCAN_PACKAGE = "pl.edu.vulcan.hebe"
 
 data class WatchAction(val sync: Boolean, val dismiss: Boolean)
 
-/** Dismissing needs the watch switch too, and the master switch does not matter: a check run settles that. */
-fun watchAction(packageName: String, settings: NotificationSettings): WatchAction {
+/**
+ * Dismissing needs the watch switch too, and the master switch does not matter: a check run settles that.
+ * In quiet hours no check runs, so VULCAN's notification stays: removing it would lose the news.
+ */
+fun watchAction(packageName: String, settings: NotificationSettings, time: LocalTime): WatchAction {
     if (packageName != VULCAN_PACKAGE || !settings.watchVulcan) return WatchAction(sync = false, dismiss = false)
-    return WatchAction(sync = true, dismiss = settings.dismissVulcan)
+    return WatchAction(sync = true, dismiss = settings.dismissVulcan && !isQuiet(time))
 }
 
 /** Only Android's access page can grant it. It reads the package and key, never what the notification says. */
@@ -34,7 +38,7 @@ class VulcanNotificationService : NotificationListenerService() {
             val container = (applicationContext as ExpressiveVulcanApp).container
             var settings: NotificationSettings? = null
             contained { settings = container.settings.settings.map { it.notifications }.first() }
-            val action = settings?.let { watchAction(packageName, it) } ?: return@launch
+            val action = settings?.let { watchAction(packageName, it, LocalTime.now(container.clock)) } ?: return@launch
             if (action.sync) contained { container.checks.runNow() }
             if (action.dismiss) contained { cancelNotification(key) }
         }

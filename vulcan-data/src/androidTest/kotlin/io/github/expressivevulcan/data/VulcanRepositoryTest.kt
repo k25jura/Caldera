@@ -98,7 +98,7 @@ class VulcanRepositoryTest {
         RemoteAttendance(id = id, date = date, presenceType = RemotePresenceType(absence = true))
 
     private suspend fun paired() {
-        repository.pair("3S1ABCD", "123456", "powiat")
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
     }
 
     private suspend fun status(domain: SyncDomain) =
@@ -364,16 +364,6 @@ class VulcanRepositoryTest {
 
         assertTrue("Grades must not leak across pairings", gradeIds().isEmpty())
         assertEquals(1, db.accountDao().observeAccount().firstOrNull()?.let { 1 })
-    }
-
-    @Test
-    fun aFailedPairingStoresNothing() = runBlocking {
-        remote.accountsAnswer = { emptyList() }
-
-        val error = runCatching { paired() }.exceptionOrNull()
-
-        assertTrue(error is NoAccountsException)
-        assertNull(repository.account.first())
     }
 
     @Test
@@ -1084,7 +1074,7 @@ class VulcanRepositoryTest {
 
     @Test
     fun aSecondCallerIsToldItWasDropped() = runBlocking {
-        repository.pair("3S1ABCD", "123456", "powiat")
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
         val gate = CompletableDeferred<Unit>()
         val entered = CompletableDeferred<Unit>()
         remote.accountsAnswer = {
@@ -1117,7 +1107,7 @@ class VulcanRepositoryTest {
 
     @Test
     fun anUnpairedDeviceIsReported() = runBlocking {
-        repository.pair("3S1ABCD", "123456", "powiat")
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
         remote.accountsAnswer = { throw HebeApiException(HebeApiException.Reason.CertificateNotFound.codes.first(), "gone") }
 
         assertEquals(SyncOutcome.NotPaired, repository.syncWithOutcome())

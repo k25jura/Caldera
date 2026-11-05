@@ -14,11 +14,11 @@ import javax.crypto.spec.SecretKeySpec
 class PairingViewModelTest {
 
     // The QR events never reach the manager, which needs a Context and a database to build.
-    private fun viewModel(): PairingViewModel {
+    private fun viewModel(adding: Boolean = false): PairingViewModel {
         val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
             .apply { isAccessible = true }.get(null) as sun.misc.Unsafe
         val accounts = unsafe.allocateInstance(AccountManager::class.java) as AccountManager
-        return PairingViewModel(accounts, adding = false, releaseScope = CoroutineScope(Job()))
+        return PairingViewModel(accounts, adding = adding, releaseScope = CoroutineScope(Job()))
     }
 
     // HebeProtocol is internal to :vulcan-hebe, so the key from szkolny-android's VulcanQrEncryptionUtils is repeated.
@@ -31,6 +31,16 @@ class PairingViewModelTest {
     }
 
     private val goodCode get() = encrypt("CERT#https://h.example/powiat_1/mobile-api#3S1ABCDEF#ENDCERT")
+
+    // A launch would need the main dispatcher, which a unit test has none of, so reaching it fails the test.
+    @Test
+    fun sampleDataIsNotOfferedWhileAddingAnAccount() {
+        val model = viewModel(adding = true)
+
+        model.onEvent(PairingEvent.UseSampleData)
+
+        assertEquals(PairingUiState(), model.state.value)
+    }
 
     @Test
     fun startsOnText() {

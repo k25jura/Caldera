@@ -1,7 +1,13 @@
 package io.github.expressivevulcan.ui.pairing
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,7 +59,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.components.GroupRow
@@ -264,6 +273,21 @@ private fun rememberCameraState(): CameraState {
     }
 }
 
+/** Once the system has been asked and says it won't again, a request shows nothing, so Android's own page is the way. */
+internal fun opensAppSettings(asked: Boolean, canAskAgain: Boolean): Boolean = asked && !canAskAgain
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** This app's details page, where the user allows the camera themselves. */
+private fun openAppSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 /** The camera and what it says, or the confirmation once a code is read. The token is never shown. */
 @Composable
 private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, cameraAccess: CameraAccess?, camera: CameraState) {
@@ -277,7 +301,12 @@ private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, came
         return
     }
 
+    val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera.granted = it }
+    // Allowed on Android's page, the camera is there when the user comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) camera.granted = true
+    }
     // Asked once, on entering QR code. After a refusal only the retry button asks again.
     LaunchedEffect(Unit) {
         if (cameraAccess == null && !camera.granted && !camera.asked) {
@@ -302,7 +331,11 @@ private fun QrPanel(state: PairingUiState, onEvent: (PairingEvent) -> Unit, came
         Button(
             onClick = {
                 camera.failed = false
-                if (!camera.granted) launcher.launch(Manifest.permission.CAMERA)
+                if (!camera.granted) {
+                    val activity = context.findActivity()
+                    val canAskAgain = activity == null || ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+                    if (opensAppSettings(camera.asked, canAskAgain)) openAppSettings(context) else launcher.launch(Manifest.permission.CAMERA)
+                }
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
         ) {

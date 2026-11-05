@@ -54,7 +54,7 @@ class ChangeDetectorTest {
             backoff = emptyList(),
             wait = {},
         )
-        runBlocking { repository.pair("3S1ABCD", "123456", "powiat") }
+        runBlocking { repository.pairedWith(remote.account, "https://rest.example/powiat") }
     }
 
     @After
@@ -423,7 +423,7 @@ class ChangeDetectorTest {
     fun pairingAgainStartsWithAFirstRun() = runBlocking {
         syncAndCollect()
 
-        repository.pair("3S1ABCD", "123456", "powiat")
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
         remote.gradesAnswer = { listOf(grade(1)) }
 
         assertEquals(emptyList<Changes>(), syncAndCollect())

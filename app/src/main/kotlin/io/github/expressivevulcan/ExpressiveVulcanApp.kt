@@ -12,6 +12,7 @@ import io.github.expressivevulcan.data.SettingsRepository
 import io.github.expressivevulcan.data.SyncCoordinator
 import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.notifications.CheckScheduler
+import io.github.expressivevulcan.notifications.Notifier
 import io.github.expressivevulcan.notifications.checkTargets
 import io.github.expressivevulcan.notifications.forgetAll
 import io.github.expressivevulcan.notifications.keepScheduled
@@ -58,11 +59,20 @@ class AppContainer(application: Application) {
 
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val notifier = Notifier(application)
+
     val sync = SyncCoordinator(
         scope = applicationScope,
         clock = clock,
         active = { accounts.activeAccount.let { SyncCoordinator.Target(it.id, it.repository::sync) } },
-        signOut = { accounts.signOut(it) },
+        signOut = {
+            accounts.signOut(it)
+            // After the row is gone, so a failed sign-out leaves its notifications. Failing here is no failure to sign out.
+            try {
+                notifier.cancelFor(it)
+            } catch (_: Exception) {
+            }
+        },
     )
 
     val checks = CheckScheduler(WorkManager.getInstance(application))

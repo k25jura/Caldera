@@ -35,6 +35,10 @@ internal fun ChangeKind.homeTab(): HomeTab = when (this) {
 internal fun titlesLine(titles: List<String>): String? =
     titles.map { it.trim() }.filter { it.isNotEmpty() }.distinct().takeIf { it.isNotEmpty() }?.joinToString(", ")
 
+/** Children carry an account's tag. The summary has none, so it never counts as its own child. */
+internal fun summaryHasChildren(active: List<Pair<String?, Int>>, except: String): Boolean =
+    active.any { (tag, _) -> tag != null && tag != except }
+
 /**
  * One notification per account and category, grouped when several are showing. What they say stays
  * off the lock screen unless the user allows it, and out of every log.
@@ -56,6 +60,14 @@ class Notifier(
         manager.notify(account.id, kind.ordinal, build(account, changes, showPupil))
         // Posted every time: Android shows a group of one as that one, and the active list lags.
         manager.notify(SUMMARY_ID, summary(kind))
+    }
+
+    /** For an account signed out: its notifications would open an account that is gone. */
+    fun cancelFor(accountId: String) {
+        ChangeKind.entries.forEach { manager.cancel(accountId, it.ordinal) }
+        // The active list can still hold what was just cancelled, so those are left out of the count.
+        val remaining = manager.activeNotifications.map { it.tag to it.id }
+        if (!summaryHasChildren(remaining, except = accountId)) manager.cancel(SUMMARY_ID)
     }
 
     internal fun build(account: StoredAccount, changes: Changes, showPupil: Boolean): Notification {
@@ -136,7 +148,7 @@ class Notifier(
         private const val GROUP = "checks"
 
         // Category notifications use each kind's ordinal under the account's tag, and this has no tag.
-        private const val SUMMARY_ID = 1
+        internal const val SUMMARY_ID = 1
 
         internal fun channelId(kind: ChangeKind) = "changes-${kind.name.lowercase()}"
     }

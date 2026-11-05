@@ -122,7 +122,7 @@ fun AccountScreen(
             item {
                 GroupRow(
                     position = RowPosition.Only,
-                    onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut) else confirmingSignOut = true },
+                    onClick = { if (shell.isSample) onEvent(HomeEvent.SignOut(shell.activeAccountId)) else confirmingSignOut = true },
                     title = stringResource(if (shell.isSample) R.string.action_leave_sample else R.string.action_sign_out_account),
                     leading = { RowIcon(R.drawable.ic_logout, tone = GlyphTone.Error) },
                     indicator = RowIndicator.None,
@@ -140,7 +140,7 @@ fun AccountScreen(
                 TextButton(
                     onClick = {
                         confirmingSignOut = false
-                        onEvent(HomeEvent.SignOut)
+                        onEvent(HomeEvent.SignOut(shell.activeAccountId))
                     },
                 ) { Text(stringResource(R.string.action_sign_out)) }
             },
@@ -174,6 +174,7 @@ private fun PupilHeader(
             accounts = shell.accounts,
             activeId = shell.activeAccountId,
             fallbackInitials = shell.initials,
+            fallbackLabel = shell.pupilName,
             canAdd = !shell.isSample,
             onSwitch = onSwitch,
             onAdd = onAddAccount,

@@ -3,7 +3,9 @@ package io.github.expressivevulcan.notifications
 import io.github.expressivevulcan.data.ChangeKind
 import io.github.expressivevulcan.ui.home.HomeTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotifierTextTest {
@@ -44,5 +46,19 @@ class NotifierTextTest {
     @Test
     fun `extras become a request`() {
         assertEquals(OpenRequest("a", HomeTab.Tests), openRequest("a", "Tests"))
+    }
+
+    @Test
+    fun `the summary goes when only the signed out account's notifications remain`() {
+        val active = listOf<Pair<String?, Int>>("a" to 0, "a" to 2, null to Notifier.SUMMARY_ID)
+
+        assertFalse(summaryHasChildren(active, except = "a"))
+    }
+
+    @Test
+    fun `another account's notification keeps the summary`() {
+        val active = listOf<Pair<String?, Int>>("a" to 0, "b" to 1, null to Notifier.SUMMARY_ID)
+
+        assertTrue(summaryHasChildren(active, except = "a"))
     }
 }

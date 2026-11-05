@@ -1,12 +1,16 @@
 package io.github.expressivevulcan.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Runs syncs and sign-out in the app's own scope, so a slow morning fetch outlives the screen that
@@ -26,8 +30,9 @@ class SyncCoordinator(
     private val running = mutableMapOf<String?, Job>()
     private val lastRequest = mutableMapOf<String?, Instant>()
 
-    // Ids are never reused, so these stay. A job started now would escape the cancel in signOut.
-    private val leaving = mutableSetOf<String>()
+    // Ids are never reused, so these stay once the sign-out succeeds. A job started now would escape the
+    // cancel in signOut. A failed sign-out clears its id from the sign-out job, hence the concurrent set.
+    private val leaving: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun requestSync() = request(active())
 
@@ -41,14 +46,21 @@ class SyncCoordinator(
     /**
      * Stops that account's running sync first. A sync can take minutes against a stalled server, and
      * the sign-out would wait all that time, holding up every other account while it does.
+     * A sign-out that fails leaves the account in place and signed in, so it can be tried again.
      */
     fun signOut(id: String) {
         if (!leaving.add(id)) return
         val toStop = running.remove(id)
         lastRequest.remove(id)
         scope.launch {
-            toStop?.cancelAndJoin()
-            signOut.invoke(id)
+            try {
+                toStop?.cancelAndJoin()
+                signOut.invoke(id)
+            } catch (e: Exception) {
+                // A closed Room database throws cancellation from its own scope; only our own may stop this.
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
+                leaving.remove(id)
+            }
         }
     }
 

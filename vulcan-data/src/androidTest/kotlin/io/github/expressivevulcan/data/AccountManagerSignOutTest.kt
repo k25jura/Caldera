@@ -570,6 +570,38 @@ class AccountManagerSignOutTest {
         assertEquals(1, manager.activeRepository.value.account.first()?.pupilId)
     }
 
+    @Test
+    fun loadSampleFillsAnEmptyFallback() = runBlocking {
+        val manager = manager()
+        manager.start()
+
+        manager.loadSample()
+
+        assertTrue(manager.activeRepository.value.account.first()!!.isSample)
+    }
+
+    @Test
+    fun loadSampleNeverReplacesARegisteredAccount() = runBlocking {
+        val (manager, row) = managerWithVulcanDb()
+
+        manager.loadSample()
+
+        assertEquals(listOf(row), dao.all())
+        assertEquals(false, manager.activeRepository.value.account.first()?.isSample)
+        assertEquals(1, manager.activeRepository.value.account.first()?.pupilId)
+    }
+
+    @Test
+    fun loadSampleKeepsARealPairingThatHasNoRow() = runBlocking {
+        val manager = manager()
+        manager.start()
+        manager.activeRepository.value.pairedWith(pupil(1, "Ala"), TENANT)
+
+        manager.loadSample()
+
+        assertEquals(1, manager.activeRepository.value.account.first()?.pupilId)
+    }
+
     private companion object {
         const val VULCAN_DB = "vulcan.db"
         const val DEFAULT_ALIAS = AndroidKeyStoreDeviceKey.DEFAULT_ALIAS
