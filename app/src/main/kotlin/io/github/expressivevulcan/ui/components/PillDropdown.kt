@@ -64,7 +64,8 @@ fun <T> DropdownRow(
             ValuePill(
                 value = options.firstOrNull { it.value == selected }?.label.orEmpty(),
                 open = open,
-                onOpenChange = { if (enabled) open = it },
+                enabled = enabled,
+                onOpenChange = { open = it },
                 modifier = Modifier.onGloballyPositioned { anchor = it.boundsInRoot() },
             )
         },
@@ -105,7 +106,13 @@ fun <T> PillDropdown(selected: T, options: List<DropdownOption<T>>, onSelect: (T
 }
 
 @Composable
-private fun ValuePill(value: String, open: Boolean, onOpenChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun ValuePill(
+    value: String,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val rotation by animateFloatAsState(if (open) OPEN_ROTATION else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
     Row(
@@ -116,6 +123,7 @@ private fun ValuePill(value: String, open: Boolean, onOpenChange: (Boolean) -> U
             .clip(CircleShape)
             .background(scheme.surfaceContainerHighest)
             .semantics {
+                if (!enabled) return@semantics
                 if (open) {
                     collapse {
                         onOpenChange(false)

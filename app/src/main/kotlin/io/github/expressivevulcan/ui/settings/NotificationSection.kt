@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +72,21 @@ fun notificationRowsEnabled(settings: NotificationSettings): RowsEnabled =
 /** Watching only counts while Android grants the access; the stored value is left for a later grant. */
 fun watchSwitchOn(stored: Boolean, accessGranted: Boolean): Boolean = stored && accessGranted
 
+/** Where an attempt to turn watching on without access stands: sent to Android's page, back without it, or none. */
+enum class WatchRequest { None, Left, Missing }
+
+data class WatchResume(val request: WatchRequest, val enableWatching: Boolean)
+
+/**
+ * What coming back to the page does to a [WatchRequest]. Only a return straight from the access page
+ * turns watching on; a later grant never does, so an abandoned attempt cannot enable it silently.
+ */
+fun watchRequestOnResume(request: WatchRequest, accessGranted: Boolean): WatchResume = when (request) {
+    WatchRequest.None -> WatchResume(WatchRequest.None, false)
+    WatchRequest.Left -> if (accessGranted) WatchResume(WatchRequest.None, true) else WatchResume(WatchRequest.Missing, false)
+    WatchRequest.Missing -> WatchResume(if (accessGranted) WatchRequest.None else WatchRequest.Missing, false)
+}
+
 fun Context.needsNotificationPermission(): Boolean =
     needsNotificationPermission(
         Build.VERSION.SDK_INT,
@@ -119,13 +133,11 @@ fun NotificationsSettings(
     val accessGranted = rememberNotificationAccess()
     val permissionMissing = rememberNotificationPermissionMissing()
     var permissionRefused by rememberSaveable { mutableStateOf(false) }
-    // Set when the user turned watching on and was sent to Android's access page.
-    var watchRequested by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(accessGranted, watchRequested) {
-        if (watchRequested && accessGranted) {
-            watchRequested = false
-            onEvent(SettingsEvent.SetNotifications { it.copy(watchVulcan = true) })
-        }
+    var watchRequest by rememberSaveable { mutableStateOf(WatchRequest.None) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val resumed = watchRequestOnResume(watchRequest, context.hasNotificationAccess())
+        watchRequest = resumed.request
+        if (resumed.enableWatching) onEvent(SettingsEvent.SetNotifications { it.copy(watchVulcan = true) })
     }
     // A refusal that was fixed in system settings is no longer true once the user comes back.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -157,9 +169,9 @@ fun NotificationsSettings(
                 },
                 onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
                 onOpenAccess = { openNotificationAccessSettings(context) },
-                accessNeeded = watchRequested && !accessGranted,
+                accessNeeded = watchRequest == WatchRequest.Missing && !accessGranted,
                 onWatchWithoutAccess = {
-                    watchRequested = true
+                    watchRequest = WatchRequest.Left
                     openNotificationAccessSettings(context)
                 },
             )
@@ -285,6 +297,6 @@ private fun Modifier.dimmed(enabled: Boolean): Modifier {
 }
 
 /** Marks the leading icons so a device test can count them. */
-const val NOTIFY_ICON_TAG = "notify_row_icon"
+internal const val NOTIFY_ICON_TAG = "notify_row_icon"
 
 private const val DISABLED_ALPHA = 0.6f

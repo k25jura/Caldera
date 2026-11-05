@@ -29,4 +29,25 @@ class NotificationRowsTest {
         assertTrue(watchSwitchOn(stored = true, accessGranted = true))
         assertFalse(watchSwitchOn(stored = false, accessGranted = true))
     }
+
+    @Test
+    fun `coming back from the access page with access turns watching on`() {
+        assertEquals(WatchResume(WatchRequest.None, true), watchRequestOnResume(WatchRequest.Left, accessGranted = true))
+    }
+
+    @Test
+    fun `coming back without access shows the line and turns nothing on`() {
+        assertEquals(WatchResume(WatchRequest.Missing, false), watchRequestOnResume(WatchRequest.Left, accessGranted = false))
+        assertEquals(WatchResume(WatchRequest.Missing, false), watchRequestOnResume(WatchRequest.Missing, accessGranted = false))
+    }
+
+    @Test
+    fun `a later grant after an abandoned attempt does not turn watching on`() {
+        assertEquals(WatchResume(WatchRequest.None, false), watchRequestOnResume(WatchRequest.Missing, accessGranted = true))
+    }
+
+    @Test
+    fun `no request means nothing happens on resume`() {
+        assertEquals(WatchResume(WatchRequest.None, false), watchRequestOnResume(WatchRequest.None, accessGranted = true))
+    }
 }
