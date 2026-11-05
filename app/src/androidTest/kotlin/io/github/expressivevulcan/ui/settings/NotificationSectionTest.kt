@@ -29,6 +29,7 @@ import io.github.expressivevulcan.data.NOTIFICATION_INTERVALS
 import io.github.expressivevulcan.data.NotificationSettings
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.ROW_ICON_TAG
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -219,12 +220,12 @@ class NotificationSectionTest {
         show()
 
         // The bell, the clock and the four categories.
-        compose.onAllNodesWithTag(NOTIFY_ICON_TAG, useUnmergedTree = true).assertCountEquals(6)
+        compose.onAllNodesWithTag(ROW_ICON_TAG, useUnmergedTree = true).assertCountEquals(6)
     }
 
     @Test
     fun accessRowOpensAndroidsPage() {
-        show()
+        show(access = false)
 
         row(R.string.notify_access).performClick()
 

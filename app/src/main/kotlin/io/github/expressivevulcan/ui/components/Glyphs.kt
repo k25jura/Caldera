@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import io.github.expressivevulcan.ui.theme.gradeColor
 import io.github.expressivevulcan.ui.theme.readableOn
+
+/** Marks every [RowIcon] so a device test can count the icons a page shows. */
+internal const val ROW_ICON_TAG = "row_icon"
 
 enum class GlyphTone { Primary, Error }
 
@@ -38,7 +42,7 @@ private fun GlyphTone.color(): Color = when (this) {
 /** The leading part of a row: no shape behind it, so the glyph itself is the decoration. */
 @Composable
 fun RowIcon(@DrawableRes icon: Int, modifier: Modifier = Modifier, tone: GlyphTone = GlyphTone.Primary) {
-    Icon(painterResource(icon), contentDescription = null, tint = tone.color(), modifier = modifier.size(28.dp))
+    Icon(painterResource(icon), contentDescription = null, tint = tone.color(), modifier = modifier.testTag(ROW_ICON_TAG).size(28.dp))
 }
 
 @Composable

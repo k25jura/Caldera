@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
@@ -277,7 +276,7 @@ private fun NotificationSwitchRow(
         title = stringResource(title),
         subtitle = subtitle?.let { stringResource(it) },
         statusLine = statusLine?.let { stringResource(it) },
-        leading = icon?.let { { RowIcon(it, Modifier.testTag(NOTIFY_ICON_TAG)) } },
+        leading = icon?.let { { RowIcon(it) } },
         trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         indicator = RowIndicator.None,
         modifier = Modifier
@@ -293,10 +292,8 @@ private fun NotificationSwitchRow(
 @Composable
 private fun Modifier.dimmed(enabled: Boolean): Modifier {
     val alpha by animateFloatAsState(if (enabled) 1f else DISABLED_ALPHA, MaterialTheme.motionScheme.defaultEffectsSpec())
-    return alpha(alpha).semantics { if (!enabled) disabled() }
+    // A row that is not clickable is not merged by itself, so the disabled flag needs a node that holds its text.
+    return alpha(alpha).semantics(mergeDescendants = !enabled) { if (!enabled) disabled() }
 }
-
-/** Marks the leading icons so a device test can count them. */
-internal const val NOTIFY_ICON_TAG = "notify_row_icon"
 
 private const val DISABLED_ALPHA = 0.6f

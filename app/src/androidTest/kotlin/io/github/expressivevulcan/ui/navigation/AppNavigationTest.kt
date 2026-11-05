@@ -168,8 +168,13 @@ class AppNavigationTest {
         compose.onNodeWithText(text(R.string.settings_language)).performClick()
         assertTitle(R.string.settings_language)
         // The page title and the row share the name, so the row is the last one in the tree.
+        // The home row can still be in the tree while the page slides in, so wait until only title and row remain.
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText(text(R.string.settings_language)).fetchSemanticsNodes().size == 2
+        }
         compose.onAllNodesWithText(text(R.string.settings_language)).onLast().performClick()
 
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.language_pl)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text(R.string.language_pl)).performClick()
 
         assertTitle(R.string.settings_language)
