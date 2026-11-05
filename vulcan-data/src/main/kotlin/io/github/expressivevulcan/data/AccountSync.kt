@@ -53,6 +53,7 @@ internal class AccountSync(
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
     private val schoolInfoDao = database.schoolInfoDao()
+    private val teacherDao = database.teacherDao()
 
     /** Set once a run has exhausted its retries on the network, so the rest fail fast. */
     private var networkDown = false
@@ -116,6 +117,12 @@ internal class AccountSync(
         // School-wide text, so a successful answer with no rows really does mean none.
         syncDomain(SyncDomain.SchoolInfo) {
             schoolInfoDao.replaceAll(remote.schoolInfo(account).toSchoolInfoEntities())
+        }
+        // School-wide names. An empty answer replaces the cache, as with school information.
+        if (current != null) {
+            syncDomain(SyncDomain.Teachers) {
+                teacherDao.replaceAll(remote.teachers(account, current).toTeacherEntities())
+            }
         }
         // Only missing when the first account refresh after an upgrade failed; the next one fills it.
         if (account.constituentUnit != null) {

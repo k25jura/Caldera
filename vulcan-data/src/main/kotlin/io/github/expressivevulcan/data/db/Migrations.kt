@@ -71,3 +71,12 @@ private val STATEMENTS_3_4 = listOf(
     "CREATE TABLE IF NOT EXISTS `school_info` (`id` INTEGER NOT NULL, `topic` TEXT NOT NULL, `content` TEXT NOT NULL, `date` TEXT, `modifiedAt` INTEGER, PRIMARY KEY(`id`))",
     "CREATE TABLE IF NOT EXISTS `notified` (`domain` TEXT NOT NULL, `key` TEXT NOT NULL, PRIMARY KEY(`domain`, `key`))",
 )
+
+/** Adds one table only, so the pairing and every cache stay as they were. */
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_4_5.forEach(db::execSQL)
+}
+
+private val STATEMENTS_4_5 = listOf(
+    "CREATE TABLE IF NOT EXISTS `teacher` (`id` INTEGER NOT NULL, `name` TEXT, `surname` TEXT, `displayName` TEXT, `description` TEXT, PRIMARY KEY(`id`))",
+)

@@ -54,6 +54,7 @@ internal object HebeProtocol {
     const val SUBJECT_AVERAGE_PATH = "mobile/grade/average/byPupil"
     const val NOTES_PATH = "mobile/note/byPupil"
     const val SCHOOL_INFO_PATH = "mobile/school/info"
+    const val TEACHERS_PATH = "mobile/teacher/byPeriod"
     const val EXAMS_PATH = "mobile/exam/byPupil"
     const val VACATION_PATH = "mobile/school/vacation"
     const val LUCKY_NUMBER_PATH = "mobile/school/lucky"

@@ -22,6 +22,7 @@ import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
+import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.hebe.RemoteEmployee
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
@@ -32,6 +33,7 @@ import io.github.expressivevulcan.hebe.RemoteRoom
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubstitution
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteTimeSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -730,5 +732,16 @@ class RemoteMappersTest {
 
         assertNull(row.date)
         assertNull(row.modifiedAt)
+    }
+
+    @Test
+    fun `teachers keep their names and leave the missing ones null`() {
+        val rows = listOf(
+            RemoteTeacher(id = 3, name = "Anna", surname = "Nowak", displayName = "Nowak Anna [AN]", description = "matematyka"),
+            RemoteTeacher(id = 4),
+        ).toTeacherEntities()
+
+        assertEquals(TeacherEntity(3, "Anna", "Nowak", "Nowak Anna [AN]", "matematyka"), rows[0])
+        assertEquals(TeacherEntity(4, null, null, null, null), rows[1])
     }
 }

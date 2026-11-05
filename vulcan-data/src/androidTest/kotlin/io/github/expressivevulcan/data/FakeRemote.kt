@@ -13,6 +13,7 @@ import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
@@ -46,6 +47,7 @@ internal class FakeRemote : VulcanRemote {
     var subjectAveragesAnswer: suspend (Period) -> List<RemoteSubjectAverage> = { emptyList() }
     var notesAnswer: suspend () -> List<RemoteNote> = { emptyList() }
     var schoolInfoAnswer: suspend () -> List<RemoteSchoolInfo> = { emptyList() }
+    var teachersAnswer: suspend (Period) -> List<RemoteTeacher> = { emptyList() }
     var examsAnswer: suspend () -> List<RemoteExam> = { emptyList() }
     var vacationsAnswer: suspend () -> List<RemoteVacation> = { emptyList() }
     var luckyNumberAnswer: suspend (LocalDate) -> RemoteLuckyNumber? = { null }
@@ -104,6 +106,8 @@ internal class FakeRemote : VulcanRemote {
     override suspend fun notes(account: Account) = notesAnswer()
 
     override suspend fun schoolInfo(account: Account) = schoolInfoAnswer()
+
+    override suspend fun teachers(account: Account, period: Period) = teachersAnswer(period)
 
     override suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> {
         lastExamRange = from to to

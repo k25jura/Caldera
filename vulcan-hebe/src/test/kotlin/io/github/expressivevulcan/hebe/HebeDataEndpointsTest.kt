@@ -360,6 +360,34 @@ class HebeDataEndpointsTest {
     }
 
     @Test
+    fun `teachers send the pupil and period`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.teachers(account, term)
+
+        assertEquals("$root/teacher/byPeriod?pupilId=777&periodId=41&$firstPage", server.takeRequest().target)
+    }
+
+    @Test
+    fun `teachers read their names and description, and tolerate missing ones`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":3,"Name":"Anna","Surname":"Nowak","DisplayName":"Nowak Anna [AN]","Description":"matematyka",
+            "Position":1,"BoxId":9},{"Id":4}]""",
+        )
+
+        val (full, bare) = client.teachers(account, term)
+
+        assertEquals(3, full.id)
+        assertEquals("Anna", full.name)
+        assertEquals("Nowak", full.surname)
+        assertEquals("Nowak Anna [AN]", full.displayName)
+        assertEquals("matematyka", full.description)
+        assertEquals(4, bare.id)
+        assertNull(bare.name)
+        assertNull(bare.description)
+    }
+
+    @Test
     fun `exams send the pupil and date range`() = runTest {
         enqueueEnvelope("[]")
 

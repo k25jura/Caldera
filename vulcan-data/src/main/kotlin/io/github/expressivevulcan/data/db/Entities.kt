@@ -114,6 +114,16 @@ data class SchoolInfoEntity(
     val modifiedAt: Instant?,
 )
 
+/** A teacher of the school, kept for the whole school and never for this pupil alone. [id] is the server's. */
+@Entity(tableName = "teacher")
+data class TeacherEntity(
+    @PrimaryKey val id: Int,
+    val name: String?,
+    val surname: String?,
+    val displayName: String?,
+    val description: String?,
+)
+
 /** What a notification has already announced, so a sync that sees it again stays quiet. */
 @Entity(tableName = "notified", primaryKeys = ["domain", "key"])
 data class NotifiedEntity(val domain: String, val key: String)
@@ -225,6 +235,7 @@ enum class SyncDomain {
     LuckyNumber,
     DaysOff,
     SchoolInfo,
+    Teachers,
 }
 
 enum class SyncFailure { Network, ServerBusy, BadResponse, DeviceNotPaired, AppUnsupported, Rejected }

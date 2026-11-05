@@ -70,6 +70,7 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Lucky number | `mobile/school/lucky` | `pupilId`, `constituentId`, `day` |
 | Holidays | `mobile/school/vacation` | `pupilId`, `constituentId`, `dateFrom`, `dateTo` |
 | School information | `mobile/school/info` | `pupilId` |
+| Teachers | `mobile/teacher/byPeriod` | `pupilId`, `periodId` |
 
 `constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
 `unitId`, which iris does not send either.

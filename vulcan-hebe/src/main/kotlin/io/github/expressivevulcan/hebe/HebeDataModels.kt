@@ -217,6 +217,16 @@ data class RemoteSchoolInfo(
     val modifiedAt: LocalDateTime? = null,
 )
 
+/** `Position` and `BoxId` are left out: nothing here shows or keys on them. */
+@Serializable
+data class RemoteTeacher(
+    @SerialName("Id") val id: Int,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("Surname") val surname: String? = null,
+    @SerialName("DisplayName") val displayName: String? = null,
+    @SerialName("Description") val description: String? = null,
+)
+
 @Serializable
 data class RemoteExam(
     @SerialName("Id") val id: Int,

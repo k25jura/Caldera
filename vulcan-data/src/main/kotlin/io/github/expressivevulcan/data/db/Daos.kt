@@ -315,6 +315,25 @@ interface SchoolInfoDao {
 }
 
 @Dao
+interface TeacherDao {
+
+    @Query("SELECT * FROM teacher ORDER BY surname, name, id")
+    fun observeAll(): Flow<List<TeacherEntity>>
+
+    @Upsert
+    suspend fun upsert(rows: List<TeacherEntity>)
+
+    @Query("DELETE FROM teacher")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(rows: List<TeacherEntity>) {
+        deleteAll()
+        upsert(rows)
+    }
+}
+
+@Dao
 interface NotifiedDao {
 
     @Query("SELECT `key` FROM notified WHERE domain = :domain")

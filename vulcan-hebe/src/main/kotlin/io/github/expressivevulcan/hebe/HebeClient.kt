@@ -176,6 +176,19 @@ class HebeClient(
         query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
     )
 
+    /** Every teacher of the school, not only this pupil's, so the rows are school-wide data. */
+    suspend fun teachers(account: Account, period: Period): List<RemoteTeacher> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TEACHERS_PATH,
+        serializer = RemoteTeacher.serializer(),
+        cursor = RemoteTeacher::id,
+        rowKey = RemoteTeacher::id,
+        query = {
+            addQueryParameter("pupilId", account.pupil.id.toString())
+            addQueryParameter("periodId", period.id.toString())
+        },
+    )
+
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> = fetchAllPages(
         account = account,
         path = HebeProtocol.EXAMS_PATH,

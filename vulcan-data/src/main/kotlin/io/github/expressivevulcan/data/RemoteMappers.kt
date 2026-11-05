@@ -13,6 +13,7 @@ import io.github.expressivevulcan.data.db.LuckyNumberEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SchoolInfoEntity
+import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
@@ -23,6 +24,7 @@ import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -289,6 +291,16 @@ internal fun List<RemoteSchoolInfo>.toSchoolInfoEntities() = map {
 }
 
 private val SCHOOL_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
+
+internal fun List<RemoteTeacher>.toTeacherEntities() = map {
+    TeacherEntity(
+        id = it.id,
+        name = it.name,
+        surname = it.surname,
+        displayName = it.displayName,
+        description = it.description,
+    )
+}
 
 internal fun List<RemoteExam>.toExamEntities() = map {
     ExamEntity(

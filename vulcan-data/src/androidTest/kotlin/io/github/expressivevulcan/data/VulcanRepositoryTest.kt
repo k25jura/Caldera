@@ -16,6 +16,7 @@ import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
@@ -417,6 +418,7 @@ class VulcanRepositoryTest {
         remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
         remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10)) }
         remote.schoolInfoAnswer = { listOf(RemoteSchoolInfo(id = 5, topic = "Zebranie", content = "W piątek")) }
+        remote.teachersAnswer = { listOf(RemoteTeacher(id = 3, displayName = "Nowak Anna [AN]")) }
         remote.examsAnswer = { listOf(exam) }
         remote.vacationsAnswer = { listOf(holiday) }
         remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
@@ -461,6 +463,7 @@ class VulcanRepositoryTest {
             SyncDomain.Behaviour to ("behaviour_grade" to { notesAnswer = { offline() } }),
             SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
             SyncDomain.SchoolInfo to ("school_info" to { schoolInfoAnswer = { offline() } }),
+            SyncDomain.Teachers to ("teacher" to { teachersAnswer = { offline() } }),
             SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
             SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
             SyncDomain.DaysOff to ("day_off" to { vacationsAnswer = { offline() } }),
@@ -503,6 +506,20 @@ class VulcanRepositoryTest {
 
         assertEquals(listOf(5), db.schoolInfoDao().observeAll().first().map { it.id })
         assertEquals(SyncFailure.Network, status(SyncDomain.SchoolInfo).failure)
+    }
+
+    @Test
+    fun failedTeachersKeepRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+        assertEquals(listOf(3), repository.teachers.first().map { it.id })
+
+        remote.teachersAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(listOf(3), repository.teachers.first().map { it.id })
+        assertEquals(SyncFailure.Network, status(SyncDomain.Teachers).failure)
     }
 
     @Test

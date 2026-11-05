@@ -58,6 +58,19 @@ class ShellUiStateTest {
         assertEquals(Instant.parse("2026-11-02T08:00:00Z"), state.lastSyncedAt)
     }
 
+    @Test
+    fun `teachersFailureRaisesNoWarning`() {
+        val state = state(
+            listOf(
+                status(SyncDomain.Grades, "2026-11-02T08:00:00Z"),
+                status(SyncDomain.Teachers, null, SyncFailure.Network),
+            ),
+        )
+
+        assertNull(state.failure)
+        assertEquals(Instant.parse("2026-11-02T08:00:00Z"), state.lastSyncedAt)
+    }
+
     private fun school(account: io.github.expressivevulcan.data.db.AccountEntity, hasInfo: Boolean = false) =
         shellUiState(account, emptyList(), false, hasSchoolInfo = hasInfo).school
 
