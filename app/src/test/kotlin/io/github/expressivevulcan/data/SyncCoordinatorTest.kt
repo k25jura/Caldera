@@ -191,6 +191,28 @@ class SyncCoordinatorTest {
     }
 
     @Test
+    fun sampleDataWithNoIdSyncsAndSurvivesAnotherAccountSigningOut() = runBlocking {
+        val sampleSyncs = AtomicInteger()
+        val sample = SyncCoordinator(
+            scope = scope,
+            clock = clock,
+            active = { SyncCoordinator.Target(null) { sampleSyncs.incrementAndGet() } },
+            signOut = { signedOut.complete(it) },
+        )
+
+        sample.requestSyncIfDue()
+        settle()
+        sample.requestSync()
+        settle()
+        sample.signOut("x")
+        assertEquals("x", signedOut.await())
+        sample.requestSync()
+        settle()
+
+        assertEquals(3, sampleSyncs.get())
+    }
+
+    @Test
     fun gapIsPerAccount() = runBlocking {
         coordinator.requestSyncIfDue()
         settle()

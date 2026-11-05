@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
 
 /**
  * Runs syncs and sign-out in the app's own scope, so a slow morning fetch outlives the screen that
@@ -31,8 +31,9 @@ class SyncCoordinator(
     private val lastRequest = mutableMapOf<String?, Instant>()
 
     // Ids are never reused, so these stay once the sign-out succeeds. A job started now would escape the
-    // cancel in signOut. A failed sign-out clears its id from the sign-out job, hence the concurrent set.
-    private val leaving: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    // cancel in signOut. A failed sign-out clears its id from the sign-out job, hence the synchronized set,
+    // which unlike a concurrent one answers for the null id of sample data.
+    private val leaving: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     fun requestSync() = request(active())
 
