@@ -110,6 +110,19 @@ class AvatarStoreTest {
 
         val centre = bitmap.getPixel(256, 256)
         assertTrue("centre should be red", Color.red(centre) > 150 && Color.blue(centre) < 100)
+
+        // Transposed, the top edge lands on the left instead: the same frame is blue, its mirror red.
+        val mirrored = picture("mirrored.jpg", 400, 200, png = false)
+        ExifInterface(mirrored.path).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_TRANSPOSE.toString())
+            saveAttributes()
+        }
+        val source = Uri.fromFile(mirrored)
+
+        val right = decode(store.save(id, source, CropFrame(centerX = 150f, centerY = 300f, radius = 40f))!!).getPixel(256, 256)
+        val left = decode(store.save(id, source, CropFrame(centerX = 50f, centerY = 300f, radius = 40f))!!).getPixel(256, 256)
+        assertTrue("right should be blue", Color.blue(right) > 150 && Color.red(right) < 100)
+        assertTrue("left should be red", Color.red(left) > 150 && Color.blue(left) < 100)
     }
 
     @Test

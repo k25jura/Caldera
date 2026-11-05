@@ -57,6 +57,7 @@ import io.github.expressivevulcan.ui.settings.SettingsHome
 import io.github.expressivevulcan.ui.settings.SettingsUiState
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
 import io.github.expressivevulcan.ui.settings.SyncSettings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -303,6 +304,16 @@ private fun SignedInStack(
 /** The save a crop page asks for: always for the account it was opened for. */
 internal fun Route.CropPicture.saved(frame: CropFrame) = HomeEvent.ChoosePicture(accountId, uri.toUri(), frame)
 
+/** Calls [onClose] once another account becomes the current one. No account at all, mid-load, isn't a change. */
+@Composable
+internal fun CloseWhenAccountChanges(accountId: String, activeAccountId: Flow<String?>, onClose: () -> Unit) {
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(accountId, activeAccountId) {
+        activeAccountId.filterNotNull().first { it != accountId }
+        close()
+    }
+}
+
 /**
  * Reads the photo straight away, while the picker's grant is fresh. One that can't be read leaves
  * with the same message a failed save gives, and the current picture stays. The page closes when
@@ -311,11 +322,7 @@ internal fun Route.CropPicture.saved(frame: CropFrame) = HomeEvent.ChoosePicture
 @Composable
 private fun CropPage(container: AppContainer, route: Route.CropPicture, onSave: (CropFrame) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
-    val close by rememberUpdatedState(onCancel)
-    LaunchedEffect(route.accountId) {
-        container.accounts.activeAccountId.filterNotNull().first { it != route.accountId }
-        close()
-    }
+    CloseWhenAccountChanges(route.accountId, container.accounts.activeAccountId, onCancel)
     val image by produceState<CropImage?>(null, route.uri) {
         val uri = route.uri.toUri()
         val size = container.avatars.uprightSize(uri)

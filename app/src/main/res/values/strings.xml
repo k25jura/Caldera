@@ -104,6 +104,7 @@
     <string name="account_picture_failed">That picture could not be used. The current one stays.</string>
     <string name="crop_title">Crop picture</string>
     <string name="crop_hint">Drag and pinch to fit the picture in the circle</string>
+    <string name="crop_photo_description">Photo under the crop circle</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>

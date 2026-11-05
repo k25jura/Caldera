@@ -133,7 +133,7 @@ private fun CropCanvas(image: CropImage, frame: () -> CropFrame, onMove: (CropFr
     // Read through [frame] at each step, as several moves can arrive before the next recomposition.
     val read by rememberUpdatedState(frame)
     val move by rememberUpdatedState(onMove)
-    val description = stringResource(R.string.crop_hint)
+    val description = stringResource(R.string.crop_photo_description)
     val dim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)
     Canvas(
         Modifier
