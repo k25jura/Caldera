@@ -68,7 +68,11 @@ class MorphingCalendarTest {
     private val today = LocalDate.of(2026, 11, 4)
     private val range = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
     private val marks = mapOf(
-        LocalDate.of(2026, 11, 11) to DayMarks(holiday = "Święto Niepodległości", hasTest = true),
+        LocalDate.of(2026, 11, 11) to DayMarks(
+            holiday = "Święto Niepodległości",
+            dayOff = DayOffRange("Święto Niepodległości", LocalDate.of(2026, 11, 11), LocalDate.of(2026, 11, 11)),
+            hasTest = true,
+        ),
     )
     private lateinit var state: CalendarState
     private var shown by mutableStateOf(true)

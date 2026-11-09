@@ -280,4 +280,47 @@ class CalendarLogicTest {
     @Test
     fun `the week offset carries across the page flip`() =
         assertEquals(pagerWeekOffset(5, 0.5f, 5), pagerWeekOffset(6, -0.5f, 5), 0f)
+
+    private fun rangesIn(month: YearMonth, vararg daysOff: DayOffEntity) =
+        dayOffRanges(month, dayMarks(emptyList(), emptyList(), daysOff.toList()))
+
+    @Test
+    fun `a single day off has one date`() = assertEquals(
+        listOf(DayOffRange("Święto", day, day)),
+        rangesIn(YearMonth.of(2026, 11), DayOffEntity(1, "Święto", day, day)),
+    )
+
+    @Test
+    fun `a break shows its range once`() = assertEquals(
+        listOf(DayOffRange("Ferie", LocalDate.of(2027, 1, 19), LocalDate.of(2027, 1, 30))),
+        rangesIn(YearMonth.of(2027, 1), DayOffEntity(1, "Ferie", LocalDate.of(2027, 1, 19), LocalDate.of(2027, 1, 30))),
+    )
+
+    @Test
+    fun `a range crossing months shows in full in both`() {
+        val winter = DayOffEntity(1, "Ferie", LocalDate.of(2027, 1, 19), LocalDate.of(2027, 2, 1))
+        val full = listOf(DayOffRange("Ferie", winter.start, winter.end))
+        assertEquals(full, rangesIn(YearMonth.of(2027, 1), winter))
+        assertEquals(full, rangesIn(YearMonth.of(2027, 2), winter))
+    }
+
+    @Test
+    fun `ranges are ordered by start`() = assertEquals(
+        listOf("Wszystkich Świętych", "Niepodległość"),
+        rangesIn(
+            YearMonth.of(2026, 11),
+            DayOffEntity(2, "Niepodległość", LocalDate.of(2026, 11, 11), LocalDate.of(2026, 11, 11)),
+            DayOffEntity(1, "Wszystkich Świętych", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 1)),
+        ).map { it.name },
+    )
+
+    @Test
+    fun `two breaks with one name stay apart`() = assertEquals(
+        2,
+        rangesIn(
+            YearMonth.of(2026, 11),
+            DayOffEntity(1, "Dzień wolny", LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 2)),
+            DayOffEntity(2, "Dzień wolny", LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 10)),
+        ).size,
+    )
 }

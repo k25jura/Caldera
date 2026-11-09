@@ -82,7 +82,7 @@ import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
-import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.format.shortDayMonth
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.onAttendanceFill
@@ -667,14 +667,10 @@ private fun Dot(color: Color) {
     Box(Modifier.size(4.dp).clip(CircleShape).background(color))
 }
 
-/** The month's holidays, which grow in with the sheet. */
+/** The month's days off, a break as one line with its first and last day, which grow in with the sheet. */
 @Composable
 private fun Holidays(state: CalendarState, marks: Map<LocalDate, DayMarks>) {
-    val holidays = (1..state.shownMonth.lengthOfMonth())
-        .map { state.shownMonth.atDay(it) }
-        .mapNotNull { date -> marks[date]?.holiday?.let { date to it } }
-        .distinctBy { it.second }
-        .take(MAX_HOLIDAYS)
+    val holidays = dayOffRanges(state.shownMonth, marks).take(MAX_HOLIDAYS)
     Column(
         modifier = Modifier
             .clipToBounds()
@@ -686,9 +682,13 @@ private fun Holidays(state: CalendarState, marks: Map<LocalDate, DayMarks>) {
             }
             .padding(horizontal = 12.dp),
     ) {
-        holidays.forEach { (date, name) ->
+        holidays.forEach { range ->
             Text(
-                text = "${shortDate(date)}: $name",
+                text = if (range.start == range.end) {
+                    stringResource(R.string.calendar_day_off_single, range.name, shortDayMonth(range.start))
+                } else {
+                    stringResource(R.string.calendar_day_off_range, range.name, shortDayMonth(range.start), shortDayMonth(range.end))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 6.dp),

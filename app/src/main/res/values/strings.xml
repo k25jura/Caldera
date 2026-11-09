@@ -49,6 +49,10 @@
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_open">Show month</string>
     <string name="calendar_close">Hide month</string>
+    <!-- A day off's name and its date -->
+    <string name="calendar_day_off_single">%1$s, %2$s</string>
+    <!-- A break's name, then its first and last day -->
+    <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Timetable change</string>
     <string name="calendar_test">Test</string>
 
