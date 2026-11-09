@@ -1,7 +1,6 @@
 package io.github.expressivevulcan.ui.account
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,9 +41,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.centredFrame
+import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import kotlin.math.roundToInt
 
@@ -77,52 +78,55 @@ fun CropScreen(
     var moved by rememberSaveable(stateSaver = FrameSaver) { mutableStateOf(null) }
     val frame = image?.let { moved ?: centredFrame(it.width, it.height) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .systemBarsPadding(),
-    ) {
-        Text(
-            stringResource(R.string.crop_title),
-            style = MaterialTheme.typography.titleLarge,
+    // On the page colour and glow every other page has, rather than the darker plain surface. All of it is
+    // chrome, above the edge fades, as nothing here scrolls under the status bar and nothing is glass.
+    PageScaffold(rememberHazeState(), modifier, chrome = {
+        Column(
             modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(vertical = 16.dp)
-                .testTag("page_title"),
-        )
-        val hint = stringResource(R.string.crop_hint)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .testTag("crop_area"),
+                .fillMaxSize()
+                .systemBarsPadding(),
         ) {
-            if (image == null) {
-                LoadingIndicator()
-            } else {
-                CropCanvas(image, frame = { moved ?: centredFrame(image.width, image.height) }, onMove = { moved = it })
+            Text(
+                stringResource(R.string.crop_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(vertical = 16.dp)
+                    .testTag("page_title"),
+            )
+            val hint = stringResource(R.string.crop_hint)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("crop_area"),
+            ) {
+                if (image == null) {
+                    LoadingIndicator()
+                } else {
+                    CropCanvas(image, frame = { moved ?: centredFrame(image.width, image.height) }, onMove = { moved = it })
+                }
+            }
+            Text(
+                hint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(horizontal = ScreenMargin, vertical = 12.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenMargin, vertical = 8.dp),
+            ) {
+                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+                Button(onClick = { frame?.let(onSave) }, enabled = frame != null) { Text(stringResource(R.string.action_save)) }
             }
         }
-        Text(
-            hint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(horizontal = ScreenMargin, vertical = 12.dp),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenMargin, vertical = 8.dp),
-        ) {
-            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-            Button(onClick = { frame?.let(onSave) }, enabled = frame != null) { Text(stringResource(R.string.action_save)) }
-        }
-    }
+    }) {}
 }
 
 /** The circle's radius on screen: as large as the area allows, inside [CircleInset]. */
