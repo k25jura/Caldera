@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -61,6 +62,8 @@ class TeachersScreenTest {
         show()
 
         compose.onNodeWithTag("teachers_search").performTextInput("jezyk")
+        // The test activity pans for the keyboard where the app resizes, which would push the rows off screen.
+        Espresso.closeSoftKeyboard()
 
         compose.onNodeWithText("Anna Nowak").assertIsDisplayed()
         compose.onNodeWithText("Piotr Zieliński").assertDoesNotExist()
