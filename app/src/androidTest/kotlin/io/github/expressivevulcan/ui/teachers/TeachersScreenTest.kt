@@ -5,6 +5,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.R
@@ -62,6 +65,28 @@ class TeachersScreenTest {
         compose.onNodeWithText("Piotr Zieliński").assertDoesNotExist()
         compose.onNodeWithText("Ewa Adamska").assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.teachers_everyone)).assertDoesNotExist()
+    }
+
+    @Test
+    fun searchStartsShownAtTheBottom() {
+        show()
+
+        compose.onNodeWithTag("teachers_search").assertIsDisplayed()
+        val search = compose.onNodeWithTag("teachers_search").fetchSemanticsNode().boundsInRoot
+        assertTrue(top("Ewa Adamska") < search.top)
+    }
+
+    @Test
+    fun searchHidesWhileScrollingDownAndReturnsScrollingUp() {
+        val staff = List(60) { TeacherRow("Teacher $it", listOf("Subject $it"), null) }
+        show(lists.copy(others = staff))
+        val list = compose.onNodeWithTag("teachers_list")
+
+        list.performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.2f) }
+        compose.onNodeWithTag("teachers_search").assertDoesNotExist()
+
+        list.performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.5f) }
+        compose.onNodeWithTag("teachers_search").assertIsDisplayed()
     }
 
     @Test
