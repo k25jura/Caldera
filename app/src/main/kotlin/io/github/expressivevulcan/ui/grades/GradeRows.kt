@@ -44,9 +44,13 @@ fun GradeRow(grade: GradeEntity, unread: Boolean, modifier: Modifier = Modifier)
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 GradeText(grade.content, grade.color)
-                grade.replacedContent?.let {
+                // Small lines under the mark: what a corrected grade was, and the percent the teacher entered.
+                listOfNotNull(
+                    grade.percent?.let { stringResource(R.string.grades_percent, it) },
+                    grade.replacedContent?.let { stringResource(R.string.grades_was, it) },
+                ).forEach {
                     Text(
-                        text = stringResource(R.string.grades_was, it),
+                        text = it,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

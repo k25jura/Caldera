@@ -61,7 +61,7 @@ internal class Converters {
         TeacherEntity::class,
         NotifiedEntity::class,
     ],
-    version = 5,
+    version = 6,
 )
 @TypeConverters(Converters::class)
 abstract class VulcanDatabase : RoomDatabase() {
@@ -85,7 +85,7 @@ abstract class VulcanDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context, name: String = "vulcan.db"): VulcanDatabase =
             Room.databaseBuilder(context, VulcanDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

@@ -373,6 +373,28 @@ class RemoteMappersTest {
     }
 
     @Test
+    fun `a percent the teacher entered is kept`() {
+        val column = RemoteGradeColumn(id = 1, periodId = 41, weight = 1.0, subject = maths)
+        val grade = RemoteGrade(id = 1, content = "5", contentRaw = "5 (87%)", column = column)
+
+        assertEquals("87%", listOf(grade).toGradeEntities().single().percent)
+    }
+
+    @Test
+    fun `a grade without a percent has none`() {
+        val column = RemoteGradeColumn(id = 1, periodId = 41, weight = 1.0, subject = maths)
+
+        assertNull(listOf(RemoteGrade(id = 1, content = "5", contentRaw = "5", column = column)).toGradeEntities().single().percent)
+        assertNull(listOf(RemoteGrade(id = 1, content = "5", column = column)).toGradeEntities().single().percent)
+    }
+
+    @Test
+    fun `a percent can have decimals`() = assertEquals("87,5%", gradePercent("4+ (87,5 %)"))
+
+    @Test
+    fun `a percent sign elsewhere is not a percent`() = assertNull(gradePercent("100%"))
+
+    @Test
     fun `an uncorrected grade replaces nothing`() {
         assertNull(listOf(remoteGrade(1, "2", 2.0)).toGradeEntities().single().replacedContent)
     }

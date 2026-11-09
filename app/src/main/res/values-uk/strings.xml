@@ -236,6 +236,8 @@
     <string name="row_expanded">Розгорнуто</string>
     <string name="row_collapsed">Згорнуто</string>
     <string name="grades_was">було %1$s</string>
+    <!-- The percent a teacher entered with a grade, shown under it -->
+    <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Прогнозована</string>
     <string name="grades_final">Підсумкова</string>
     <string name="today_current">%1$s, поточний урок:</string>

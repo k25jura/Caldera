@@ -114,8 +114,15 @@ internal fun List<RemoteGrade>.toGradeEntities() = map { original ->
         categoryCode = latest.column.category?.code,
         modifiedAt = latest.modifiedAt,
         replacedContent = original.content.takeIf { latest !== original },
+        percent = latest.contentRaw?.let(::gradePercent),
     )
 }
+
+// Only in brackets at the end, where VULCAN puts it: `ContentRaw` is `Content` plus ` (87%)` when one was entered.
+private val PERCENT = Regex("""\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)\s*$""")
+
+/** The percent at the end of a grade as the teacher typed it, as `87%`, or null when there is none. */
+internal fun gradePercent(raw: String): String? = PERCENT.find(raw)?.groupValues?.get(1)?.let { "$it%" }
 
 // A change's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable. Its own row in
 // [changes] comes first, because a split lesson's rows all share one substitution.

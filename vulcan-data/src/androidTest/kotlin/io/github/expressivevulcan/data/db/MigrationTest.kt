@@ -57,7 +57,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
         helper.closeWhenFinished(database)
 
@@ -213,6 +213,32 @@ class MigrationTest {
         }
         listOf("account", "grade", "period", "sync_status").forEach { assertEquals(it, 1, database.count(it)) }
         assertEquals(0, database.count("teacher"))
+    }
+
+    @Test
+    fun upgradesFrom5To6() {
+        helper.createDatabase(NAME, 5).apply {
+            execSQL("INSERT INTO account (pupilId, pupilName, unitId, unitSymbol, restUrl, tenantUrl, isSample, educators) VALUES (7, 'Jan Kowalski', 12, '000123', 'https://rest.example', 'https://tenant.example', 0, '')")
+            execSQL(
+                """INSERT INTO grade (id, periodId, subjectId, subjectName, content, value, weight, columnName, replacedContent)
+                   VALUES (1, 41, 5, 'Matematyka', '5', 5.0, 2.0, 'K', '3')""",
+            )
+            close()
+        }
+
+        val database = helper.runMigrationsAndValidate(NAME, 6, true, MIGRATION_5_6)
+
+        database.query("SELECT pupilId, restUrl FROM account").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals(7, cursor.getInt(0))
+            assertEquals("https://rest.example", cursor.getString(1))
+        }
+        database.query("SELECT content, replacedContent, percent FROM grade WHERE id = 1").use { cursor ->
+            cursor.moveToFirst()
+            assertEquals("5", cursor.getString(0))
+            assertEquals("3", cursor.getString(1))
+            assertTrue(cursor.isNull(2))
+        }
     }
 
     private companion object {

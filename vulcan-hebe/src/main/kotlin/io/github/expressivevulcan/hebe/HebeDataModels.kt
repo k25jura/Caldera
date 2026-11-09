@@ -51,6 +51,8 @@ data class RemoteGradeColumn(
 data class RemoteGrade(
     @SerialName("Id") val id: Int,
     @SerialName("Content") val content: String,
+    /** The grade as the teacher typed it, which can add a percent: `5 (87%)`. */
+    @SerialName("ContentRaw") val contentRaw: String? = null,
     @SerialName("Value") val value: Double? = null,
     @SerialName("Comment") val comment: String? = null,
     @SerialName("CreatedAt")

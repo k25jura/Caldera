@@ -236,6 +236,8 @@
     <string name="row_expanded">Rozwinięte</string>
     <string name="row_collapsed">Zwinięte</string>
     <string name="grades_was">było %1$s</string>
+    <!-- The percent a teacher entered with a grade, shown under it -->
+    <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Przewidywana</string>
     <string name="grades_final">Końcowa</string>
     <string name="today_current">%1$s, obecna lekcja:</string>

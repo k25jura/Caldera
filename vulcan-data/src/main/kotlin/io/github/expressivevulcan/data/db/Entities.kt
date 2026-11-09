@@ -66,6 +66,8 @@ data class GradeEntity(
     val modifiedAt: LocalDate? = null,
     /** What this grade was before a correction. The row's other fields are the correction's. */
     val replacedContent: String? = null,
+    /** The percent the teacher entered with the grade, as `87%`, or null when there was none. */
+    val percent: String? = null,
 )
 
 /** [Changed] is only for a change type this client does not know. */
