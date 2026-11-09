@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.teachers
 
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.TeacherEntity
 import java.text.Normalizer
 import java.util.Locale
@@ -13,9 +14,11 @@ data class TeacherRow(val name: String, val subjects: List<String>, val role: St
 data class TeacherLists(val yours: List<TeacherRow>, val others: List<TeacherRow>)
 
 /**
- * Teachers named on [lessons] and [grades] come first with their subjects. A name is matched to [staff]
- * as text through [nameKey], so "Nowak Anna" and "Anna Nowak" are one teacher, and every spelling of
- * one staff member joins a single row. Staff nobody here names are [TeacherLists.others]. Both lists
+ * Teachers named on planned [lessons] and on [grades] come first with their subjects. Only
+ * [LessonStatus.Planned] lessons count, because a changed lesson names its substitute, who doesn't
+ * teach this pupil: such a teacher is among [TeacherLists.others] when on staff, else left out.
+ * A name is matched to [staff] as text through [nameKey], so "Nowak Anna" and "Anna Nowak" are one
+ * teacher, and every spelling of one staff member joins a single row. Staff nobody here names are [TeacherLists.others]. Both lists
  * are sorted by surname, the staff's own field when there is one, else the last word of the name.
  */
 fun teacherLists(
@@ -33,7 +36,7 @@ fun teacherLists(
         val subjectName = subject?.collapsed().orEmpty()
         if (subjectName.isNotEmpty()) subjects.getOrPut(key) { mutableMapOf() }.putIfAbsent(plain(subjectName), subjectName)
     }
-    lessons.forEach { note(it.teacherName, it.subjectName) }
+    lessons.filter { it.status == LessonStatus.Planned }.forEach { note(it.teacherName, it.subjectName) }
     grades.forEach { note(it.teacherName, it.subjectName) }
 
     val school = LinkedHashMap<String, Listed>()

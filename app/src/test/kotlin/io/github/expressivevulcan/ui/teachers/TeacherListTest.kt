@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.teachers
 
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.ui.grade
 import io.github.expressivevulcan.ui.lesson
@@ -146,5 +147,49 @@ class TeacherListTest {
             emptyList(),
         )
         assertEquals(listOf("Anna Nowak"), lists.search("nowak jezyk").yours.map { it.name })
+    }
+
+    @Test
+    fun substituteTeachersAreNotYours() {
+        val lists = teacherLists(
+            lessons = listOf(
+                taught(1, "Anna Nowak", "Historia"),
+                taught(2, "Jan Kos", "Historia").copy(status = LessonStatus.Substituted),
+            ),
+            grades = emptyList(),
+            staff = listOf(staff(1, "Anna Nowak", "Nauczyciel"), staff(2, "Kos Jan", "Bibliotekarz")),
+        )
+        assertEquals(listOf(TeacherRow("Anna Nowak", listOf("Historia"), "Nauczyciel")), lists.yours)
+        assertEquals(listOf(TeacherRow("Kos Jan", emptyList(), "Bibliotekarz")), lists.others)
+    }
+
+    @Test
+    fun substituteNotOnStaffIsLeftOut() {
+        val lists = teacherLists(
+            lessons = listOf(
+                taught(1, "Anna Nowak", "Historia"),
+                taught(2, "Jan Kos", "Fizyka").copy(status = LessonStatus.Substituted),
+            ),
+            grades = emptyList(),
+            staff = emptyList(),
+        )
+        assertEquals(listOf(TeacherRow("Anna Nowak", listOf("Historia"), null)), lists.yours)
+        assertEquals(emptyList<TeacherRow>(), lists.others)
+    }
+
+    @Test
+    fun plannedTeacherOfASubstitutedLessonStaysYours() {
+        val lists = teacherLists(
+            lessons = listOf(
+                taught(1, "Anna Nowak", "Historia"),
+                taught(2, "Anna Nowak", "Historia").copy(status = LessonStatus.Substituted, teacherName = "Jan Kos"),
+                taught(3, "Anna Nowak", "Plastyka").copy(status = LessonStatus.Substituted),
+                taught(4, "Anna Nowak", "Muzyka").copy(status = LessonStatus.Changed),
+            ),
+            grades = listOf(grade(5, "WOS").copy(teacherName = "Nowak Anna")),
+            staff = emptyList(),
+        )
+        assertEquals(listOf(TeacherRow("Anna Nowak", listOf("Historia", "WOS"), null)), lists.yours)
+        assertEquals(emptyList<TeacherRow>(), lists.others)
     }
 }
