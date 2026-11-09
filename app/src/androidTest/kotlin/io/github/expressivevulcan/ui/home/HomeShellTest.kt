@@ -44,11 +44,11 @@ class HomeShellTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val locale = context.resources.configuration.locales[0]
 
-    private fun state(daysOff: List<DayOffEntity>, hasInfo: Boolean = false): HomeUiState {
+    private fun state(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false): HomeUiState {
         val range = today.minusMonths(3)..today.plusMonths(3)
         return HomeUiState(
             shell = ShellUiState(
-                "Jan Kowalski", "JK", null, isSample = true, isSyncing = false, lastSyncedAt = null, failure = null, failureDetail = null,
+                "Jan Kowalski", "JK", null, isSample = true, isSyncing = syncing, lastSyncedAt = null, failure = null, failureDetail = null,
                 school = SchoolDetails(hasInfo = hasInfo),
             ),
             term = null,
@@ -65,11 +65,11 @@ class HomeShellTest {
     private var teachersOpened = 0
     private var infoOpened = 0
 
-    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false) {
+    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 HomeShell(
-                    state(daysOff, hasInfo),
+                    state(daysOff, hasInfo, syncing),
                     onEvent = { events += it },
                     onOpenAccount = {},
                     onOpenTeachers = { teachersOpened++ },
@@ -130,5 +130,24 @@ class HomeShellTest {
 
         compose.onNodeWithText(context.getString(R.string.tab_teachers)).assertExists()
         compose.onNodeWithText(context.getString(R.string.account_school_info)).assertDoesNotExist()
+    }
+
+    @Test
+    fun refreshIndicatorIsAboveTheCalendar() {
+        show(emptyList(), syncing = true)
+        compose.onNodeWithContentDescription(context.getString(R.string.tab_timetable)).performClick()
+        compose.waitForIdle()
+
+        val indicator = compose.onNodeWithTag("refresh_indicator").fetchSemanticsNode()
+        val calendar = compose.onNodeWithTag("calendar").fetchSemanticsNode()
+        // The two only meet while the indicator is pulled down, so what matters is the order they are drawn in.
+        // Semantics children come in drawing order, so under the nearest shared parent the indicator is drawn later.
+        val calendarPath = generateSequence(calendar) { it.parent }.toList()
+        val indicatorPath = generateSequence(indicator) { it.parent }.toList()
+        val shared = indicatorPath.first { node -> calendarPath.any { it.id == node.id } }
+        val order = shared.children.map { it.id }
+        val calendarBranch = calendarPath.first { it.parent?.id == shared.id }
+        val indicatorBranch = indicatorPath.first { it.parent?.id == shared.id }
+        assertTrue(order.indexOf(indicatorBranch.id) > order.indexOf(calendarBranch.id))
     }
 }

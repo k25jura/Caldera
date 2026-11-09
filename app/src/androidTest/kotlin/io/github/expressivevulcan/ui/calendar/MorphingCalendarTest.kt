@@ -49,6 +49,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.expressivevulcan.ui.format.monthTitle
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -623,5 +624,23 @@ class MorphingCalendarTest {
         compose.onNodeWithText("10").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
 
         assertEquals("The number was cut", 2, results.single().getLineEnd(0))
+    }
+
+    @Test
+    fun monthArrowsShowOnlyWhenOpen() {
+        show()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertDoesNotExist()
+        open()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.calendar_next_month)).assertIsDisplayed()
+        handle().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theMonthNameStaysWhileFolded() {
+        show()
+        compose.onNodeWithText(monthTitle(YearMonth.from(today), InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0]), substring = true).assertIsDisplayed()
     }
 }

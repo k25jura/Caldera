@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.calendar
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -8,6 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -361,30 +365,54 @@ private fun Header(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = 12.dp),
     ) {
-        Text(
-            text = monthTitle(state.shownMonth, locale),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
+        val motion = MaterialTheme.motionScheme
+        // A later month comes up from below and an earlier one down from above.
+        AnimatedContent(
+            targetState = state.shownMonth,
+            transitionSpec = {
+                val down = if (targetState > initialState) 1 else -1
+                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 2 * down })
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { -it / 2 * down })
+            },
+            contentAlignment = Alignment.CenterStart,
+            label = "month",
             // Clears the sheet's rounded corner as it opens.
             modifier = Modifier.weight(1f).graphicsLayer { translationX = state.expansion.value.coerceIn(0f, 1f) * inset },
-        )
-        if (if (pickDays) state.selected != today else today !in weekOf(state.selected)) {
+        ) { month ->
+            Text(text = monthTitle(month, locale), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        }
+        HeaderControl(visible = if (pickDays) state.selected != today else today !in weekOf(state.selected)) {
             TextButton(onClick = { state.select(today) }) { Text(stringResource(R.string.calendar_today)) }
         }
-        if (state.isOpen) {
-            IconButton(
-                onClick = { onMove(-1) },
-                enabled = state.shownMonth > YearMonth.from(range.start),
-            ) {
-                Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.calendar_previous_month))
-            }
-            IconButton(
-                onClick = { onMove(1) },
-                enabled = state.shownMonth < YearMonth.from(range.endInclusive),
-            ) {
-                Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.calendar_next_month))
+        HeaderControl(visible = state.isOpen) {
+            Row {
+                IconButton(
+                    onClick = { onMove(-1) },
+                    enabled = state.shownMonth > YearMonth.from(range.start),
+                ) {
+                    Icon(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.calendar_previous_month))
+                }
+                IconButton(
+                    onClick = { onMove(1) },
+                    enabled = state.shownMonth < YearMonth.from(range.endInclusive),
+                ) {
+                    Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.calendar_next_month))
+                }
             }
         }
+    }
+}
+
+/** A header button that fades and drops in, and rises and fades away, on the theme's springs. */
+@Composable
+private fun HeaderControl(visible: Boolean, content: @Composable () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { -it / 2 },
+        exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { -it / 2 },
+    ) {
+        content()
     }
 }
 
