@@ -41,9 +41,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -72,6 +76,10 @@ private val SearchShape = RoundedCornerShape(28.dp)
 /** The field, its glass edge and the margin below it, plus the gap above it, so the last row can scroll clear. */
 private val ClearOfSearch = 92.dp
 
+// The title and back button keep the default 0, so these put the search between them and the list.
+private const val SearchTraversal = 0.5f
+private const val ListTraversal = 1f
+
 /**
  * The teachers named on this pupil's lessons and grades, then the rest of the school's staff. A section
  * shows only when it has rows, so a school list that has not synced is never read as an empty school.
@@ -88,11 +96,18 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
     var scrolledAway by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
+    val focusManager = LocalFocusManager.current
     // Only scrolling the list actually did counts, so a drag at either end leaves the bar where it is.
-    val followScroll = remember {
+    val followScroll = remember(focusManager) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed.y < 0f) scrolledAway = true else if (consumed.y > 0f) scrolledAway = false
+                if (consumed.y < 0f) {
+                    scrolledAway = true
+                    // Back closes the keyboard but leaves the field focused; an empty one should not hold the bar up.
+                    if (focused && query.isEmpty()) focusManager.clearFocus()
+                } else if (consumed.y > 0f) {
+                    scrolledAway = false
+                }
                 return Offset.Zero
             }
         }
@@ -113,7 +128,12 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
             contentPadding = padding,
             // Rows sit 3dp apart like every grouped list; the rest is spaced by hand.
             verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.fillMaxSize().nestedScroll(followScroll).testTag("teachers_list"),
+            // After the title and the search in TalkBack's order, though the search is drawn later and lower.
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { traversalIndex = ListTraversal }
+                .nestedScroll(followScroll)
+                .testTag("teachers_list"),
         ) {
             if (shown == null) return@LazyColumn
             if (shown.yours.isEmpty() && shown.others.isEmpty()) {
@@ -139,7 +159,12 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
                     visible = visible,
                     enter = slideInVertically(slide) { it },
                     exit = slideOutVertically(slide) { it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .semantics {
+                            isTraversalGroup = true
+                            traversalIndex = SearchTraversal
+                        },
                 ) {
                     SearchBar(
                         query = query,

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -86,6 +87,26 @@ class TeachersScreenTest {
         compose.onNodeWithTag("teachers_search").assertDoesNotExist()
 
         list.performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.5f) }
+        compose.onNodeWithTag("teachers_search").assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyFocusedSearchStillHidesOnScroll() {
+        show(lists.copy(others = List(60) { TeacherRow("Teacher $it", listOf("Subject $it"), null) }))
+
+        compose.onNodeWithTag("teachers_search").performClick()
+        compose.onNodeWithTag("teachers_list").performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.2f) }
+
+        compose.onNodeWithTag("teachers_search").assertDoesNotExist()
+    }
+
+    @Test
+    fun aQueryKeepsTheSearchOnScroll() {
+        show(lists.copy(others = List(60) { TeacherRow("Teacher $it", listOf("Subject $it"), null) }))
+
+        compose.onNodeWithTag("teachers_search").performTextInput("Teacher")
+        compose.onNodeWithTag("teachers_list").performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.2f) }
+
         compose.onNodeWithTag("teachers_search").assertIsDisplayed()
     }
 
