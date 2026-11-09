@@ -34,7 +34,7 @@ internal const val ROW_ICON_TAG = "row_icon"
 internal const val ROW_NUMBER_TAG = "row_number"
 
 /** The colour a [RowNumber] is drawn in. */
-internal val GlyphColorKey =SemanticsPropertyKey<Color>("GlyphColor")
+internal val GlyphColorKey = SemanticsPropertyKey<Color>("GlyphColor")
 private var SemanticsPropertyReceiver.glyphColor by GlyphColorKey
 
 /** [Change] is the colour of a lesson that changed, as its row's title has. */
