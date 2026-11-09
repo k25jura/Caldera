@@ -250,12 +250,13 @@ private fun termText(term: PeriodEntity): String {
 private fun InfoTile(label: String, value: String, tag: String, shape: Shape, modifier: Modifier = Modifier) {
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
+        // Tagged outside the padding, so a test measures the tile itself.
         modifier = modifier
+            .testTag(tag)
+            .semantics(mergeDescendants = true) {}
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .testTag(tag)
-            .semantics(mergeDescendants = true) {},
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
