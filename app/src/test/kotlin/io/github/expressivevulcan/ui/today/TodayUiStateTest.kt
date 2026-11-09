@@ -272,6 +272,25 @@ class TodayUiStateTest {
     }
 
     @Test
+    fun `a change running past midnight stays on Home after midnight under its own day`() {
+        val late = lesson(1, status = LessonStatus.Changed, start = LocalTime.of(23, 0), end = LocalTime.of(0, 5))
+        val earlier = lesson(2, status = LessonStatus.Cancelled)
+
+        val state = state(listOf(late, earlier), TODAY.plusDays(1).atTime(0, 3))
+
+        assertEquals(listOf(late), state.changes)
+        assertEquals(listOf(TODAY), state.changeDays.map { it.date })
+        assertTrue(state(listOf(late), TODAY.plusDays(1).atTime(0, 5)).changes.isEmpty())
+    }
+
+    @Test
+    fun `a moved lesson with no new day stays`() {
+        val moved = lesson(2, status = LessonStatus.Moved, start = LocalTime.of(10, 0), end = LocalTime.of(10, 45))
+
+        assertEquals(listOf(moved), state(listOf(moved), at(9)).changes)
+    }
+
+    @Test
     fun `a moved lesson shows on its new day only`() {
         val friday = TODAY.plusDays(1)
         val source = lesson(2, status = LessonStatus.Moved).copy(movedTo = friday)

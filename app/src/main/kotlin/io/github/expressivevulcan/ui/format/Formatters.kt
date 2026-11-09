@@ -55,7 +55,8 @@ fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String?
             else -> stringResource(R.string.lesson_substituted)
         }
         LessonStatus.Moved -> stringResource(R.string.lesson_moved)
-        LessonStatus.MovedHere -> lesson.movedFrom?.let { from ->
+        // A move within one day has no other day to name.
+        LessonStatus.MovedHere -> lesson.movedFrom?.takeIf { it != lesson.date }?.let { from ->
             stringResource(R.string.lesson_moved_here_from, shortWeekdayDayMonth(from, appLocale()))
         } ?: stringResource(R.string.lesson_moved_here)
         LessonStatus.Changed -> stringResource(R.string.lesson_changed)
@@ -64,7 +65,7 @@ fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String?
     val otherDate = lesson.movedTo
     return listOfNotNull(
         label,
-        otherDate?.let { shortDate(it) },
+        otherDate?.let { shortWeekdayDayMonth(it, appLocale()) },
         lesson.changeGroup,
         lesson.note,
     ).joinToString(" · ")

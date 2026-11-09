@@ -108,7 +108,11 @@ fun todayUiState(
         attendance = attendance
             .filter { it.date >= oldestRecent && it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked }
             .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy { it.position }),
-        changes = upcomingChanges(lessons.filter { it.date in window && it.status != LessonStatus.Planned }, now)
+        // Yesterday too, so a change running past midnight stays until it ends, under yesterday's header.
+        changes = upcomingChanges(
+            lessons.filter { (it.date in window || it.date == today.minusDays(1)) && it.status != LessonStatus.Planned },
+            now,
+        )
             // A move is two rows: the one on the day it moves to speaks for it, unless that day is past the window.
             .filterNot { it.status == LessonStatus.Moved && it.movedTo?.let { to -> to <= window.endInclusive } == true }
             .sortedWith(compareBy({ it.date }, { it.position })),
