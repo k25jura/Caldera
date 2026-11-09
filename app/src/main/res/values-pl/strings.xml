@@ -178,6 +178,7 @@
     <string name="lesson_replaced">Zamiast %1$s</string>
     <string name="lesson_moved">Przeniesiona</string>
     <string name="lesson_moved_here">Przeniesiona tutaj</string>
+    <string name="lesson_moved_here_from">Przeniesiona tutaj z %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Nie ma jeszcze wpisów frekwencji.</string>

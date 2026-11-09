@@ -183,6 +183,7 @@
     <string name="lesson_replaced">Replaced %1$s</string>
     <string name="lesson_moved">Moved</string>
     <string name="lesson_moved_here">Moved here</string>
+    <string name="lesson_moved_here_from">Moved here from %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">No attendance recorded yet.</string>

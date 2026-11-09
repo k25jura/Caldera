@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -30,10 +33,13 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.components.GlyphColorKey
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.ROW_NUMBER_TAG
 import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -193,6 +199,41 @@ class TodayScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText(context.getString(R.string.today_header_tomorrow, shortWeekdayDayMonth(tomorrow, locale))).assertIsDisplayed()
         compose.onNodeWithText(dayMonth(tomorrow), substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun changedLessonNumberUsesTheChangeColour() {
+        val changed = lesson(3, "Geografia", 12).copy(date = today.plusDays(1), status = LessonStatus.Changed)
+        val state = todayUiState(listOf(changed), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet())
+        var change = Color.Unspecified
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                change = LocalAppTokens.current.onChangeContainer
+                TodayScreen(state, {}, {}, PaddingValues(14.dp))
+            }
+        }
+
+        compose.onNodeWithTag("today_chip_Changes").assertIsSelected()
+        compose.onNodeWithTag(ROW_NUMBER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(GlyphColorKey, change))
+    }
+
+    @Test
+    fun aMovedLessonSaysWhichDayItCameFrom() {
+        val tomorrow = today.plusDays(1)
+        val source = lesson(1, "Geografia", 8).copy(date = tomorrow, status = LessonStatus.Moved, movedTo = today)
+        val target = lesson(8, "Geografia", 14).copy(id = 1, status = LessonStatus.MovedHere, movedFrom = tomorrow)
+        // A lesson before the move keeps the hero off the moved one, so its line shows only in the list.
+        val lessons = listOf(lesson(2, "Biologia", 11), source, target)
+        show(todayUiState(lessons, emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet()))
+
+        compose.onNodeWithTag("today_chip_Changes").performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("Geografia").assertCountEquals(1)
+        val from = context.getString(R.string.lesson_moved_here_from, shortWeekdayDayMonth(tomorrow, locale))
+        compose.onNodeWithText(from, substring = true, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

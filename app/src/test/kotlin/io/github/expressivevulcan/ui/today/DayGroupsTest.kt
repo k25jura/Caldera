@@ -32,6 +32,16 @@ class DayGroupsTest {
     }
 
     @Test
+    fun anItemWithNoDateHasNoDay() {
+        val dated = grade(1)
+        val undated = grade(2, createdAt = null)
+
+        val days = groupByDay(listOf(dated, undated), { it.createdAt }, compareBy { it.id })
+
+        assertEquals(listOf(DayGroup(TODAY, listOf(dated))), days)
+    }
+
+    @Test
     fun newGradesAreNewestFirstWithinADay() {
         val older = grade(1)
         val newer = grade(2)

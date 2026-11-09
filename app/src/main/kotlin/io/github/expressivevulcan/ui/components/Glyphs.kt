@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,7 +30,15 @@ import io.github.expressivevulcan.ui.theme.readableOn
 /** Marks every [RowIcon] so a device test can count the icons a page shows. */
 internal const val ROW_ICON_TAG = "row_icon"
 
-enum class GlyphTone { Primary, Error }
+/** Marks every [RowNumber], whose colour a device test reads through [GlyphColorKey] rather than from pixels. */
+internal const val ROW_NUMBER_TAG = "row_number"
+
+/** The colour a [RowNumber] is drawn in. */
+val GlyphColorKey = SemanticsPropertyKey<Color>("GlyphColor")
+private var SemanticsPropertyReceiver.glyphColor by GlyphColorKey
+
+/** [Change] is the colour of a lesson that changed, as its row's title has. */
+enum class GlyphTone { Primary, Error, Change }
 
 private val GlyphWidth = 30.dp
 private val MaxGradeWidth = 64.dp
@@ -37,6 +48,7 @@ private val MaxGradeWidth = 64.dp
 private fun GlyphTone.color(): Color = when (this) {
     GlyphTone.Primary -> MaterialTheme.colorScheme.primary
     GlyphTone.Error -> MaterialTheme.colorScheme.error
+    GlyphTone.Change -> LocalAppTokens.current.onChangeContainer
 }
 
 /** The leading part of a row: no shape behind it, so the glyph itself is the decoration. */
@@ -47,14 +59,15 @@ fun RowIcon(@DrawableRes icon: Int, modifier: Modifier = Modifier, tone: GlyphTo
 
 @Composable
 fun RowNumber(text: String, modifier: Modifier = Modifier, tone: GlyphTone = GlyphTone.Primary) {
+    val color = tone.color()
     Text(
         text = text,
-        color = tone.color(),
+        color = color,
         style = MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
         maxLines = 1,
-        modifier = modifier.widthIn(min = GlyphWidth),
+        modifier = modifier.testTag(ROW_NUMBER_TAG).semantics { glyphColor = color }.widthIn(min = GlyphWidth),
     )
 }
 

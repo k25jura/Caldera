@@ -178,6 +178,7 @@
     <string name="lesson_replaced">Замість %1$s</string>
     <string name="lesson_moved">Перенесено</string>
     <string name="lesson_moved_here">Перенесено сюди</string>
+    <string name="lesson_moved_here_from">Перенесено сюди з %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Записів про відвідування ще немає.</string>

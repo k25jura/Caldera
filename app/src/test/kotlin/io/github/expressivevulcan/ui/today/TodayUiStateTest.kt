@@ -246,6 +246,81 @@ class TodayUiStateTest {
     }
 
     @Test
+    fun `an ended change is hidden`() {
+        val ended = lesson(1, status = LessonStatus.Substituted, start = LocalTime.of(8, 0), end = LocalTime.of(8, 45))
+        val running = lesson(2, status = LessonStatus.Substituted, start = LocalTime.of(8, 55), end = LocalTime.of(9, 40))
+
+        assertEquals(listOf(2), state(listOf(ended, running), at(9)).changes.map { it.id })
+        assertEquals(listOf(2), state(listOf(ended, running), at(8, 45)).changes.map { it.id })
+    }
+
+    @Test
+    fun `a change without an end lasts the day`() {
+        val untimed = lesson(1, status = LessonStatus.Changed, start = null, end = null)
+
+        assertEquals(listOf(untimed), upcomingChanges(listOf(untimed), at(23, 59)))
+        assertEquals(emptyList<LessonEntity>(), upcomingChanges(listOf(untimed), TODAY.plusDays(1).atStartOfDay()))
+    }
+
+    @Test
+    fun `a change ending at 00 05 tomorrow stays tonight`() {
+        val late = lesson(1, status = LessonStatus.Changed, start = LocalTime.of(23, 0), end = LocalTime.of(0, 5))
+
+        assertEquals(listOf(late), state(listOf(late), at(23, 50)).changes)
+        assertEquals(listOf(late), upcomingChanges(listOf(late), TODAY.plusDays(1).atTime(0, 3)))
+        assertEquals(emptyList<LessonEntity>(), upcomingChanges(listOf(late), TODAY.plusDays(1).atTime(0, 5)))
+    }
+
+    @Test
+    fun `a moved lesson shows on its new day only`() {
+        val friday = TODAY.plusDays(1)
+        val source = lesson(2, status = LessonStatus.Moved).copy(movedTo = friday)
+        val target = lesson(5, friday, status = LessonStatus.MovedHere).copy(id = 2, movedFrom = TODAY)
+
+        val state = state(listOf(source, target), at(7))
+
+        assertEquals(listOf(target), state.changes)
+        assertEquals(listOf(friday), state.changeDays.map { it.date })
+    }
+
+    @Test
+    fun `a lesson moved from a past day stays until it has run`() {
+        val source = lesson(2, TODAY.minusDays(1), status = LessonStatus.Moved).copy(movedTo = TODAY)
+        val target = lesson(5, status = LessonStatus.MovedHere, start = LocalTime.of(11, 50), end = LocalTime.of(12, 35))
+            .copy(id = 2, movedFrom = TODAY.minusDays(1))
+
+        assertEquals(listOf(target), state(listOf(source, target), at(12)).changes)
+        assertTrue(state(listOf(source, target), at(12, 35)).changes.isEmpty())
+    }
+
+    @Test
+    fun `a lesson moved past the window shows where it was`() {
+        val later = date(11, 4)
+        val source = lesson(2, status = LessonStatus.Moved).copy(movedTo = later)
+        val target = lesson(5, later, status = LessonStatus.MovedHere).copy(id = 2, movedFrom = TODAY)
+
+        assertEquals(listOf(source), state(listOf(source, target), at(7)).changes)
+    }
+
+    @Test
+    fun `upcoming changes are today's move then tomorrow's cancellation`() {
+        // The user's day: a lesson moved to today from tomorrow, a cancellation tomorrow and a substitution
+        // that ended this morning.
+        val tomorrow = TODAY.plusDays(1)
+        val source = lesson(1, tomorrow, status = LessonStatus.Moved).copy(movedTo = TODAY)
+        val target = lesson(8, status = LessonStatus.MovedHere, start = LocalTime.of(14, 25), end = LocalTime.of(15, 10))
+            .copy(id = 1, movedFrom = tomorrow)
+        val cancelled = lesson(2, tomorrow, status = LessonStatus.Cancelled)
+        val substituted = lesson(3, status = LessonStatus.Substituted, start = LocalTime.of(9, 50), end = LocalTime.of(10, 35))
+
+        val state = state(listOf(source, target, cancelled, substituted), at(11))
+
+        assertEquals(listOf(target, cancelled), state.changes)
+        assertEquals(listOf(TODAY to listOf(8), tomorrow to listOf(2)), state.changeDays.map { day -> day.date to day.items.map { it.position } })
+        assertEquals(2, state.count(TodayChip.Changes))
+    }
+
+    @Test
     fun `an empty chip is hidden`() {
         val state = state(listOf(first, second), at(7), exams = emptyList(), grades = listOf(grade(1)))
 
