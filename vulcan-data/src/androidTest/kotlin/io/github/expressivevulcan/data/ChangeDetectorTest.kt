@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteChange
@@ -107,7 +108,7 @@ class ChangeDetectorTest {
 
         remote.examsAnswer = { listOf(exam(1)) }
 
-        assertEquals(listOf(Changes(ChangeKind.Tests, listOf("Matematyka"))), syncAndCollect())
+        assertEquals(listOf(ChangeKind.Tests to listOf("Matematyka")), syncAndCollect().summary())
     }
 
     @Test
@@ -117,7 +118,7 @@ class ChangeDetectorTest {
 
         remote.gradesAnswer = { listOf(grade(1), grade(2)) }
 
-        assertEquals(listOf(Changes(ChangeKind.Grades, listOf("Matematyka"))), syncAndCollect())
+        assertEquals(listOf(ChangeKind.Grades to listOf("Matematyka")), syncAndCollect().summary())
     }
 
     @Test
@@ -160,7 +161,7 @@ class ChangeDetectorTest {
             )
         }
 
-        assertEquals(listOf(Changes(ChangeKind.Absences, listOf("Historia", "Matematyka"))), syncAndCollect().sortedTitles())
+        assertEquals(listOf(ChangeKind.Absences to listOf("Historia", "Matematyka")), syncAndCollect().sortedTitles())
         assertEquals(setOf("8|$today", "9|$today"), stored(ChangeKind.Absences))
     }
 
@@ -236,6 +237,26 @@ class ChangeDetectorTest {
     }
 
     @Test
+    fun aNewGradeCarriesItsMarkAndColumn() = runBlocking {
+        remote.gradesAnswer = { listOf(grade(1)) }
+        syncAndCollect()
+        remote.gradesAnswer = { listOf(grade(1), grade(2)) }
+
+        assertEquals(ChangeItem("Matematyka", detail = "5", note = "K1"), syncAndCollect().single().items.single())
+    }
+
+    @Test
+    fun aTimetableChangeCarriesItsDayAndStatus() = runBlocking {
+        remote.timetableAnswer = { _, _ -> listOf(planned(1)) }
+        syncAndCollect()
+        remote.timetableAnswer = { _, _ -> listOf(changed(1, today.plusDays(1))) }
+
+        val item = syncAndCollect().single().items.single()
+        assertEquals(today.plusDays(1), item.date)
+        assertEquals(LessonStatus.Substituted, item.lessonStatus)
+    }
+
+    @Test
     fun aGradeThatReturnsStaysQuiet() = runBlocking {
         syncAndCollect()
         remote.gradesAnswer = { listOf(grade(1)) }
@@ -255,7 +276,7 @@ class ChangeDetectorTest {
 
         remote.timetableAnswer = { _, _ -> listOf(changed(1), changed(2, today.plusDays(1))) }
 
-        assertEquals(listOf(Changes(ChangeKind.Timetable, listOf("Matematyka", "Matematyka"))), syncAndCollect())
+        assertEquals(listOf(ChangeKind.Timetable to listOf("Matematyka", "Matematyka")), syncAndCollect().summary())
     }
 
     @Test
@@ -334,8 +355,8 @@ class ChangeDetectorTest {
 
         assertEquals(
             listOf(
-                Changes(ChangeKind.Grades, listOf("Historia", "Matematyka")),
-                Changes(ChangeKind.Tests, listOf("Historia")),
+                ChangeKind.Grades to listOf("Historia", "Matematyka"),
+                ChangeKind.Tests to listOf("Historia"),
             ),
             syncAndCollect().sortedTitles(),
         )
@@ -429,7 +450,9 @@ class ChangeDetectorTest {
         assertEquals(emptyList<Changes>(), syncAndCollect())
     }
 
-    private fun List<Changes>.sortedTitles() = map { it.copy(titles = it.titles.sorted()) }
+    private fun List<Changes>.sortedTitles() = map { it.kind to it.titles.sorted() }
+
+    private fun List<Changes>.summary() = map { it.kind to it.titles }
 
     private companion object {
         const val SUBSTITUTED = 2

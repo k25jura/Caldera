@@ -21,10 +21,30 @@ internal val ChangeKind.domain: SyncDomain
     }
 
 /**
- * What a sync brought for one [kind]. [titles] are subject names for a notification, so they stay out
- * of logs. A row with no subject has no title, so a change can arrive with fewer titles than rows.
+ * One new row, with what a notification can say about it. It names subjects, grades and teachers, so
+ * like the rest of [Changes] it stays out of logs. Fields a kind has no use for are null.
  */
-data class Changes(val kind: ChangeKind, val titles: List<String>)
+data class ChangeItem(
+    val subject: String?,
+    val date: LocalDate? = null,
+    /** The lesson's number in the day. */
+    val position: Int? = null,
+    /** The grade, the test's type, or how the pupil was marked. */
+    val detail: String? = null,
+    /** A grade's column. */
+    val note: String? = null,
+    val lessonStatus: LessonStatus? = null,
+    val teacher: String? = null,
+    val room: String? = null,
+)
+
+/**
+ * What a sync brought for one [kind], one [items] entry per new row. [titles] are their subject names;
+ * a row with no subject has no title, so a change can arrive with fewer titles than rows.
+ */
+data class Changes(val kind: ChangeKind, val items: List<ChangeItem>) {
+    val titles: List<String> get() = items.mapNotNull { it.subject }
+}
 
 /**
  * Compares what a sync left in Room with the keys in `notified`. The first run for a kind stores all
@@ -43,7 +63,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private val notifiedDao = database.notifiedDao()
 
     /** A row that a kind watches. A [quiet] one is stored without being reported. */
-    private class Row(val key: String, val title: String?, val quiet: Boolean = false)
+    private class Row(val key: String, val item: ChangeItem, val quiet: Boolean = false)
 
     suspend fun run(enabled: Set<ChangeKind>): List<Changes> {
         // Every start with notifications off comes here, and nothing has been stored in that state.
@@ -68,7 +88,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
         val new = rows(kind).filter { it.key !in known }
         notifiedDao.insert((new.map { it.key } + FIRST_RUN_DONE).map { NotifiedEntity(kind.name, it) })
         val reported = new.filterNot { it.quiet }
-        return if (known.isEmpty() || reported.isEmpty()) null else Changes(kind, reported.mapNotNull { it.title })
+        return if (known.isEmpty() || reported.isEmpty()) null else Changes(kind, reported.map { it.item })
     }
 
     private suspend fun rows(kind: ChangeKind): List<Row> {
@@ -76,10 +96,20 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
         val term = accountDao.periods().current()
         return when (kind) {
             ChangeKind.Grades -> grades(term)
-            ChangeKind.Tests -> examDao.all().map { Row(it.id.toString(), it.subjectName) }
+            ChangeKind.Tests -> examDao.all().map {
+                Row(it.id.toString(), ChangeItem(it.subjectName, date = it.deadline, detail = it.type.ifBlank { null }))
+            }
             ChangeKind.Absences -> absences(term, today)
             ChangeKind.Timetable -> lessonDao.from(today).filter { it.status != LessonStatus.Planned }.map {
-                Row("${it.id}|${it.date}|${it.position}|${it.changeId}", it.subjectName)
+                val item = ChangeItem(
+                    it.subjectName,
+                    date = it.date,
+                    position = it.position.takeIf { position -> position > 0 },
+                    lessonStatus = it.status,
+                    teacher = it.teacherName,
+                    room = it.room,
+                )
+                Row("${it.id}|${it.date}|${it.position}|${it.changeId}", item)
             }
         }
     }
@@ -87,7 +117,10 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     // An older term can fail without failing the domain, so its grades may all arrive on a later sync.
     private suspend fun grades(term: PeriodEntity?): List<Row> {
         val read = gradeReadDao.ids().toSet()
-        return gradeDao.all().map { Row(it.id.toString(), it.subjectName, quiet = it.id in read || it.periodId != term?.id) }
+        return gradeDao.all().map {
+            val item = ChangeItem(it.subjectName, detail = it.content, note = it.columnName.ifBlank { null })
+            Row(it.id.toString(), item, quiet = it.id in read || it.periodId != term?.id)
+        }
     }
 
     // Keyed without the status, so excusing an absence does not announce it again. The calendar loads
@@ -95,7 +128,8 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private suspend fun absences(term: PeriodEntity?, today: LocalDate): List<Row> {
         val start = attendanceStart(term, today)
         return attendanceDao.all().filter { it.status.isAbsence }.map {
-            Row("${it.id}|${it.date}", it.subjectName, quiet = it.date < start)
+            val item = ChangeItem(it.subjectName, date = it.date, position = it.position, detail = it.presenceName)
+            Row("${it.id}|${it.date}", item, quiet = it.date < start)
         }
     }
 

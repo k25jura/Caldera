@@ -165,7 +165,12 @@
     <string name="notify_access_granted">Granted. Tap to review it in Android\'s settings</string>
     <string name="notify_access_missing">Not granted. Tap to open Android\'s settings</string>
     <string name="notify_line_generic">Open the app to see what is new</string>
-    <string name="notify_line_pupil">%1$s: %2$s</string>
+    <!-- What happened or when, then the details, in a notification line -->
+    <string name="notify_line_part">%1$s: %2$s</string>
+    <!-- A lesson's number in the day, in a notification line -->
+    <string name="notify_lesson">lesson %1$d</string>
+    <!-- Under a notification's list, how many changes it leaves out -->
+    <string name="notify_more">+%1$d more</string>
     <string name="notify_summary">New in the diary</string>
 
     <string name="about_title">About</string>

@@ -175,7 +175,7 @@ class CheckWorkerTest {
         val working = pupil("b", 2)
 
         assertEquals(ListenableWorker.Result.success(), work(failing, working))
-        assertEquals(listOf("b" to Changes(ChangeKind.Grades, listOf("Matematyka"))), posted)
+        assertEquals(listOf("b" to (ChangeKind.Grades to listOf("Matematyka"))), posted.map { (id, changes) -> id to (changes.kind to changes.titles) })
     }
 
     @Test

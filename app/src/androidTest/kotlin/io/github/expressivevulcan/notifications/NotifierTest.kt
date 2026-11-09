@@ -6,9 +6,13 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ChangeItem
 import io.github.expressivevulcan.data.ChangeKind
 import io.github.expressivevulcan.data.Changes
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.registry.StoredAccount
+import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -44,7 +48,7 @@ class NotifierTest {
     private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
 
     private fun build(titles: List<String>, showPupil: Boolean = false, kind: ChangeKind = ChangeKind.Grades) =
-        notifier.build(account, Changes(kind, titles), showPupil)
+        notifier.build(account, Changes(kind, titles.map { ChangeItem(it) }), showPupil)
 
     @Before
     fun setUp() {
@@ -80,8 +84,43 @@ class NotifierTest {
 
     @Test
     fun thePupilIsNamedOnlyWhenAsked() {
-        assertFalse(build(listOf("Matematyka")).text().orEmpty().contains("Jan"))
-        assertTrue(build(listOf("Matematyka"), showPupil = true).text().orEmpty().contains("Jan Kowalski"))
+        assertNull(build(listOf("Matematyka")).extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        assertEquals("Jan Kowalski", build(listOf("Matematyka"), showPupil = true).extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString())
+        assertFalse(build(listOf("Matematyka"), showPupil = true).text().orEmpty().contains("Jan"))
+    }
+
+    @Test
+    fun aSubstitutionReadsWhatWhenAndWho() {
+        val day = LocalDate.of(2026, 11, 13)
+        val item = ChangeItem("Język polski", date = day, position = 3, lessonStatus = LessonStatus.Substituted, teacher = "Anna Nowak", room = "3d")
+        val head = listOf(
+            context.getString(R.string.lesson_substituted),
+            shortWeekdayDayMonth(day, context.resources.configuration.locales[0]),
+            context.getString(R.string.notify_lesson, 3),
+        ).joinToString(", ")
+
+        val text = notifier.build(account, Changes(ChangeKind.Timetable, listOf(item)), showPupil = false).text()
+
+        assertEquals(context.getString(R.string.notify_line_part, head, "Język polski, Anna Nowak (3d)"), text)
+    }
+
+    @Test
+    fun aGradeLineHasItsMarkAndColumn() {
+        val item = ChangeItem("Matematyka", detail = "5", note = "Sprawdzian")
+
+        val text = notifier.build(account, Changes(ChangeKind.Grades, listOf(item)), showPupil = false).text()
+
+        assertEquals(context.getString(R.string.notify_line_part, "Matematyka", "5") + " (Sprawdzian)", text)
+    }
+
+    @Test
+    fun severalChangesListOneLineEach() {
+        val items = listOf(ChangeItem("Matematyka", detail = "5"), ChangeItem("Historia", detail = "4"))
+
+        val notification = notifier.build(account, Changes(ChangeKind.Grades, items), showPupil = false)
+
+        assertEquals("Matematyka, Historia", notification.text())
+        assertEquals(2, notification.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.size)
     }
 
     @Test
@@ -93,7 +132,7 @@ class NotifierTest {
     fun aRevokedPermissionPostsNothing() {
         val blocked = Notifier(context, canPost = { false })
 
-        blocked.post(account, Changes(ChangeKind.Grades, listOf("Matematyka")), showPupil = false)
+        blocked.post(account, Changes(ChangeKind.Grades, listOf(ChangeItem("Matematyka"))), showPupil = false)
 
         val manager = context.getSystemService(NotificationManager::class.java)
         assertTrue(manager.activeNotifications.none { it.tag == account.id })

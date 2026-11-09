@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.notifications
 
+import io.github.expressivevulcan.data.ChangeItem
 import io.github.expressivevulcan.data.ChangeKind
 import io.github.expressivevulcan.data.Changes
 import io.github.expressivevulcan.data.NotificationSettings
@@ -18,7 +19,7 @@ import java.time.LocalTime
 
 class CheckRunTest {
 
-    private val grades = Changes(ChangeKind.Grades, listOf("Matematyka"))
+    private val grades = Changes(ChangeKind.Grades, listOf(ChangeItem("Matematyka")))
     private val on = NotificationSettings(enabled = true)
     private val calls = mutableListOf<String>()
     private val posted = mutableListOf<Triple<String, Changes, Boolean>>()

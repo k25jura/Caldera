@@ -12,9 +12,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ChangeItem
 import io.github.expressivevulcan.data.ChangeKind
 import io.github.expressivevulcan.data.Changes
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.registry.StoredAccount
+import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.home.HomeTab
 import io.github.expressivevulcan.ui.settings.needsNotificationPermission
 
@@ -34,6 +37,47 @@ internal fun ChangeKind.homeTab(): HomeTab = when (this) {
 /** Titles are per row, so a moved lesson repeats one, and a row with no subject has none. Null when nothing is left. */
 internal fun titlesLine(titles: List<String>): String? =
     titles.map { it.trim() }.filter { it.isNotEmpty() }.distinct().takeIf { it.isNotEmpty() }?.joinToString(", ")
+
+/** The most lines an expanded notification lists before it only counts the rest. */
+private const val MAX_LINES = 6
+
+/**
+ * One line for a new row, as VULCAN's own notifications read: what happened, the day, the lesson, then
+ * the subject and who teaches it. Null when the row says nothing worth a line.
+ */
+internal fun Context.changeLine(kind: ChangeKind, item: ChangeItem): String? {
+    val locale = resources.configuration.locales[0]
+    val subject = item.subject?.trim()?.ifEmpty { null }
+    val day = item.date?.let { shortWeekdayDayMonth(it, locale) }
+    return when (kind) {
+        ChangeKind.Grades -> subject?.let { name ->
+            val mark = item.detail?.let { getString(R.string.notify_line_part, name, it) } ?: name
+            item.note?.let { "$mark ($it)" } ?: mark
+        }
+        ChangeKind.Tests -> listOfNotNull(subject, item.detail).joinToString(", ").ifEmpty { null }
+            ?.let { what -> day?.let { getString(R.string.notify_line_part, it, what) } ?: what }
+        ChangeKind.Absences, ChangeKind.Timetable -> {
+            val what = if (kind == ChangeKind.Timetable) item.lessonStatus?.label?.let(::getString) else item.detail
+            val head = listOfNotNull(what, day, item.position?.let { getString(R.string.notify_lesson, it) }).joinToString(", ")
+            val who = listOfNotNull(subject, item.teacher).joinToString(", ") + (item.room?.let { " ($it)" } ?: "")
+            when {
+                head.isEmpty() -> who.ifEmpty { null }
+                who.isEmpty() -> head
+                else -> getString(R.string.notify_line_part, head, who)
+            }
+        }
+    }
+}
+
+private val LessonStatus.label: Int?
+    get() = when (this) {
+        LessonStatus.Planned -> null
+        LessonStatus.Cancelled -> R.string.lesson_cancelled
+        LessonStatus.Substituted -> R.string.lesson_substituted
+        LessonStatus.Moved -> R.string.lesson_moved
+        LessonStatus.MovedHere -> R.string.lesson_moved_here
+        LessonStatus.Changed -> R.string.lesson_changed
+    }
 
 /** Children carry an account's tag. The summary has none, so it never counts as its own child. */
 internal fun summaryHasChildren(active: List<Pair<String?, Int>>, except: String): Boolean =
@@ -72,15 +116,22 @@ class Notifier(
 
     internal fun build(account: StoredAccount, changes: Changes, showPupil: Boolean): Notification {
         val kind = changes.kind
-        val line = titlesLine(changes.titles) ?: context.getString(R.string.notify_line_generic)
-        val text = if (showPupil && account.pupilName.isNotBlank()) {
-            context.getString(R.string.notify_line_pupil, account.pupilName, line)
+        val lines = changes.items.mapNotNull { context.changeLine(kind, it) }.distinct()
+        // Folded, one change reads in full and several by their subjects; open, each has its line.
+        val text = lines.singleOrNull() ?: titlesLine(changes.titles) ?: context.getString(R.string.notify_line_generic)
+        val style = if (lines.size > 1) {
+            NotificationCompat.InboxStyle().also { inbox ->
+                lines.take(MAX_LINES).forEach(inbox::addLine)
+                if (lines.size > MAX_LINES) inbox.setSummaryText(context.getString(R.string.notify_more, lines.size - MAX_LINES))
+            }
         } else {
-            line
+            NotificationCompat.BigTextStyle().bigText(text)
         }
         return base(kind)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(style)
+            // Beside the app's name at the top, as VULCAN names whose diary it is.
+            .apply { if (showPupil && account.pupilName.isNotBlank()) setSubText(account.pupilName) }
             .setContentIntent(tapIntent(account.id, kind))
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -90,14 +141,14 @@ class Notifier(
     }
 
     private fun base(kind: ChangeKind) = NotificationCompat.Builder(context, channelId(kind))
-        .setSmallIcon(R.drawable.ic_launcher_monochrome)
+        .setSmallIcon(R.drawable.ic_stat_volcano)
         .setContentTitle(context.getString(kind.label))
 
     /** Public, because it names nobody and no category. */
     private fun summary(kind: ChangeKind): Notification {
         val title = context.getString(R.string.notify_summary)
         return NotificationCompat.Builder(context, channelId(kind))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_stat_volcano)
             .setContentTitle(title)
             .setContentIntent(activity(Intent(context, MainActivity::class.java)))
             .setAutoCancel(true)
