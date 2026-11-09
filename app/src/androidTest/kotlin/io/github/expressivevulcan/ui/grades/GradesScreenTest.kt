@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import io.github.expressivevulcan.data.db.BehaviourGradeEntity
 import java.time.LocalDate
 import androidx.compose.ui.Modifier
@@ -310,6 +311,36 @@ class GradesScreenTest {
         assertEquals("Zoologia", openKey)
     }
 
+    /**
+     * Bounds in root are cut to the clip of every scrolling container above them, so a row half under the
+     * list's top edge reports that edge as its top. Checked at rest and after a scroll that puts a row
+     * part-way under it, because the scroll is when rows used to run right up to the switch.
+     */
+    @Test
+    fun contentStartsBelowTheSwitchWithAGap() {
+        allGrades = List(14) { dated(it + 1, "Przedmiot " + ('A' + it)) }
+        show(withRead(emptySet()))
+        val list = compose.onNode(hasScrollToNodeAction())
+
+        fun gapUnderSwitch(): Float {
+            val switch = compose.onNodeWithTag("view_switch").getBoundsInRoot()
+            val rows = list.fetchSemanticsNode().children.map { it.boundsInRoot }.filter { it.height > 0f }
+            assertTrue("No rows on show", rows.isNotEmpty())
+            val firstTop = with(compose.density) { rows.minOf { it.top }.toDp() }
+            return (firstTop - switch.bottom).value
+        }
+
+        val atRest = gapUnderSwitch()
+        assertTrue("At rest the first row is $atRest dp under the switch", atRest >= TITLE_GAP.value - ROUNDING)
+
+        val halfARow = with(compose.density) { HALF_A_ROW.toPx() }
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, halfARow) }
+        compose.waitForIdle()
+
+        val scrolled = gapUnderSwitch()
+        assertTrue("Scrolled, the first row is $scrolled dp under the switch", scrolled >= TITLE_GAP.value - ROUNDING)
+    }
+
     @Test
     fun theDropdownChangesTerm() {
         show(gradesUiState(listOf(grade(1)), listOf(first, second), first))
@@ -444,5 +475,12 @@ class GradesScreenTest {
         val MIN_NAME_WIDTH = 110.dp
         const val WAIT_MILLIS = 5_000L
         val MAX_HEADER_HEIGHT = 24.dp
+
+        // The gap under the page title, which the switch is to match.
+        val TITLE_GAP = 8.dp
+        val HALF_A_ROW = 30.dp
+
+        // Bounds land on whole pixels, which can take a fraction of a dp off the gap.
+        const val ROUNDING = 0.5f
     }
 }

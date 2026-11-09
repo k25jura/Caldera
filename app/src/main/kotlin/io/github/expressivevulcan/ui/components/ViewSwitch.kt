@@ -48,6 +48,7 @@ fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
 
     Box(
         modifier
+            .testTag("view_switch")
             .fillMaxWidth()
             .heightIn(min = SwitchHeight)
             .clip(CircleShape)
