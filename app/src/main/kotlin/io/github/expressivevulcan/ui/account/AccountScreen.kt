@@ -7,10 +7,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +52,10 @@ import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SubPageScaffold
+import io.github.expressivevulcan.ui.components.bottomCorner
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.components.rowShape
+import io.github.expressivevulcan.ui.components.topCorner
 import io.github.expressivevulcan.ui.format.shortDayMonth
 import io.github.expressivevulcan.ui.format.syncTime
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -202,15 +208,33 @@ private fun PupilHeader(
 private fun SchoolSection(school: SchoolDetails, term: PeriodEntity?, pupilNumber: Int?) {
     val hasName = school.name != null || school.address != null
     if (!hasName && term == null && pupilNumber == null) return
+    val hasTiles = term != null || pupilNumber != null
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(stringResource(R.string.account_school))
-        if (term != null || pupilNumber != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                pupilNumber?.let { InfoTile(stringResource(R.string.account_journal_number), it.toString(), "journal_tile", Modifier.weight(1f)) }
-                term?.let { InfoTile(stringResource(R.string.account_term), termText(it), "term_tile", Modifier.weight(1f)) }
+        // One group: the tiles on top and the school below, with only the corners of the whole group large.
+        RowGroup {
+            if (hasTiles) {
+                val position = if (hasName) RowPosition.First else RowPosition.Only
+                val top = topCorner(position)
+                val bottom = bottomCorner(position)
+                val inner = bottomCorner(RowPosition.First)
+                val both = term != null && pupilNumber != null
+                val startShape = if (both) RoundedCornerShape(top, inner, inner, bottom) else rowShape(position)
+                val endShape = if (both) RoundedCornerShape(inner, top, bottom, inner) else rowShape(position)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                ) {
+                    pupilNumber?.let {
+                        InfoTile(stringResource(R.string.account_journal_number), it.toString(), "journal_tile", startShape, Modifier.weight(1f).fillMaxHeight())
+                    }
+                    term?.let {
+                        InfoTile(stringResource(R.string.account_term), termText(it), "term_tile", endShape, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
             }
+            if (hasName) SchoolNameRow(school, if (hasTiles) RowPosition.Last else RowPosition.Only)
         }
-        if (hasName) SchoolNameRow(school)
     }
 }
 
@@ -223,11 +247,11 @@ private fun termText(term: PeriodEntity): String {
 }
 
 @Composable
-private fun InfoTile(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
+private fun InfoTile(label: String, value: String, tag: String, shape: Shape, modifier: Modifier = Modifier) {
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag(tag)
@@ -239,10 +263,11 @@ private fun InfoTile(label: String, value: String, tag: String, modifier: Modifi
 }
 
 @Composable
-private fun SchoolNameRow(school: SchoolDetails) {
+private fun SchoolNameRow(school: SchoolDetails, position: RowPosition) {
     val title = school.nameWithPatron ?: school.address.orEmpty()
     GroupRow(
-        position = RowPosition.Only,
+        position = position,
+        modifier = Modifier.testTag("school_row"),
         onClick = null,
         title = title,
         titleMaxLines = 3,

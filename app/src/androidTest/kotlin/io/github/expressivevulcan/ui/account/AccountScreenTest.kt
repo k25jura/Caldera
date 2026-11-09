@@ -29,6 +29,7 @@ import io.github.expressivevulcan.ui.today.todayUiState
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +132,20 @@ class AccountScreenTest {
         val journal = compose.onNodeWithTag("journal_tile").fetchSemanticsNode().boundsInRoot
         val term = compose.onNodeWithTag("term_tile").fetchSemanticsNode().boundsInRoot
         assertTrue(journal.right <= term.left && journal.top == term.top)
+    }
+
+    @Test
+    fun tilesAndSchoolFormOneGroup() {
+        show(state(pupilNumber = 7, term = PeriodEntity(1, 1, true, LocalDate.of(2026, 9, 1), LocalDate.of(2027, 1, 31))))
+
+        val journal = compose.onNodeWithTag("journal_tile").fetchSemanticsNode().boundsInRoot
+        val term = compose.onNodeWithTag("term_tile").fetchSemanticsNode().boundsInRoot
+        val school = compose.onNodeWithTag("school_row").fetchSemanticsNode().boundsInRoot
+        val gap = with(compose.density) { 3.dp.toPx() }
+        // The group's small gap, not the 8dp between sections.
+        assertTrue(abs(term.left - journal.right - gap) < 1f)
+        assertTrue(abs(school.top - journal.bottom - gap) < 1f)
+        assertTrue(journal.bottom == term.bottom)
     }
 
     @Test
