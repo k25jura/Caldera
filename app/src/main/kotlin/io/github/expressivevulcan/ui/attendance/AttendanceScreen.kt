@@ -119,7 +119,12 @@ fun AttendanceScreen(
                     }
                 }
             } else {
-                YearView(state.year, below)
+                // Starts its scroll below the switch's gap, so the year scrolled up stops short of the switch.
+                YearView(
+                    year = state.year,
+                    padding = PaddingValues(start = start, end = end, bottom = bottom),
+                    modifier = Modifier.padding(top = top + ViewSwitchRoom),
+                )
             }
         }
         ViewSwitch(

@@ -33,10 +33,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.AppSpring
 
-/** What a page reserves for a switch at its top. */
-val ViewSwitchRoom = 52.dp
-
 private val SwitchHeight = 44.dp
+
+/**
+ * The gap between a switch and the content under it, the same as under the page title. It sits outside
+ * the content's clip, so rows scrolled up are cut off here rather than running up to the switch.
+ */
+val ViewSwitchGap = 8.dp
+
+/** What a page reserves for a switch floating at its top: the switch and its gap. */
+val ViewSwitchRoom = SwitchHeight + ViewSwitchGap
+
 private val SwitchInset = 3.dp
 
 /** Options share the width. The pill moves in the draw phase, so sliding it rebuilds nothing. */
