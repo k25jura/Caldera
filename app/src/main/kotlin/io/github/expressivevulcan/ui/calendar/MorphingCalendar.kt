@@ -110,6 +110,10 @@ private val RunInset = 3.dp
 private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
 private val HolidaysRoom = 120.dp
+/** How far below the handle a pull on the folded line can bring it before letting go decides. */
+private val PullStop = 56.dp
+/** The most the opening sheet may bounce past its height, so it stays clear of the nav bar. */
+private val OvershootCap = 24.dp
 internal val SwipeThreshold = 48.dp
 private val MonthInset = 16.dp
 internal const val FLING_VELOCITY = 1_000f
@@ -166,6 +170,10 @@ fun MorphingCalendar(
     var shownWeek by remember { mutableStateOf(weekOf(state.selected).first()) }
     // The finger's own pull, which the sheet follows through handleResponse rather than one to one.
     var pull by remember { mutableFloatStateOf(0f) }
+    // A pull that began on the folded line, in pixels, which the sheet follows with resistance up to PullStop.
+    var foldedPull by remember { mutableStateOf(false) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val stop = with(density) { PullStop.toPx() }
 
     LaunchedEffect(state.shownMonth) { onMonthShown(state.shownMonth) }
 
@@ -273,18 +281,32 @@ fun MorphingCalendar(
                     .onSizeChanged { gridWidth = it.width.toFloat() }
                     .draggable(
                         state = rememberDraggableState { delta ->
-                            // Undispatched, or a move queued behind a lift would cancel the settle.
-                            pull = (pull + delta / travel).coerceIn(0f, 1f)
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                state.drag(handleResponse(pull))
+                            val expansion = if (foldedPull) {
+                                dragged += delta
+                                resisted(dragged, stop) / travel
+                            } else {
+                                pull = (pull + delta / travel).coerceIn(0f, 1f)
+                                handleResponse(pull)
                             }
+                            // Undispatched, or a move queued behind a lift would cancel the settle.
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) { state.drag(expansion) }
                         },
                         orientation = Orientation.Vertical,
-                        onDragStarted = { pull = handlePull(state.expansion.value) },
+                        onDragStarted = {
+                            foldedPull = !lifted
+                            dragged = 0f
+                            pull = handlePull(state.expansion.value)
+                        },
                         onDragStopped = { velocity ->
-                            val open = velocity > FLING_VELOCITY ||
-                                velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
-                            state.settle(open, if (open) openSpec else closeSpec, velocity / travel * handleSlope(pull))
+                            if (foldedPull) {
+                                // Past the stop, or flung down, it springs open; anything less springs back shut.
+                                val open = velocity > FLING_VELOCITY || releaseOpens(resisted(dragged, stop), stop)
+                                state.settle(open, if (open) openSpec else closeSpec, if (open) velocity.coerceAtLeast(0f) / travel else 0f)
+                            } else {
+                                val open = velocity > FLING_VELOCITY ||
+                                    velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
+                                state.settle(open, if (open) openSpec else closeSpec, velocity / travel * handleSlope(pull))
+                            }
                         },
                     )
                     .draggable(
@@ -554,7 +576,10 @@ private fun Grid(
                 lerp(rowCount, beside.toFloat(), abs(shift))
             }
         }
-        val height = lerp(rowHeight.toFloat(), rowHeight * rowCount, stretch()).roundToInt()
+        val full = rowHeight * rowCount
+        val stretched = lerp(rowHeight.toFloat(), full, stretch())
+        // The bounce past the open height eases off before OvershootCap, however hard the sheet was flung.
+        val height = (if (stretched > full) full + cappedOvershoot(stretched - full, OvershootCap.toPx()) else stretched).roundToInt()
         val margin = bleed().roundToPx()
         val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth - margin * 2, rowHeight)) }
         layout(constraints.maxWidth, height) {
