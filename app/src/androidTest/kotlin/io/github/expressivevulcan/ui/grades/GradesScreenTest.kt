@@ -36,6 +36,7 @@ import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import java.util.Locale
 import org.junit.Assert.assertFalse
@@ -336,6 +337,9 @@ class GradesScreenTest {
         val halfARow = with(compose.density) { HALF_A_ROW.toPx() }
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, halfARow) }
         compose.waitForIdle()
+        // Without the scroll the check below would only repeat the one at rest.
+        val offset = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("The list did not scroll", offset > 0f)
 
         val scrolled = gapUnderSwitch()
         assertTrue("Scrolled, the first row is $scrolled dp under the switch", scrolled >= TITLE_GAP.value - ROUNDING)

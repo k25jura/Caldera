@@ -26,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.AppSpring
 
@@ -41,10 +43,28 @@ private val SwitchHeight = 44.dp
  */
 val ViewSwitchGap = 8.dp
 
-/** What a page reserves for a switch floating at its top: the switch and its gap. */
-val ViewSwitchRoom = SwitchHeight + ViewSwitchGap
-
 private val SwitchInset = 3.dp
+
+/**
+ * A [switch] floating over [content], which is told how far down to start: the switch's measured bottom and
+ * [ViewSwitchGap]. Measured rather than fixed, because large text makes the switch taller. Both are laid out
+ * in one pass, so the content never starts in the wrong place for a frame. The switch is placed last, on top.
+ */
+@Composable
+fun FloatingViewSwitch(switch: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable (top: Dp) -> Unit) {
+    SubcomposeLayout(modifier) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val switches = subcompose("switch", switch).map { it.measure(loose) }
+        val top = (switches.maxOfOrNull { it.height } ?: 0).toDp() + ViewSwitchGap
+        val contents = subcompose("content") { content(top) }.map { it.measure(constraints) }
+        val width = (contents + switches).maxOfOrNull { it.width } ?: constraints.minWidth
+        val height = (contents + switches).maxOfOrNull { it.height } ?: constraints.minHeight
+        layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            contents.forEach { it.place(0, 0) }
+            switches.forEach { it.place(0, 0) }
+        }
+    }
+}
 
 /** Options share the width. The pill moves in the draw phase, so sliding it rebuilds nothing. */
 @Composable
