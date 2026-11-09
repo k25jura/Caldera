@@ -236,6 +236,8 @@
     <string name="today_current">%1$s, obecna lekcja:</string>
     <string name="today_next_class">Następna lekcja, %1$s</string>
     <string name="today_mark_all_read">Oznacz wszystkie jako przeczytane</string>
+    <string name="today_header_today">Dziś, %1$s</string>
+    <string name="today_header_tomorrow">Jutro, %1$s</string>
     <string name="today_finished">%1$s, koniec lekcji</string>
     <string name="today_no_lessons">%1$s, brak lekcji</string>
     <string name="today_lucky_number">Szczęśliwy numerek</string>

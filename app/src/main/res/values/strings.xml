@@ -241,6 +241,8 @@
     <string name="today_current">%1$s, current lesson:</string>
     <string name="today_next_class">Next class, %1$s</string>
     <string name="today_mark_all_read">Mark all read</string>
+    <string name="today_header_today">Today, %1$s</string>
+    <string name="today_header_tomorrow">Tomorrow, %1$s</string>
     <string name="today_finished">%1$s, no more lessons</string>
     <string name="today_no_lessons">%1$s, no lessons</string>
     <string name="today_lucky_number">Lucky number</string>

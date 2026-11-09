@@ -32,6 +32,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.format.dayMonth
+import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -167,15 +168,31 @@ class TodayScreenTest {
     }
 
     @Test
-    fun aChangeRowUsesTheSameDateAsTests() {
-        val moved = lesson(3, "Geografia", 12).copy(date = today.plusDays(1), status = LessonStatus.Changed)
-        val state = todayUiState(listOf(moved), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet())
-        show(state)
+    fun datesAreHeadersNotInCards() {
+        val tomorrow = today.plusDays(1)
+        val saturday = today.plusDays(2)
+        val moved = lesson(3, "Geografia", 12).copy(date = tomorrow, status = LessonStatus.Changed)
+        val later = ExamEntity(2, "Fizyka", "Sprawdzian", "", saturday, today, null, null)
+        show(todayUiState(listOf(moved), listOf(grade), listOf(exam, later), emptyList(), emptyList(), null, now, emptySet()))
+
+        compose.onNodeWithTag("today_chip_Tests").performClick()
+        compose.waitForIdle()
+        val header = compose.onNodeWithText(context.getString(R.string.today_header_tomorrow, shortWeekdayDayMonth(tomorrow, locale)))
+            .assertIsDisplayed().getBoundsInRoot()
+        val card = compose.onNodeWithText("Chemia").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(header.bottom <= card.top)
+        compose.onNodeWithText(shortWeekdayDayMonth(saturday, locale).replaceFirstChar { it.titlecase(locale) }).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(tomorrow), substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("today_chip_NewGrades").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.today_header_today, shortWeekdayDayMonth(today, locale))).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(today), substring = true, useUnmergedTree = true).assertDoesNotExist()
 
         compose.onNodeWithTag("today_chip_Changes").performClick()
         compose.waitForIdle()
-
-        compose.onNodeWithText(dayMonth(today.plusDays(1)), substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.today_header_tomorrow, shortWeekdayDayMonth(tomorrow, locale))).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(tomorrow), substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -209,25 +226,25 @@ class TodayScreenTest {
     }
 
     @Test
-    fun testRowShowsDateDashDescription() {
+    fun testRowShowsTheDescriptionAlone() {
         val described = ExamEntity(2, "Fizyka", "Sprawdzian", "ruch drgający (II termin)", today.plusDays(1), today, null, null)
         show(state(exams = listOf(described)))
 
         compose.onNodeWithTag("today_chip_Tests").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("${dayMonth(today.plusDays(1))} - ruch drgający (II termin)").assertIsDisplayed()
+        compose.onNodeWithText("ruch drgający (II termin)").assertIsDisplayed()
         compose.onNodeWithText("Sprawdzian", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun gradeRowShowsDateDashColumn() {
+    fun gradeRowShowsTheColumnBesideTheMark() {
         show(state())
 
         compose.onNodeWithTag("today_chip_NewGrades").performClick()
         compose.waitForIdle()
 
-        val detail = compose.onNodeWithText("${dayMonth(today)} - Kartkówka", useUnmergedTree = true)
+        val detail = compose.onNodeWithText("Kartkówka", useUnmergedTree = true)
             .assertIsDisplayed().getBoundsInRoot()
         val mark = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         assertTrue(mark.left >= detail.right)

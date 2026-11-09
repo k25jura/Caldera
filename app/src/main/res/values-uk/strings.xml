@@ -236,6 +236,8 @@
     <string name="today_current">%1$s, поточний урок:</string>
     <string name="today_next_class">Наступний урок, %1$s</string>
     <string name="today_mark_all_read">Позначити всі як прочитані</string>
+    <string name="today_header_today">Сьогодні, %1$s</string>
+    <string name="today_header_tomorrow">Завтра, %1$s</string>
     <string name="today_finished">%1$s, уроки закінчилися</string>
     <string name="today_no_lessons">%1$s, уроків немає</string>
     <string name="today_lucky_number">Щасливий номер</string>

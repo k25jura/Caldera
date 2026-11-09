@@ -92,6 +92,10 @@ fun dayDescription(date: LocalDate, locale: Locale): String =
 fun weekdayDayMonth(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
 
+/** Short weekday, day and month, as `Wed 5 Nov`, for a date header in a list across days. */
+fun shortWeekdayDayMonth(date: LocalDate, locale: Locale): String =
+    date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+
 @Composable
 @ReadOnlyComposable
 fun weekdayName(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, appLocale())

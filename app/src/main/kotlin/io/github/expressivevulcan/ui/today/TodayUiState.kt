@@ -56,8 +56,18 @@ data class TodayUiState(
         TodayChip.Changes -> changes.size
     }
 
+    val testDays: List<DayGroup<ExamEntity>> = groupByDay(tests, { it.deadline }, compareBy { it.id })
+
+    /** Newest day first, as grades look back rather than ahead. */
+    val gradeDays: List<DayGroup<GradeEntity>> =
+        groupByDay(newGrades, { it.createdAt ?: date }, NEWEST_FIRST).asReversed()
+
+    val changeDays: List<DayGroup<LessonEntity>> = groupByDay(changes, { it.date }, compareBy { it.position })
+
     fun lessonFor(row: AttendanceEntity): LessonEntity? = row.position?.let { lessonIndex[row.date to it] }
 }
+
+private val NEWEST_FIRST = compareByDescending<GradeEntity> { it.createdAt }.thenByDescending { it.id }
 
 // Attendance has no read state, so it stays recent rather than unread.
 private const val RECENT_DAYS = 7L
@@ -94,7 +104,7 @@ fun todayUiState(
         tests = exams.filter { it.deadline in window }.sortedWith(compareBy({ it.deadline }, { it.id })),
         newGrades = grades
             .filter { it.isUnread(read, today) }
-            .sortedWith(compareByDescending<GradeEntity> { it.createdAt }.thenByDescending { it.id }),
+            .sortedWith(NEWEST_FIRST),
         attendance = attendance
             .filter { it.date >= oldestRecent && it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked }
             .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy { it.position }),
