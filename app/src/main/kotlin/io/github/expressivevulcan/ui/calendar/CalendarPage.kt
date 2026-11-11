@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.AppSpring
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -39,6 +41,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val DAYS_IN_WEEK = 7
+
+/** How far off a whole page a drag can take over a settling one, either way. */
+private const val HALF_PAGE = 0.5f
 
 enum class CalendarPaging { Day, Week }
 
@@ -184,13 +189,27 @@ fun CalendarPage(
     // The same motion as a swipe of the page, and the only one a closed calendar has.
     val pageDrag = remember(pager, first, pageCount, threshold, paging, today, range) {
         var from = 0f
+        // A release still springing to its page, and that page, so the next drag can take over from it.
+        var settling: Job? = null
+        var settlingTo = 0
+        var takenOver = false
         PageDrag(
             start = {
-                pager.stopScroll()
+                // Counted first, so nothing reads the half-settled pager as a resting one meanwhile.
                 holds++
+                val running = settling
+                settling = null
+                takenOver = running != null
+                running?.cancelAndJoin()
+                takenOver = false
+                pager.stopScroll()
                 if (paging == CalendarPaging.Day) {
-                    val page = position().roundToInt()
-                    pager.scrollToPage(page)
+                    val at = position()
+                    // Mid-settle, the selection has already moved on, so the drag carries on from its page
+                    // as it stands on screen rather than snapping to a whole one.
+                    val page = if (running != null) pageOf(calendar.selected) else at.roundToInt()
+                    val offset = if (running != null) (at - settlingTo).coerceIn(-HALF_PAGE, HALF_PAGE) else 0f
+                    pager.scrollToPage(page, offset)
                     weekDrag = page
                     standIns = listOf(-1, 1).mapNotNull { side ->
                         weekTarget(calendar.selected, side, today, range)?.let { page + side to it }
@@ -212,7 +231,7 @@ fun CalendarPage(
                 pager.dispatchRawDelta(allowed)
             },
             stop = { velocity ->
-                scope.launch {
+                settling = scope.launch {
                     try {
                         val at = position()
                         val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
@@ -222,6 +241,15 @@ fun CalendarPage(
                         val moved = abs(travel) > threshold || abs(velocity) > FLING_VELOCITY
                         val next = (if (moved) start + (if (forward) 1 else -1) else start).coerceIn(0, pageCount - 1)
                         val target = if (weekDrag != null && next !in standIns) start else next
+                        settlingTo = target
+                        // Chosen as soon as the release decides, so the week arrives with its day already
+                        // picked. The drag's page moves with it, so the week line stays where it is.
+                        val landing = standIns[target] ?: if (paging == CalendarPaging.Week) weekLanding(dateOf(target), today, range) else null
+                        if (landing != null && landing != calendar.selected) {
+                            if (weekDrag != null) weekDrag = target
+                            stepped = landing
+                            calendar.select(landing)
+                        }
                         // By hand, because animateScrollToPage drops the finger's speed.
                         pager.scroll {
                             var scrolled = 0f
@@ -229,19 +257,16 @@ fun CalendarPage(
                                 scrolled += scrollBy(value - scrolled)
                             }
                         }
-                        val landing = standIns[target]
                         weekDrag = null
-                        if (landing != null) {
-                            // The page on show already holds this day, so moving under it changes nothing.
-                            stepped = landing
-                            calendar.select(landing)
-                            pager.scrollToPage(pageOf(landing))
-                        } else {
-                            pager.scrollToPage(target)
-                        }
+                        // The page on show already holds this day, so moving under it changes nothing.
+                        pager.scrollToPage(if (standIns[target] != null) pageOf(standIns.getValue(target)) else target)
                     } finally {
-                        weekDrag = null
-                        standIns = emptyMap()
+                        // A drag taking over sets these again itself, and clearing them first would show the
+                        // pager's own day for a frame where a week's stand-in should be.
+                        if (!takenOver) {
+                            weekDrag = null
+                            standIns = emptyMap()
+                        }
                         holds--
                     }
                 }
