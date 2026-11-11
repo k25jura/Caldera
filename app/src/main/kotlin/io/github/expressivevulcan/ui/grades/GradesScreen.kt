@@ -66,7 +66,6 @@ import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.ViewSwitchGap
 import io.github.expressivevulcan.ui.components.bottomCorner
 import io.github.expressivevulcan.ui.components.topCorner
-import io.github.expressivevulcan.ui.components.unreadDotBeyondEnd
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -393,7 +392,8 @@ private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modif
                     it.content,
                     it.color,
                     small = true,
-                    modifier = Modifier.unreadDotBeyondEnd(dot).then(if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
+                    unread = dot,
+                    modifier = if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier,
                 )
             }
         }.map { it.measure(free) }
