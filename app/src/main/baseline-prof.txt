@@ -1,0 +1,8 @@
+# Compiled ahead of time at install, so the first seconds after a launch don't run interpreted.
+# Compose and AndroidX ship their own profiles; these cover the app and the libraries without one.
+HSPLio/github/expressivevulcan/**;->**(**)**
+Lio/github/expressivevulcan/**;
+HSPLdev/chrisbanes/haze/**;->**(**)**
+Ldev/chrisbanes/haze/**;
+HSPLcom/materialkolor/**;->**(**)**
+Lcom/materialkolor/**;

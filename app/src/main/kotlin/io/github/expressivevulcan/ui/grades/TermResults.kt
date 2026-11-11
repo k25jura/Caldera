@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
@@ -30,29 +31,31 @@ private val GradeColumn = 92.dp
 
 @Composable
 fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Modifier = Modifier) {
-    if (results.isEmpty()) {
-        PageMessage(stringResource(R.string.grades_empty), padding, modifier)
-        return
-    }
-    LazyColumn(
-        contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = modifier.fillMaxSize(),
-    ) {
-        item { ResultsHeader() }
-        // No key: names can repeat, since a subject's real identity is its id.
-        itemsIndexed(results) { index, result ->
-            GroupRow(
-                position = rowPosition(index, results.size),
-                onClick = null,
-                title = result.subject,
-                // A long name wraps instead of narrowing the grade columns.
-                titleMaxLines = Int.MAX_VALUE,
-                trailing = {
-                    ResultGrade(result.proposed, MaterialTheme.colorScheme.onSurfaceVariant)
-                    ResultGrade(result.final, MaterialTheme.colorScheme.primary)
-                },
-            )
+    Arrival(results.isEmpty(), kind = { it }) { empty ->
+        if (empty) {
+            PageMessage(stringResource(R.string.grades_empty), padding, modifier)
+            return@Arrival
+        }
+        LazyColumn(
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            modifier = modifier.fillMaxSize(),
+        ) {
+            item { ResultsHeader() }
+            // No key: names can repeat, since a subject's real identity is its id.
+            itemsIndexed(results) { index, result ->
+                GroupRow(
+                    position = rowPosition(index, results.size),
+                    onClick = null,
+                    title = result.subject,
+                    // A long name wraps instead of narrowing the grade columns.
+                    titleMaxLines = Int.MAX_VALUE,
+                    trailing = {
+                        ResultGrade(result.proposed, MaterialTheme.colorScheme.onSurfaceVariant)
+                        ResultGrade(result.final, MaterialTheme.colorScheme.primary)
+                    },
+                )
+            }
         }
     }
 }

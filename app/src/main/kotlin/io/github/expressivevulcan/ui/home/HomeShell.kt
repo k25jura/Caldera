@@ -5,10 +5,8 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,8 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +62,7 @@ import io.github.expressivevulcan.ui.components.GlassMenu
 import io.github.expressivevulcan.ui.components.GlassMenuItem
 import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalTabAlpha
+import io.github.expressivevulcan.ui.components.LocalTabRise
 import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
@@ -74,6 +75,7 @@ import io.github.expressivevulcan.ui.grades.GradesScreen
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
 import io.github.expressivevulcan.ui.tests.TestsScreen
+import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.timetable.TimetableScreen
 import io.github.expressivevulcan.ui.today.TodayScreen
 
@@ -91,6 +93,10 @@ enum class HomeTab(
 }
 
 private val BannerHeight = 40.dp
+private val TabRise = 18.dp
+/** Where on its spring the new tab starts to show, and where the old one has finished fading. */
+private const val TAB_IN_START = 0.4f
+private const val TAB_OUT_END = 0.6f
 
 @Composable
 fun HomeShell(
@@ -120,7 +126,6 @@ fun HomeShell(
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
-    val motion = MaterialTheme.motionScheme
     val (extraTabs, pillTabs) = HomeTab.entries.partition { it.isExtra }
     var moreOpen by remember { mutableStateOf(false) }
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
@@ -224,21 +229,36 @@ fun HomeShell(
             },
             modifier = Modifier.fillMaxSize(),
         ) {
+            // A fade through: the old tab is gone before the new one shows, so the two never blend, and the
+            // new one drifts up into place as it arrives. Floating parts read the same values and move with it.
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f))
-                        .togetherWith(fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.98f))
-                },
+                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
                 label = "tab",
             ) { shown ->
-                val alpha by transition.animateFloat(
-                    transitionSpec = { motion.defaultEffectsSpec() },
-                    label = "tab alpha",
-                ) { if (it == EnterExitState.Visible) 1f else 0f }
+                val progress = transition.animateFloat(transitionSpec = { AppSpring.tab() }, label = "tab") {
+                    if (it == EnterExitState.Visible) 1f else 0f
+                }
+                val rise = with(LocalDensity.current) { TabRise.toPx() }
+                val alpha = remember(progress) {
+                    {
+                        if (transition.targetState == EnterExitState.Visible) {
+                            ((progress.value - TAB_IN_START) / (1f - TAB_IN_START)).coerceIn(0f, 1f)
+                        } else {
+                            ((progress.value - TAB_OUT_END) / (1f - TAB_OUT_END)).coerceIn(0f, 1f)
+                        }
+                    }
+                }
+                val offset = remember(progress, rise) {
+                    { if (transition.targetState == EnterExitState.Visible) (1f - progress.value) * rise else 0f }
+                }
                 // Keeps each tab's scroll position, open subjects and selected day while it is away.
                 tabStates.SaveableStateProvider(shown.name) {
-                    CompositionLocalProvider(LocalTabAlpha provides { alpha }) {
+                    CompositionLocalProvider(LocalTabAlpha provides alpha, LocalTabRise provides offset) {
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            this.alpha = alpha()
+                            translationY = offset()
+                        }) {
                         when (shown) {
                             HomeTab.Today -> TodayScreen(
                                 state = state.today,
@@ -257,6 +277,7 @@ fun HomeShell(
                             HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) }, onYearShown = { onEvent(HomeEvent.ShowYear(it)) })
                             HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })
+                        }
                         }
                     }
                 }

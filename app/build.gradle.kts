@@ -12,13 +12,22 @@ android {
         applicationId = "io.github.expressivevulcan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 100
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Installs beside the real app with its own data, so device tests cannot touch a pairing.
     buildTypes {
+        // What the phone should run. Debug builds run Compose interpreted and unoptimised, which is most
+        // of the lag at startup and in the calendar. Signed with the debug key, so it installs over a debug
+        // build in place and keeps the pairing.
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
         create("qa") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".qa"
@@ -36,6 +45,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
 kotlin {

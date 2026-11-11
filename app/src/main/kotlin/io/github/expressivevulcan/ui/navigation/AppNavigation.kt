@@ -3,18 +3,17 @@ package io.github.expressivevulcan.ui.navigation
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,11 +56,17 @@ import io.github.expressivevulcan.ui.settings.SettingsHome
 import io.github.expressivevulcan.ui.settings.SettingsUiState
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
 import io.github.expressivevulcan.ui.settings.SyncSettings
+import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.GestureTimeline
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
+
+/** How far the page underneath drifts, as a fraction of the width, and how small a swiped page gets. */
+private const val UNDER_SHIFT = 0.25f
+private const val GESTURE_SCALE = 0.9f
 
 @Serializable
 sealed interface Route : NavKey {
@@ -181,7 +186,6 @@ private fun SignedInStack(
     )
     val state by home.state.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(Route.Home)
-    val motion = MaterialTheme.motionScheme
 
     LaunchedEffect(state != null) {
         if (state != null) onReady()
@@ -206,27 +210,37 @@ private fun SignedInStack(
         if (openTab != null) while (backStack.size > 1) backStack.popIfNotRoot()
     }
 
-    // Every exit fades with this, and the leaving-page decorator must know it to tell when a page is out of sight.
-    val leaveFade = motion.fastEffectsSpec<Float>()
+    val stackMotion = remember { StackMotion() }
 
     // Everything on screen starts again for the new account. The stack sits outside, so the page stays.
     key(activeId) {
+      BackGate {
         NavDisplay(
             backStack = backStack,
             modifier = modifier,
             onBack = { backStack.popIfNotRoot() },
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(leaveFade)),
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(stackMotion)),
+            // Pages are opaque and never fade while they move, so the one on top always covers the one
+            // below. A new page slides over the whole width; the old one drifts back and dims beneath it.
             transitionSpec = {
-                (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeOut(leaveFade))
+                stackMotion.push()
+                slideInHorizontally(AppSpring.stack()) { it }
+                    .togetherWith(slideOutHorizontally(AppSpring.stack()) { -(it * UNDER_SHIFT).toInt() })
             },
             popTransitionSpec = {
-                (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(leaveFade))
+                stackMotion.pop(gesture = false)
+                slideInHorizontally(AppSpring.stack()) { -(it * UNDER_SHIFT).toInt() }
+                    .togetherWith(slideOutHorizontally(AppSpring.stack()) { it })
             },
+            // Seeked by the finger. The page shrinks into a rounded card first, with the one below showing
+            // dimmed around it, then slides away; letting go throws it off the edge.
             predictivePopTransitionSpec = {
-                (slideInHorizontally(motion.defaultSpatialSpec()) { -it / 8 } + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(slideOutHorizontally(motion.defaultSpatialSpec()) { it / 4 } + fadeOut(leaveFade))
+                stackMotion.pop(gesture = true)
+                slideInHorizontally(GestureTimeline.comeIn()) { -(it * UNDER_SHIFT).toInt() }
+                    .togetherWith(
+                        slideOutHorizontally(GestureTimeline.throwOff()) { it } +
+                            scaleOut(GestureTimeline.head(GESTURE_SHRINK_PART), targetScale = GESTURE_SCALE),
+                    )
             },
             entryProvider = entryProvider {
                 entry<Route.Home> {
@@ -300,6 +314,7 @@ private fun SignedInStack(
                 }
             },
         )
+      }
     }
 }
 

@@ -1,9 +1,6 @@
 package io.github.expressivevulcan.ui.navigation
 
 import androidx.activity.ComponentActivity
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -11,25 +8,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.expressivevulcan.ui.theme.AppSpring
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Full-screen pages that count their taps. Push and pop slide and fade like the app's, only with a slow
- * slide and a fast fade, so the test can tap while the leaving page fades, and again once it has faded.
+ * Full-screen pages that count their taps, moving as the app's do, so the test can tap while the leaving
+ * page still slides and again once it has gone.
  */
 @RunWith(AndroidJUnit4::class)
 class LeavingPageTest {
@@ -43,21 +41,20 @@ class LeavingPageTest {
     private fun setPages() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            // Fixed durations here only make the instants in the pop known.
-            val slide = tween<IntOffset>(SLIDE_MILLIS)
-            val fade = tween<Float>(FADE_MILLIS)
+            val motion = remember { StackMotion() }
             NavDisplay(
                 backStack = backStack,
                 onBack = { backStack.removeAt(backStack.lastIndex) },
-                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(fade)),
-                transitionSpec = { (slideInHorizontally(slide) { it / 4 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { -it / 8 } + fadeOut(fade)) },
-                popTransitionSpec = { (slideInHorizontally(slide) { -it / 8 } + fadeIn()) togetherWith (slideOutHorizontally(slide) { it / 4 } + fadeOut(fade)) },
+                entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator<String>(motion)),
+                // The app's own stack motion, since the decorator times itself to it.
+                transitionSpec = { motion.push(); slideInHorizontally(AppSpring.stack()) { it } togetherWith slideOutHorizontally(AppSpring.stack()) { -it / 4 } },
+                popTransitionSpec = { motion.pop(gesture = false); slideInHorizontally(AppSpring.stack()) { -it / 4 } togetherWith slideOutHorizontally(AppSpring.stack()) { it } },
                 entryProvider = { key ->
                     NavEntry(key) { Box(Modifier.fillMaxSize().clickable { taps[key] = taps.getValue(key) + 1 }) }
                 },
             )
         }
-        compose.mainClock.advanceTimeBy(SLIDE_MILLIS * 2L)
+        compose.mainClock.advanceTimeBy(SETTLED_MILLIS)
     }
 
     private fun popAndWait(millis: Long) {
@@ -77,17 +74,17 @@ class LeavingPageTest {
     }
 
     @Test
-    fun aTapWhileTheLeavingPageFadesNeverReachesIt() {
+    fun aTapWhileTheLeavingPageSlidesNeverReachesIt() {
         setPages()
-        popAndWait(FADE_MILLIS / 4L)
+        popAndWait(MOVING_MILLIS)
         tapMiddle()
         assertTaps(under = 0, leaving = 0)
     }
 
     @Test
-    fun aTapOnceTheLeavingPageHasFadedReachesThePageUnderneath() {
+    fun aTapOnceTheLeavingPageHasSlidOffReachesThePageUnderneath() {
         setPages()
-        popAndWait(FADE_MILLIS * 3L)
+        popAndWait(SETTLED_MILLIS)
         tapMiddle()
         assertTaps(under = 1, leaving = 0)
     }
@@ -95,7 +92,7 @@ class LeavingPageTest {
     @Test
     fun aTapAfterThePopReachesThePageUnderneath() {
         setPages()
-        popAndWait(SLIDE_MILLIS * 2L)
+        popAndWait(SETTLED_MILLIS)
         tapMiddle()
         assertTaps(under = 1, leaving = 0)
     }
@@ -113,15 +110,15 @@ class LeavingPageTest {
     @Test
     fun aTapDuringAPushNeverReachesTheLeavingPage() {
         setPages()
-        pushAndWait(FADE_MILLIS / 4L)
+        pushAndWait(MOVING_MILLIS)
         tapMiddle()
         compose.runOnIdle { assertEquals("leaving", 0, taps.getValue("leaving")) }
     }
 
     @Test
-    fun aTapOnceThePushHasFadedTheLeavingPageReachesTheEnteringPage() {
+    fun aTapOnceThePushHasSettledReachesTheEnteringPage() {
         setPages()
-        pushAndWait(FADE_MILLIS * 3L)
+        pushAndWait(SETTLED_MILLIS)
         tapMiddle()
         compose.runOnIdle {
             assertEquals("next", 1, taps.getValue("next"))
@@ -133,16 +130,19 @@ class LeavingPageTest {
     @Test
     fun aPauseAndResumeDuringThePopLeavesThePageUnderneathTappable() {
         setPages()
-        popAndWait(FADE_MILLIS / 4L)
+        popAndWait(MOVING_MILLIS)
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.mainClock.advanceTimeBy(FADE_MILLIS * 3L)
+        compose.mainClock.advanceTimeBy(SETTLED_MILLIS)
         tapMiddle()
         assertTaps(under = 1, leaving = 0)
     }
 
     private companion object {
-        const val SLIDE_MILLIS = 1_200
-        const val FADE_MILLIS = 120
+        /** Early in a slide, with the leaving page still mostly on screen. */
+        const val MOVING_MILLIS = 40L
+
+        /** Long after the stack spring has settled. */
+        const val SETTLED_MILLIS = 1_500L
     }
 }

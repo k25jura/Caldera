@@ -35,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.ui.calendar.CalendarPage
@@ -106,24 +107,26 @@ fun AttendanceScreen(
                 ) { date, padding ->
                     Column(Modifier.fillMaxSize()) {
                         Legend(state.legend(calendar.shownMonth), Modifier.padding(start = start, end = end, top = 6.dp))
-                        when (val page = state.pageFor(date)) {
-                            is AttendancePage.Entries -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-                                item {
-                                    RowGroup {
-                                        page.rows.forEachIndexed { index, row ->
-                                            AttendanceRow(row, index, page.rows.size) { anchor ->
-                                                val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
-                                                open = OpenLesson(details, anchor)
+                        Arrival(state.pageFor(date), kind = { it::class }, Modifier.weight(1f)) { page ->
+                            when (page) {
+                                is AttendancePage.Entries -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                                    item {
+                                        RowGroup {
+                                            page.rows.forEachIndexed { index, row ->
+                                                AttendanceRow(row, index, page.rows.size) { anchor ->
+                                                    val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
+                                                    open = OpenLesson(details, anchor)
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            is AttendancePage.Holiday -> PageMessage(page.name, padding)
-                            AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding)
-                            AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
-                            AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                LoadingIndicator()
+                                is AttendancePage.Holiday -> PageMessage(page.name, padding)
+                                AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding)
+                                AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
+                                AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    LoadingIndicator()
+                                }
                             }
                         }
                     }

@@ -12,8 +12,13 @@
 From a terminal:
 
 ```bash
-./gradlew :app:installDebug
+./gradlew :app:installRelease
 ```
+
+The release build is what to judge speed and animations on. It's shrunk by R8 and compiled ahead of
+time from a startup profile, while a debug build runs Compose unoptimised and stutters, mostly in the
+first seconds and in the open calendar. Both are signed with the same debug key, so either installs
+over the other in place and keeps the pairing. Use `installDebug` only when you need a debugger.
 
 ```bash
 adb shell am start -n io.github.expressivevulcan/.MainActivity
