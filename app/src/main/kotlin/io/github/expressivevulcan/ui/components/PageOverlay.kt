@@ -42,6 +42,9 @@ val LocalPageOverlay = staticCompositionLocalOf<PageOverlay> { error("No PageOve
 /** The current tab's fade, for overlay content that composes outside the tab but should leave with it. */
 val LocalTabAlpha = compositionLocalOf<() -> Float> { { 1f } }
 
+/** How far below its place the current tab still sits as it arrives, in pixels, for overlay content to follow. */
+val LocalTabRise = compositionLocalOf<() -> Float> { { 0f } }
+
 /** The current view's offset in page widths, for overlay content that should slide with it. */
 val LocalPageOffset = compositionLocalOf<() -> Float> { { 0f } }
 
