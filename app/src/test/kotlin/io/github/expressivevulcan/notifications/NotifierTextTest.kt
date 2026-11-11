@@ -61,4 +61,12 @@ class NotifierTextTest {
 
         assertTrue(summaryHasChildren(active, except = "a"))
     }
+
+    @Test
+    fun `a grades tap keeps its subject`() =
+        assertEquals(OpenRequest("a", HomeTab.Grades, "Matematyka"), openRequest("a", "Grades", "Matematyka"))
+
+    @Test
+    fun `only the Grades tab opens a subject`() =
+        assertEquals(OpenRequest("a", HomeTab.Tests), openRequest("a", "Tests", "Matematyka"))
 }

@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         val request = openRequest(
             intent.getStringExtra(Notifier.EXTRA_ACCOUNT_ID),
             intent.getStringExtra(Notifier.EXTRA_TAB),
+            intent.getStringExtra(Notifier.EXTRA_SUBJECT),
         ) ?: return
         lifecycleScope.launch {
             container.accountsReady.first { it }

@@ -21,11 +21,17 @@ import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.home.HomeTab
 import io.github.expressivevulcan.ui.settings.needsNotificationPermission
 
-/** What a tapped notification asks for. [tab] is null when it can't be read, and then only the account changes. */
-data class OpenRequest(val accountId: String, val tab: HomeTab?)
+/**
+ * What a tapped notification asks for. [tab] is null when it can't be read, and then only the account changes.
+ * [subject] is a grade's subject to open on the Grades tab.
+ */
+data class OpenRequest(val accountId: String, val tab: HomeTab?, val subject: String? = null)
 
-fun openRequest(accountId: String?, tab: String?): OpenRequest? =
-    accountId?.let { id -> OpenRequest(id, HomeTab.entries.firstOrNull { it.name == tab }) }
+fun openRequest(accountId: String?, tab: String?, subject: String? = null): OpenRequest? =
+    accountId?.let { id ->
+        val home = HomeTab.entries.firstOrNull { it.name == tab }
+        OpenRequest(id, home, subject?.takeIf { home == HomeTab.Grades && it.isNotBlank() })
+    }
 
 internal fun ChangeKind.homeTab(): HomeTab = when (this) {
     ChangeKind.Grades -> HomeTab.Grades
@@ -132,7 +138,8 @@ class Notifier(
             .setStyle(style)
             // Beside the app's name at the top, as VULCAN names whose diary it is.
             .apply { if (showPupil && account.pupilName.isNotBlank()) setSubText(account.pupilName) }
-            .setContentIntent(tapIntent(account.id, kind))
+            // The Grades list opens one subject at a time, so a tap opens the first new grade's.
+            .setContentIntent(tapIntent(account.id, kind, changes.titles.firstOrNull().takeIf { kind == ChangeKind.Grades }))
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(base(kind).build())
@@ -160,11 +167,12 @@ class Notifier(
     }
 
     // The action only keeps each account's and category's intent apart, as extras don't count for that.
-    private fun tapIntent(accountId: String, kind: ChangeKind) = activity(
+    private fun tapIntent(accountId: String, kind: ChangeKind, subject: String?) = activity(
         Intent(context, MainActivity::class.java)
             .setAction("$ACTION_OPEN.$accountId.${kind.name}")
             .putExtra(EXTRA_ACCOUNT_ID, accountId)
-            .putExtra(EXTRA_TAB, kind.homeTab().name),
+            .putExtra(EXTRA_TAB, kind.homeTab().name)
+            .putExtra(EXTRA_SUBJECT, subject),
     )
 
     private fun activity(intent: Intent) = PendingIntent.getActivity(
@@ -194,6 +202,7 @@ class Notifier(
     companion object {
         const val EXTRA_ACCOUNT_ID = "accountId"
         const val EXTRA_TAB = "tab"
+        const val EXTRA_SUBJECT = "subject"
 
         private const val ACTION_OPEN = "io.github.expressivevulcan.OPEN"
         private const val GROUP = "checks"

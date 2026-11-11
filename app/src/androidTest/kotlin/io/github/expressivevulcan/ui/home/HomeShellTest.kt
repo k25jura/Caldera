@@ -1,6 +1,8 @@
 package io.github.expressivevulcan.ui.home
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import io.github.expressivevulcan.data.db.GradeEntity
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,7 +46,7 @@ class HomeShellTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val locale = context.resources.configuration.locales[0]
 
-    private fun state(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false): HomeUiState {
+    private fun state(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList()): HomeUiState {
         val range = today.minusMonths(3)..today.plusMonths(3)
         return HomeUiState(
             shell = ShellUiState(
@@ -52,8 +54,8 @@ class HomeShellTest {
                 school = SchoolDetails(hasInfo = hasInfo),
             ),
             term = null,
-            today = todayUiState(emptyList(), emptyList(), emptyList(), emptyList(), daysOff, null, LocalDateTime.of(today, java.time.LocalTime.NOON), emptySet()),
-            grades = gradesUiState(emptyList()),
+            today = todayUiState(emptyList(), grades, emptyList(), emptyList(), daysOff, null, LocalDateTime.of(today, java.time.LocalTime.NOON), emptySet()),
+            grades = gradesUiState(grades, today = today),
             timetable = timetableUiState(emptyList(), emptyList(), daysOff, range, today, emptySet(), emptySet()),
             attendance = attendanceUiState(emptyList(), emptyList(), daysOff, range, today, emptySet(), emptySet()),
             tests = testsUiState(emptyList(), emptyMap(), range, today),
@@ -65,11 +67,11 @@ class HomeShellTest {
     private var teachersOpened = 0
     private var infoOpened = 0
 
-    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false) {
+    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList()) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 HomeShell(
-                    state(daysOff, hasInfo, syncing),
+                    state(daysOff, hasInfo, syncing, grades),
                     onEvent = { events += it },
                     onOpenAccount = {},
                     onOpenTeachers = { teachersOpened++ },
@@ -149,5 +151,43 @@ class HomeShellTest {
         val calendarBranch = calendarPath.first { it.parent?.id == shared.id }
         val indicatorBranch = indicatorPath.first { it.parent?.id == shared.id }
         assertTrue(order.indexOf(indicatorBranch.id) > order.indexOf(calendarBranch.id))
+    }
+
+    private fun grade(id: Int, subject: String, column: String) = GradeEntity(
+        id = id, periodId = 1, subjectId = id, subjectName = subject, content = "5", value = 5.0, weight = 1.0,
+        columnName = column, categoryName = null, comment = null, teacherName = null, createdAt = today,
+    )
+
+    @Test
+    fun tappingANewGradeOpensItsSubject() {
+        show(emptyList(), grades = listOf(grade(1, "Matematyka", "Kartkówka z ułamków"), grade(2, "Historia", "Odpowiedź ustna")))
+        compose.onNodeWithText(context.getString(R.string.today_new_grades), substring = true).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Kartkówka z ułamków").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Kartkówka z ułamków").assertIsDisplayed()
+        compose.onNodeWithText("Odpowiedź ustna").assertDoesNotExist()
+    }
+
+    @Test
+    fun aGradesNotificationOpensItsSubject() {
+        val grades = listOf(grade(1, "Matematyka", "Kartkówka z ułamków"), grade(2, "Historia", "Odpowiedź ustna"))
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                HomeShell(
+                    state(emptyList(), grades = grades),
+                    onEvent = { events += it },
+                    onOpenAccount = {},
+                    openTab = HomeTab.Grades,
+                    openSubjectRequest = "Historia",
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Odpowiedź ustna").assertIsDisplayed()
+        compose.onNodeWithText("Kartkówka z ułamków").assertDoesNotExist()
     }
 }

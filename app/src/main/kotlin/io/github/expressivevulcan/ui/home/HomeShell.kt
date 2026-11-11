@@ -102,16 +102,18 @@ fun HomeShell(
     onOpenTeachers: () -> Unit = {},
     onOpenSchoolInfo: () -> Unit = {},
     openTab: HomeTab? = null,
+    openSubjectRequest: String? = null,
     onTabOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
-    // Raised on each tap of a Today grade, so Grades shows the subject even when it is already open.
+    // Raised on each tap of a Today grade or a grades notification, so Grades shows the subject even when it is already open.
     var revealRequest by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(openTab) {
+    LaunchedEffect(openTab, openSubjectRequest) {
         if (openTab != null) {
             tab = openTab
-            openSubject = null
+            openSubject = openSubjectRequest
+            if (openSubjectRequest != null) revealRequest++
             onTabOpened()
         }
     }

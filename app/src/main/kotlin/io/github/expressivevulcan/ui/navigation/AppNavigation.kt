@@ -201,6 +201,7 @@ private fun SignedInStack(
 
     // Held back until its account is showing, or the page about to go would use it up.
     val openTab = openRequest?.takeIf { it.accountId == activeId }?.tab
+    val openSubject = openRequest?.takeIf { it.accountId == activeId }?.subject
     LaunchedEffect(openTab) {
         if (openTab != null) while (backStack.size > 1) backStack.popIfNotRoot()
     }
@@ -237,6 +238,7 @@ private fun SignedInStack(
                             onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
                             onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                             openTab = openTab,
+                            openSubjectRequest = openSubject,
                             onTabOpened = onOpened,
                         ) }
                 }
