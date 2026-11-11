@@ -5,10 +5,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -90,15 +92,15 @@ import io.github.expressivevulcan.ui.format.shortDayMonth
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
 import io.github.expressivevulcan.ui.theme.onAttendanceFill
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 private val HeaderHeight = 40.dp
 private val WeekdaysHeight = 20.dp
@@ -123,6 +125,8 @@ private const val CIRCLE_START_SCALE = 0.6f
 private const val MAX_ROWS = 6
 private const val MAX_SLIDE = 2f
 private const val MAX_HOLIDAYS = 4
+/** The month name slides this fraction of its height as it changes. */
+private const val MONTH_SLIDE = 3
 
 /** What a page reserves for the closed calendar, which floats over it. */
 val CalendarClosedHeight: Dp = HeaderHeight + WeekdaysHeight + RowHeight + HandleHeight
@@ -388,13 +392,15 @@ private fun Header(
         modifier = Modifier.fillMaxWidth().height(HeaderHeight).padding(horizontal = 12.dp),
     ) {
         val motion = MaterialTheme.motionScheme
-        // A later month comes up from below and an earlier one down from above.
+        // A later month comes up from below and an earlier one down from above, a short way and with no
+        // overshoot, so the name never runs past its line. The size stays put: the title has the row's width.
         AnimatedContent(
             targetState = state.shownMonth,
             transitionSpec = {
                 val down = if (targetState > initialState) 1 else -1
-                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 2 * down })
-                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { -it / 2 * down })
+                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(AppSpring.view()) { it / MONTH_SLIDE * down })
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + slideOutVertically(AppSpring.view()) { -it / MONTH_SLIDE * down })
+                    .using(null)
             },
             contentAlignment = Alignment.CenterStart,
             label = "month",
@@ -425,14 +431,17 @@ private fun Header(
     }
 }
 
-/** A header button that fades and drops in, and rises and fades away, on the theme's springs. */
+/**
+ * A header button that fades in as it opens its width, and fades as it closes it, so whatever sits beside
+ * it slides over rather than jumping once it has gone.
+ */
 @Composable
 private fun HeaderControl(visible: Boolean, content: @Composable () -> Unit) {
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { -it / 2 },
-        exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec()) { -it / 2 },
+        enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(AppSpring.view(), expandFrom = Alignment.Start),
+        exit = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(AppSpring.view(), shrinkTowards = Alignment.Start),
     ) {
         content()
     }
