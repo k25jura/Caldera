@@ -67,6 +67,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -510,7 +511,8 @@ private fun gridRows(
 
 /**
  * Rows sit at [morphRowY], so the selected week stays under the finger as the month opens around it.
- * While [offset] isn't 0 the neighbouring panels sit one width to each side, and only then are they composed.
+ * While [offset] isn't 0 the neighbouring panels sit one width to each side, and only then are they composed,
+ * except in an open month at rest: there they wait off screen, so a swipe doesn't build two months on its first frame.
  * [bleed] widens the grid past the calendar's margins while its cells stay under the weekdays.
  */
 @Composable
@@ -532,9 +534,11 @@ private fun Grid(
     val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
     val sliding by remember(offset) { derivedStateOf { offset() != 0f } }
     val stacked by remember(offset) { derivedStateOf { abs(offset()) > 1f } }
+    // Only once the opening has settled, so the opening spring doesn't build them on one of its frames.
+    val restingOpen by remember { derivedStateOf { state.isOpen && state.expansion.value >= 1f && !state.expansion.isRunning } }
     val sides = when {
         stacked -> listOf(-2, -1, 1, 2)
-        sliding -> listOf(-1, 1)
+        sliding || restingOpen -> listOf(-1, 1)
         else -> emptyList()
     }
     val rows = gridRows(state, weeks, selectedRow, allRows = lifted, sides, today, range)
@@ -554,10 +558,13 @@ private fun Grid(
                     tappable = pickDays || state.isOpen,
                     fraction = fraction,
                     onPick = onPick,
-                    modifier = Modifier.graphicsLayer {
-                        translationX = (line.side - offset()) * (size.width + bleed().toPx() * 2)
-                        if (line.row != line.anchor) alpha = fraction()
-                    },
+                    modifier = Modifier
+                        .graphicsLayer {
+                            translationX = (line.side - offset()) * (size.width + bleed().toPx() * 2)
+                            if (line.row != line.anchor) alpha = fraction()
+                        }
+                        // A neighbouring panel waiting off screen is not there to read until it slides in.
+                        .then(if (line.side != 0 && !sliding) Modifier.clearAndSetSemantics {} else Modifier),
                 )
                 }
             }
