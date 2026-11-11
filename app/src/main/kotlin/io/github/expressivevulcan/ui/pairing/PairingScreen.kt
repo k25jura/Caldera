@@ -12,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -122,7 +122,12 @@ private fun PairingContent(state: PairingUiState, onEvent: (PairingEvent) -> Uni
             .padding(24.dp),
     ) {
         if (!adding) {
-            Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(104.dp))
+            Icon(
+                painterResource(R.drawable.logo_mark),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(104.dp),
+            )
         }
         if (state.choices.isNotEmpty()) {
             PupilChooser(state, onEvent)

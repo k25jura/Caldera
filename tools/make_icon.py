@@ -148,37 +148,7 @@ def status_xml(paths):
     )
 
 
-def logo_xml(paths):
-    # The in-app logo (pairing and About screens): the whole rounded square filling 108 x 108.
-    # Must stay a single <vector>: painterResource rejects layer-lists.
-    k = 108 / ART_SIZE
-    page = lambda p: (p[0] * RECT_SCALE + ART_X, p[1] * RECT_SCALE + ART_Y)
-    x0, y0, s, r = ART_X, ART_Y, ART_SIZE, ART_RX
-    rounded = (
-        f"M{fmt(x0 + r)},{fmt(y0)}h{fmt(s - 2 * r)}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(r)},{fmt(r)}"
-        f"v{fmt(s - 2 * r)}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(-r)},{fmt(r)}"
-        f"h{fmt(-(s - 2 * r))}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(-r)},{fmt(-r)}"
-        f"v{fmt(-(s - 2 * r))}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(r)},{fmt(-r)}Z"
-    )
-    body = [
-        f'        <path android:pathData="{rounded}">\n'
-        + gradient_xml(page(SKY_FROM), page(SKY_TO), SKY_STOPS, 12)
-        + "\n        </path>"
-    ]
-    for d in paths:
-        body.append(
-            f'        <path android:pathData="{d}">\n'
-            + gradient_xml(LAND_FROM, LAND_TO, LAND_STOPS, 12)
-            + "\n        </path>"
-        )
-    return (
-        HEADER
-        + f'    <group android:translateX="{fmt(-ART_X * k)}" android:translateY="{fmt(-ART_Y * k)}"'
-        f' android:scaleX="{fmt(k)}" android:scaleY="{fmt(k)}">\n'
-        f'        <clip-path android:pathData="{rounded}" />\n'
-        + "\n".join(body)
-        + "\n    </group>\n</vector>\n"
-    )
+
 
 
 def rounded_square():
@@ -246,7 +216,6 @@ def main():
         RES / "drawable" / "ic_launcher_foreground.xml": foreground_xml(paths, mono=False),
         RES / "drawable" / "ic_launcher_monochrome.xml": foreground_xml(paths, mono=True),
         RES / "drawable" / "ic_stat_volcano.xml": status_xml(paths),
-        RES / "drawable" / "logo.xml": logo_xml(paths),
         # Tinted with the theme's primary in Compose.
         RES / "drawable" / "logo_mark.xml": mark_xml(paths, "#FFFFFF", 108),
         # The splash shows its icon in a circle two thirds wide, as a launcher layer does.
