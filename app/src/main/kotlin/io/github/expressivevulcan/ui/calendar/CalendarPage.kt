@@ -191,6 +191,10 @@ fun CalendarPage(
         var settling: Job? = null
         var settlingTo = 0
         var takenOver = false
+        // Set while a finished slide moves the pager from a stand-in onto its day's own page, which is at rest.
+        var remapping = false
+        // The page a drag counts its steps from, which after a takeover is the one the settle was heading for.
+        var startPage = 0
         // Open while a drag is still being set up, which can wait on a settle to stop. The finger's first
         // moves queue meanwhile, or a quick reversal would be measured from after them and read as no move.
         var ready = CompletableDeferred(Unit)
@@ -219,17 +223,24 @@ fun CalendarPage(
                     holds++
                     // Only one still moving: a finished one has already put the pager on its landing page.
                     val running = settling?.takeIf { it.isActive }
+                    // One that has stopped sliding is only moving onto its day's page, which nothing on screen shows.
+                    val midSlide = running != null && !remapping
                     settling = null
                     takenOver = running != null
                     running?.cancelAndJoin()
                     takenOver = false
                     pager.stopScroll()
+                    startPage = when {
+                        midSlide -> settlingTo
+                        running != null && paging == CalendarPaging.Day -> pageOf(calendar.selected)
+                        else -> position().roundToInt()
+                    }
                     if (paging == CalendarPaging.Day) {
                         // Mid-settle, the pager is between stand-ins and the selection has already moved on, so the
                         // drag carries on around the page the settle was heading for, just as it stands on screen.
                         // Moving the pager to the day's own page now would skip the rest of the slide.
-                        val page = if (running != null) settlingTo else position().roundToInt()
-                        if (running == null) pager.scrollToPage(page)
+                        val page = startPage
+                        if (!midSlide) pager.scrollToPage(page)
                         weekDrag = page
                         standIns = listOf(-1, 1).mapNotNull { side ->
                             weekTarget(calendar.selected, side, today, range)?.let { page + side to it }
@@ -251,8 +262,8 @@ fun CalendarPage(
                         val at = position()
                         val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
                         val travel = (at - from) * pageSize
-                        // The drag's own week, as a drag that took over a settle starts between two pages.
-                        val start = weekDrag ?: from.roundToInt()
+                        // The drag's own page, as a drag that took over a settle starts between two pages.
+                        val start = startPage
                         val forward = if (travel != 0f) travel > 0 else velocity < 0
                         val moved = abs(travel) > threshold || abs(velocity) > FLING_VELOCITY
                         val next = (if (moved) start + (if (forward) 1 else -1) else start).coerceIn(0, pageCount - 1)
@@ -274,9 +285,11 @@ fun CalendarPage(
                             }
                         }
                         weekDrag = null
+                        remapping = true
                         // The page on show already holds this day, so moving under it changes nothing.
                         pager.scrollToPage(if (standIns[target] != null) pageOf(standIns.getValue(target)) else target)
                     } finally {
+                        remapping = false
                         // A drag taking over sets these again itself, and clearing them first would show the
                         // pager's own day for a frame where a week's stand-in should be.
                         if (!takenOver) {
