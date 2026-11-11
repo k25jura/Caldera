@@ -18,7 +18,6 @@ import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.unreadDot
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
@@ -39,11 +38,11 @@ fun GradeRow(grade: GradeEntity, unread: Boolean, modifier: Modifier = Modifier)
         subtitle = listOfNotNull(
             heading.joinToString(", "),
             grade.createdAt?.let { shortDate(it) },
-            grade.comment?.takeIf { it.isNotBlank() },
+            grade.comment?.takeIf { it.isNotBlank() && !it.isOnlyThePercent(grade.percent) },
         ).joinToString("\n"),
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
-                GradeText(grade.content, grade.color)
+                GradeText(grade.content, grade.color, unread = unread)
                 // Small lines under the mark: what a corrected grade was, and the percent the teacher entered.
                 listOfNotNull(
                     grade.percent?.let { stringResource(R.string.grades_percent, it) },
@@ -57,8 +56,14 @@ fun GradeRow(grade: GradeEntity, unread: Boolean, modifier: Modifier = Modifier)
                 }
             }
         },
-        modifier = modifier.unreadDot(unread).then(if (unread) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
+        modifier = modifier.then(if (unread) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
     )
+}
+
+/** VULCAN repeats a percent in the comment, which already shows under the mark. */
+internal fun String.isOnlyThePercent(percent: String?): Boolean {
+    fun bare(text: String) = text.filterNot { it.isWhitespace() || it in "()[]" }
+    return percent != null && bare(this) == bare(percent)
 }
 
 /** A behaviour row looks like a grade: heading, comment and date, with its points at the end. No dots. */

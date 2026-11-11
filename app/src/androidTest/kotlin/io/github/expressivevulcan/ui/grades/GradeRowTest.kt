@@ -1,7 +1,9 @@
 package io.github.expressivevulcan.ui.grades
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -29,7 +31,7 @@ class GradeRowTest {
         }
     }
 
-    private fun grade(percent: String?, replaced: String? = null) = GradeEntity(
+    private fun grade(percent: String?, replaced: String? = null, comment: String? = null) = GradeEntity(
         id = 1,
         periodId = 1,
         subjectId = 1,
@@ -39,7 +41,7 @@ class GradeRowTest {
         weight = 1.0,
         columnName = "Sprawdzian",
         categoryName = null,
-        comment = null,
+        comment = comment,
         teacherName = null,
         createdAt = null,
         replacedContent = replaced,
@@ -59,6 +61,20 @@ class GradeRowTest {
 
         compose.onNodeWithText(context.getString(R.string.grades_percent, "87%")).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.grades_was, "3")).assertIsDisplayed()
+    }
+
+    @Test
+    fun aCommentHoldingOnlyThePercentIsNotRepeated() {
+        show(grade("87%", comment = "87%"))
+
+        compose.onAllNodesWithText("87%", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun aCommentWithMoreThanThePercentStays() {
+        show(grade("87%", comment = "Dobra praca"))
+
+        compose.onNodeWithText("Dobra praca", substring = true).assertIsDisplayed()
     }
 
     @Test
