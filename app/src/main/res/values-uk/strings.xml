@@ -106,6 +106,8 @@
     <string name="account_picture_failed">Не вдалося використати це фото. Поточне залишається.</string>
     <string name="crop_title">Обрізати фото</string>
     <string name="crop_hint">Перетягніть і зведіть пальці, щоб умістити фото в коло</string>
+    <!-- Puts the crop circle back to the middle of the photo -->
+    <string name="crop_reset">Скинути</string>
     <string name="crop_photo_description">Фото під колом обрізання</string>
 
     <string name="settings_title">Налаштування</string>

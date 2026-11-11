@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.account
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -85,5 +86,17 @@ class CropScreenTest {
         compose.onNodeWithText(context.getString(R.string.action_save)).performClick()
 
         assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun resetPutsTheFrameBackInTheMiddle() {
+        show()
+        compose.onNodeWithText(context.getString(R.string.crop_reset)).assertIsNotEnabled()
+
+        compose.onNodeWithTag("crop_area").performTouchInput { swipeLeft() }
+        compose.onNodeWithText(context.getString(R.string.crop_reset)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_save)).performClick()
+
+        assertEquals(listOf(CropFrame(1000f, 600f, 600f)), saved)
     }
 }
