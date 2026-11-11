@@ -5,11 +5,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Stable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -44,11 +45,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +86,7 @@ import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalPageOffset
 import io.github.expressivevulcan.ui.components.LocalPageOverlay
 import io.github.expressivevulcan.ui.components.LocalTabAlpha
+import io.github.expressivevulcan.ui.components.LocalTabRise
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.format.attendanceLabel
@@ -100,6 +104,7 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -124,6 +129,7 @@ internal const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
 private const val OUTSIDE_MONTH_ALPHA = 0.38f
 private const val CIRCLE_START_SCALE = 0.6f
+private val NoMarks = DayMarks()
 private const val MAX_ROWS = 6
 private const val MAX_SLIDE = 2f
 private const val MAX_HOLIDAYS = 4
@@ -162,6 +168,7 @@ fun MorphingCalendar(
     val density = LocalDensity.current
     val hazeState = LocalPageOverlay.current.hazeState
     val tabAlpha = LocalTabAlpha.current
+    val tabRise = LocalTabRise.current
     val pageOffset = LocalPageOffset.current
     val slide = remember { Animatable(0f) }
     val weeks = monthGrid(state.shownMonth)
@@ -260,6 +267,7 @@ fun MorphingCalendar(
                 .graphicsLayer {
                     alpha = tabAlpha()
                     translationX = pageOffset() * size.width
+                    translationY = tabRise()
                 }
                 .layout { measurable, constraints ->
                     // The sheet leans out past the page margins as it lifts.
@@ -493,11 +501,12 @@ private fun gridRows(
     sides: List<Int>,
     today: LocalDate,
     range: ClosedRange<LocalDate>,
+    limit: (side: Int, month: YearMonth) -> Int,
 ): List<GridRow> {
-    // A week can sit in two months at once, and the panel on show keeps the plain key.
-    val keys = HashSet<LocalDate>()
+    // A week can sit in two months at once, so its month is part of the key. A row then keeps its key
+    // whichever side it is on, and a month swipe moves rows rather than rebuilding them.
     fun line(side: Int, month: YearMonth, row: Int, anchor: Int, days: List<LocalDate>) =
-        GridRow(if (keys.add(days.first())) days.first() else days.first() to side, side, month, row, anchor, days)
+        GridRow(month to days.first(), side, month, row, anchor, days)
     return buildList {
         (if (allRows) weeks.indices else selectedRow..selectedRow).forEach { row ->
             add(line(0, state.shownMonth, row, selectedRow, weeks[row]))
@@ -505,7 +514,7 @@ private fun gridRows(
         sides.forEach { side ->
             if (state.isOpen) {
                 monthTarget(state.shownMonth, side, range)?.let { month ->
-                    monthGrid(month).forEachIndexed { row, days -> add(line(side, month, row, 0, days)) }
+                    monthGrid(month).take(limit(side, month)).forEachIndexed { row, days -> add(line(side, month, row, 0, days)) }
                 }
             } else {
                 weekTarget(state.selected, side, today, range)?.let { day ->
@@ -518,8 +527,8 @@ private fun gridRows(
 
 /**
  * Rows sit at [morphRowY], so the selected week stays under the finger as the month opens around it.
- * While [offset] isn't 0 the neighbouring panels sit one width to each side, and only then are they composed,
- * except in an open month at rest: there they wait off screen, so a swipe doesn't build two months on its first frame.
+ * Neighbouring panels sit one width to each side. Only those on screen are composed while [offset] isn't 0, and
+ * an open month at rest has both of its neighbours waiting off screen, so a swipe never builds a month on its first frame.
  * [bleed] widens the grid past the calendar's margins while its cells stay under the weekdays.
  */
 @Composable
@@ -543,12 +552,40 @@ private fun Grid(
     val stacked by remember(offset) { derivedStateOf { abs(offset()) > 1f } }
     // Only once the opening has settled, so the opening spring doesn't build them on one of its frames.
     val restingOpen by remember { derivedStateOf { state.isOpen && state.expansion.value >= 1f && !state.expansion.isRunning } }
-    val sides = when {
-        stacked -> listOf(-2, -1, 1, 2)
-        sliding || restingOpen -> listOf(-1, 1)
-        else -> emptyList()
+    val direction by remember(offset) { derivedStateOf { offset().sign.toInt() } }
+    fun onScreen(side: Int) = side.sign == direction && (abs(side) == 1 || stacked)
+    // How many rows of each month off screen are built. An open month at rest builds its neighbours a row
+    // per frame, from the third frame on, so no single frame builds a month, and a month just left keeps
+    // its rows. Panels on screen are always whole.
+    val built = remember { mutableStateMapOf<YearMonth, Int>() }
+    LaunchedEffect(restingOpen, sliding, state.shownMonth) {
+        val shown = state.shownMonth
+        built.keys.retainAll { abs(ChronoUnit.MONTHS.between(shown, it)) <= 1 }
+        built[shown] = MAX_ROWS
+        if (!restingOpen || sliding) return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        repeat(MAX_ROWS) {
+            listOf(1, -1).forEach { side ->
+                val month = monthTarget(shown, side, range) ?: return@forEach
+                val rows = built[month] ?: 0
+                if (rows < MAX_ROWS) {
+                    withFrameNanos { }
+                    built[month] = rows + 1
+                }
+            }
+        }
     }
-    val rows = gridRows(state, weeks, selectedRow, allRows = lifted, sides, today, range)
+    val sides = listOf(-2, -1, 1, 2).filter { side -> onScreen(side) || abs(side) == 1 && restingOpen }
+    val limit = { side: Int, month: YearMonth -> if (onScreen(side) || !state.isOpen) MAX_ROWS else built[month] ?: 0 }
+    val rows = gridRows(state, weeks, selectedRow, allRows = lifted, sides, today, range, limit)
+    val locale = rememberLocale()
+    val change = stringResource(R.string.calendar_change)
+    val test = stringResource(R.string.calendar_test)
+    val words = remember(locale, change, test) { DayWords(locale, change, test) }
+    val selection = remember { DaySelection(state.selected.takeIf { pickDays }) }
+    val selectionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(state.selected, pickDays) { selection.moveTo(state.selected.takeIf { pickDays }, selectionSpec) }
     Layout(
         content = {
             rows.forEach { line ->
@@ -563,6 +600,8 @@ private fun Grid(
                     pickDays = pickDays,
                     // Without picking, the open month is still how to jump to a week.
                     tappable = pickDays || state.isOpen,
+                    words = words,
+                    selection = selection,
                     fraction = fraction,
                     onPick = onPick,
                     modifier = Modifier
@@ -624,6 +663,8 @@ private fun WeekRow(
     today: LocalDate,
     pickDays: Boolean,
     tappable: Boolean,
+    words: DayWords,
+    selection: DaySelection,
     fraction: () -> Float,
     onPick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
@@ -654,13 +695,45 @@ private fun WeekRow(
                 isToday = date == today,
                 isOutside = YearMonth.from(date) != month,
                 isInRange = date in range,
-                marks = marks[date] ?: DayMarks(),
+                marks = marks[date] ?: NoMarks,
+                words = words,
+                selection = selection,
                 fraction = fraction,
                 onClick = { onPick(date) },
                 modifier = Modifier.weight(1f),
             )
             }
         }
+    }
+}
+
+/** Resolved once per grid rather than once per day: a month swipe composes dozens of days in one frame. */
+private class DayWords(val locale: java.util.Locale, val change: String, val test: String)
+
+/**
+ * The selection's one animation, shared by every day: the new day's circle grows in as the old one's
+ * shrinks away. Days read it as they draw, so a month of them carries no animations of its own, and
+ * building one stays cheap.
+ */
+@Stable
+private class DaySelection(initial: LocalDate?) {
+    var current by mutableStateOf(initial)
+        private set
+    private var previous by mutableStateOf<LocalDate?>(null)
+    private val progress = Animatable(1f)
+
+    fun of(date: LocalDate): Float = when (date) {
+        current -> progress.value
+        previous -> 1f - progress.value
+        else -> 0f
+    }
+
+    suspend fun moveTo(date: LocalDate?, spec: AnimationSpec<Float>) {
+        if (date == current) return
+        previous = current
+        current = date
+        progress.snapTo(0f)
+        progress.animateTo(1f, spec)
     }
 }
 
@@ -673,58 +746,56 @@ private fun Day(
     isInRange: Boolean,
     pickable: Boolean,
     marks: DayMarks,
+    words: DayWords,
+    selection: DaySelection,
     fraction: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
-    val locale = rememberLocale()
-    val change = stringResource(R.string.calendar_change)
-    val test = stringResource(R.string.calendar_test)
     val fill = marks.attendance?.let { attendanceStyle(it).color }
-    val description = listOfNotNull(
-        dayDescription(date, locale),
-        marks.holiday,
-        marks.attendance?.let { attendanceLabel(it) },
-        change.takeIf { marks.hasChange },
-        test.takeIf { marks.hasTest },
-    ).joinToString(", ")
-    val target = when {
-        isSelected -> scheme.onPrimary
+    val attendance = marks.attendance?.let { attendanceLabel(it) }
+    val base = when {
         fill != null -> onAttendanceFill(fill)
         marks.holiday != null -> scheme.error
         isToday -> scheme.primary
         weekend -> scheme.onSurfaceVariant
         else -> scheme.onSurface
     }
-    val motion = MaterialTheme.motionScheme
-    val color by animateColorAsState(target, motion.defaultEffectsSpec())
+    val primary = scheme.primary
+    val onPrimary = scheme.onPrimary
+    val style = MaterialTheme.typography.bodyMedium.let { if (isSelected || isToday) it.copy(fontWeight = FontWeight.Bold) else it }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .testTag("calendar_day_$date")
             .fillMaxSize()
             .graphicsLayer { if (isOutside) alpha = lerp(1f, OUTSIDE_MONTH_ALPHA, fraction()) }
+            .drawBehind {
+                val shown = selection.of(date)
+                if (shown > 0f) {
+                    drawCircle(primary, radius = DaySize.toPx() / 2 * lerp(CIRCLE_START_SCALE, 1f, shown), alpha = shown.coerceIn(0f, 1f))
+                }
+            }
             .then(if (pickable) Modifier.clickable(enabled = isInRange, role = Role.Button, onClick = onClick) else Modifier)
+            // Built only when something reads the tree, since the full date is slow to format.
             .semantics {
-                contentDescription = description
+                contentDescription = listOfNotNull(
+                    dayDescription(date, words.locale),
+                    marks.holiday,
+                    attendance,
+                    words.change.takeIf { marks.hasChange },
+                    words.test.takeIf { marks.hasTest },
+                ).joinToString(", ")
                 selected = isSelected
             },
     ) {
-        AnimatedVisibility(
-            visible = isSelected,
-            enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = CIRCLE_START_SCALE),
-            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = CIRCLE_START_SCALE),
-        ) {
-            Box(Modifier.size(DaySize).clip(CircleShape).background(scheme.primary))
-        }
-        Text(
+        BasicText(
             text = date.dayOfMonth.toString(),
-            color = color,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected || isToday) FontWeight.Bold else null,
+            style = style,
             maxLines = 1,
+            color = { androidx.compose.ui.graphics.lerp(base, onPrimary, selection.of(date).coerceIn(0f, 1f)) },
         )
         if (!isSelected && (marks.hasChange || marks.hasTest)) {
             Row(

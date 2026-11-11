@@ -219,9 +219,11 @@ class HomeViewModel(private val container: AppContainer, private val repository:
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
+    // Built off the main thread: every month that loads rebuilds all five tabs, and on the main thread that
+    // landed in the middle of the calendar's slide as a frozen frame.
     private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
         state?.copy(shell = state.shell.withAccounts(stored, activeId))
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** Null only before the first read from Room, just after signing out, or once another account is active. */
     @OptIn(ExperimentalCoroutinesApi::class)
