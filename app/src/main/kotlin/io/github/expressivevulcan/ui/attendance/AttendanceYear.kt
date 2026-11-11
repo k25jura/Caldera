@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.PeriodEntity
@@ -167,18 +168,20 @@ fun attendanceYear(
 
 @Composable
 fun YearView(year: AttendanceYear, padding: PaddingValues, modifier: Modifier = Modifier) {
-    if (year.percent == null && year.months.isEmpty()) {
-        PageMessage(stringResource(R.string.attendance_empty), padding, modifier)
-        return
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding),
-    ) {
-        year.percent?.let { YearHero(it) }
-        if (year.months.isNotEmpty()) {
-            Totals(year.total)
-            MonthPages(year.months.asReversed())
+    Arrival(year.percent == null && year.months.isEmpty(), kind = { it }) { empty ->
+        if (empty) {
+            PageMessage(stringResource(R.string.attendance_empty), padding, modifier)
+            return@Arrival
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding),
+        ) {
+            year.percent?.let { YearHero(it) }
+            if (year.months.isNotEmpty()) {
+                Totals(year.total)
+                MonthPages(year.months.asReversed())
+            }
         }
     }
 }

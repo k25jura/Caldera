@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
@@ -97,30 +98,33 @@ private fun DayPage(
     padding: PaddingValues,
     onOpen: (LessonEntity, Rect) -> Unit,
 ) {
-    when (content) {
-        is TimetablePage.Lessons -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-            item {
-                RowGroup {
-                    content.lessons.forEachIndexed { index, lesson ->
-                        val attendance = state.attendanceFor(lesson)
-                        LessonRow(
-                            lesson = lesson,
-                            isFinished = lesson.isFinished(state.now, attendance),
-                            index = index,
-                            count = content.lessons.size,
-                            onOpen = { anchor -> onOpen(lesson, anchor) },
-                            showCheck = lesson.isComplete(attendance),
-                        )
+    // A day still loading gives way to its lessons gently, rather than the spinner snapping to rows.
+    Arrival(content, kind = { it::class }) { page ->
+        when (page) {
+            is TimetablePage.Lessons -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                item {
+                    RowGroup {
+                        page.lessons.forEachIndexed { index, lesson ->
+                            val attendance = state.attendanceFor(lesson)
+                            LessonRow(
+                                lesson = lesson,
+                                isFinished = lesson.isFinished(state.now, attendance),
+                                index = index,
+                                count = page.lessons.size,
+                                onOpen = { anchor -> onOpen(lesson, anchor) },
+                                showCheck = lesson.isComplete(attendance),
+                            )
+                        }
                     }
                 }
             }
-        }
-        is TimetablePage.Holiday -> PageMessage(content.name, padding)
-        TimetablePage.NoLessons -> PageMessage(stringResource(R.string.timetable_no_lessons), padding)
-        TimetablePage.NoChanges -> PageMessage(stringResource(R.string.timetable_no_changes), padding)
-        TimetablePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
-        TimetablePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            LoadingIndicator()
+            is TimetablePage.Holiday -> PageMessage(page.name, padding)
+            TimetablePage.NoLessons -> PageMessage(stringResource(R.string.timetable_no_lessons), padding)
+            TimetablePage.NoChanges -> PageMessage(stringResource(R.string.timetable_no_changes), padding)
+            TimetablePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
+            TimetablePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                LoadingIndicator()
+            }
         }
     }
 }

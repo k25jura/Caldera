@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
@@ -79,27 +80,29 @@ private fun WeekPage(
     padding: PaddingValues,
     onOpen: (ExamEntity, Rect) -> Unit,
 ) {
-    if (days.isEmpty()) {
-        PageMessage(stringResource(R.string.tests_empty_week), padding)
-        return
-    }
-    val list = rememberLazyListState()
-    val locale = rememberLocale()
-    LaunchedEffect(selected, days) {
-        if (selected in weekOf(monday)) headerFor(days, selected)?.let { list.animateScrollToItem(it) }
-    }
-    LazyColumn(
-        state = list,
-        contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(days, key = { it.date.toEpochDay() }) { day ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionLabel(dayDescription(day.date, locale))
-                RowGroup {
-                    day.exams.forEachIndexed { index, exam ->
-                        TestRow(exam, index, day.exams.size, onOpen)
+    Arrival(days.isEmpty(), kind = { it }) { empty ->
+        if (empty) {
+            PageMessage(stringResource(R.string.tests_empty_week), padding)
+            return@Arrival
+        }
+        val list = rememberLazyListState()
+        val locale = rememberLocale()
+        LaunchedEffect(selected, days) {
+            if (selected in weekOf(monday)) headerFor(days, selected)?.let { list.animateScrollToItem(it) }
+        }
+        LazyColumn(
+            state = list,
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(days, key = { it.date.toEpochDay() }) { day ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionLabel(dayDescription(day.date, locale))
+                    RowGroup {
+                        day.exams.forEachIndexed { index, exam ->
+                            TestRow(exam, index, day.exams.size, onOpen)
+                        }
                     }
                 }
             }

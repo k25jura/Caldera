@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.components.DropdownOption
@@ -170,55 +171,57 @@ private fun SubjectList(
     onEvent: (HomeEvent) -> Unit,
     revealRequest: Int,
 ) {
-    if (state.subjects.isEmpty() && state.behaviour == null) {
-        PageMessage(stringResource(R.string.grades_empty), padding)
-        return
-    }
-    val listState = rememberLazyListState()
-    val openIndex = when {
-        openSubject == null -> -1
-        openSubject == BEHAVIOUR_KEY -> if (state.behaviour != null) state.subjects.size else -1
-        else -> state.subjects.indexOfFirst { it.name == openSubject }
-    }
-    // The ids shown with a dot while the subject is open, though the state reports them read by then.
-    // It lives as long as the subject stays open, so a rotation or another tab does not drop them.
-    var held by rememberSaveable(openSubject) { mutableStateOf(emptyList<Int>()) }
-    var scrolledTo by rememberSaveable { mutableStateOf<String?>(null) }
-    var revealSeen by rememberSaveable { mutableIntStateOf(revealRequest) }
-    // Waits for the row to exist, because Today can ask for a subject before the term's grades have loaded.
-    // Once per opening, so coming back to the list keeps the position the pupil scrolled to.
-    // A new reveal request counts as a new opening, so a subject that is already open scrolls into view again.
-    LaunchedEffect(openSubject, openIndex >= 0, revealRequest) {
-        if (openSubject == null || revealRequest != revealSeen) scrolledTo = null
-        revealSeen = revealRequest
-        if (openIndex >= 0 && scrolledTo != openSubject) {
-            scrolledTo = openSubject
-            if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
-            listState.followExpansion(openIndex)
+    Arrival(state.subjects.isEmpty() && state.behaviour == null, kind = { it }) { empty ->
+        if (empty) {
+            PageMessage(stringResource(R.string.grades_empty), padding)
+            return@Arrival
         }
-    }
-    fun toggle(key: String) = onOpenSubject(if (openSubject == key) null else key)
+        val listState = rememberLazyListState()
+        val openIndex = when {
+            openSubject == null -> -1
+            openSubject == BEHAVIOUR_KEY -> if (state.behaviour != null) state.subjects.size else -1
+            else -> state.subjects.indexOfFirst { it.name == openSubject }
+        }
+        // The ids shown with a dot while the subject is open, though the state reports them read by then.
+        // It lives as long as the subject stays open, so a rotation or another tab does not drop them.
+        var held by rememberSaveable(openSubject) { mutableStateOf(emptyList<Int>()) }
+        var scrolledTo by rememberSaveable { mutableStateOf<String?>(null) }
+        var revealSeen by rememberSaveable { mutableIntStateOf(revealRequest) }
+        // Waits for the row to exist, because Today can ask for a subject before the term's grades have loaded.
+        // Once per opening, so coming back to the list keeps the position the pupil scrolled to.
+        // A new reveal request counts as a new opening, so a subject that is already open scrolls into view again.
+        LaunchedEffect(openSubject, openIndex >= 0, revealRequest) {
+            if (openSubject == null || revealRequest != revealSeen) scrolledTo = null
+            revealSeen = revealRequest
+            if (openIndex >= 0 && scrolledTo != openSubject) {
+                scrolledTo = openSubject
+                if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
+                listState.followExpansion(openIndex)
+            }
+        }
+        fun toggle(key: String) = onOpenSubject(if (openSubject == key) null else key)
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
-            SubjectItem(
-                subject = subject,
-                position = subjectPosition(index, state.subjects.size, openIndex),
-                open = openSubject == subject.name,
-                held = held.toSet(),
-                onHold = { held = (held + it).distinct() },
-                onToggle = { toggle(subject.name) },
-                onEvent = onEvent,
-            )
-        }
-        state.behaviour?.let { behaviour ->
-            item(key = BEHAVIOUR_KEY) {
-                BehaviourItem(behaviour, open = openSubject == BEHAVIOUR_KEY, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp))
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
+                SubjectItem(
+                    subject = subject,
+                    position = subjectPosition(index, state.subjects.size, openIndex),
+                    open = openSubject == subject.name,
+                    held = held.toSet(),
+                    onHold = { held = (held + it).distinct() },
+                    onToggle = { toggle(subject.name) },
+                    onEvent = onEvent,
+                )
+            }
+            state.behaviour?.let { behaviour ->
+                item(key = BEHAVIOUR_KEY) {
+                    BehaviourItem(behaviour, open = openSubject == BEHAVIOUR_KEY, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp))
+                }
             }
         }
     }

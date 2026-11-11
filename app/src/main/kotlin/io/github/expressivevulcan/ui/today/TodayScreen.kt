@@ -1,5 +1,10 @@
 package io.github.expressivevulcan.ui.today
 
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
@@ -141,7 +146,12 @@ fun TodayScreen(
             modifier = Modifier.scrollable(rememberScrollableState { 0f }, Orientation.Vertical),
         ) {
             Hero(state, Modifier.padding(sides))
-            if (chips.isNotEmpty()) {
+            // Opens its height as it fades in, so the list below makes room rather than jumping.
+            AnimatedVisibility(
+                visible = chips.isNotEmpty(),
+                enter = fadeIn(AppSpring.tab()) + expandVertically(AppSpring.view(), expandFrom = Alignment.Top),
+                exit = fadeOut(AppSpring.stackFade()) + shrinkVertically(AppSpring.view(), shrinkTowards = Alignment.Top),
+            ) {
                 ChipRow(state, chips, chip, sides, onSelect = { tapped = it })
             }
         }
