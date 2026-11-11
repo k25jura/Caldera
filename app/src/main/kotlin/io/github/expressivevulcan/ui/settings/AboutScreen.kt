@@ -1,6 +1,5 @@
 package io.github.expressivevulcan.ui.settings
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +40,12 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 ) {
-                    Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(88.dp))
+                    Icon(
+                        painterResource(R.drawable.logo_mark),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(88.dp),
+                    )
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
                     Text(
                         text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),

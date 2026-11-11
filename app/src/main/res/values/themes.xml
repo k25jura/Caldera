@@ -7,7 +7,38 @@
 
     <style name="Theme.ExpressiveVulcan.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/launch_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <!-- Matches the default settings. MainActivity picks a variant below for later launches. -->
+        <item name="splashMarkColor">@color/splash_mark_wallpaper</item>
         <item name="postSplashScreenTheme">@style/Theme.ExpressiveVulcan</item>
+    </style>
+
+    <!-- One per colour setting, for SplashScreen.setSplashScreenTheme on Android 13 and later. -->
+    <style name="Theme.ExpressiveVulcan.Splash.Wallpaper">
+        <item name="splashMarkColor">@color/splash_mark_wallpaper</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.VulcanBlue">
+        <item name="splashMarkColor">@color/splash_mark_vulcanblue</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Violet">
+        <item name="splashMarkColor">@color/splash_mark_violet</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Red">
+        <item name="splashMarkColor">@color/splash_mark_red</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Orange">
+        <item name="splashMarkColor">@color/splash_mark_orange</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Gold">
+        <item name="splashMarkColor">@color/splash_mark_gold</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Green">
+        <item name="splashMarkColor">@color/splash_mark_green</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Teal">
+        <item name="splashMarkColor">@color/splash_mark_teal</item>
+    </style>
+    <style name="Theme.ExpressiveVulcan.Splash.Pink">
+        <item name="splashMarkColor">@color/splash_mark_pink</item>
     </style>
 </resources>

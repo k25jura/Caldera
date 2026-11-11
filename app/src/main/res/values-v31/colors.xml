@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The wallpaper's primary, as dynamicLightColorScheme picks it. -->
+    <color name="splash_mark_wallpaper">@android:color/system_accent1_600</color>
+</resources>

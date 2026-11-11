@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The volcano's colour on the splash screen, set by each splash theme. -->
+    <attr name="splashMarkColor" format="color" />
+</resources>

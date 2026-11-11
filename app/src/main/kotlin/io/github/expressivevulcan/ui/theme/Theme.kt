@@ -102,6 +102,7 @@ fun ExpressiveVulcanTheme(
     wallpaperColors: Boolean,
     languageTag: String,
     accent: AccentColor = AccentColor.VulcanBlue,
+    systemBarsKey: Any? = null,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -113,7 +114,7 @@ fun ExpressiveVulcanTheme(
     val activity = LocalActivity.current as? ComponentActivity
 
     // The chosen theme can differ from the system's, and the bar icons have to follow the app's.
-    DisposableEffect(activity, darkTheme) {
+    DisposableEffect(activity, darkTheme, systemBarsKey) {
         val barStyle = if (darkTheme) {
             SystemBarStyle.dark(Color.Transparent.toArgb())
         } else {

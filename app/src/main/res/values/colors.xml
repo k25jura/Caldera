@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launch_background">#FBF8FF</color>
+    <!-- The splash volcano: each accent's primary, as ui/theme/AccentColors.kt makes it. -->
+    <color name="splash_mark_vulcanblue">#0026CA</color>
+    <color name="splash_mark_violet">#65558F</color>
+    <color name="splash_mark_red">#904A45</color>
+    <color name="splash_mark_orange">#8F4C33</color>
+    <color name="splash_mark_gold">#79590C</color>
+    <color name="splash_mark_green">#3C6939</color>
+    <color name="splash_mark_teal">#006B5E</color>
+    <color name="splash_mark_pink">#8E4958</color>
+    <!-- Wallpaper colours need Android 12; before that the splash falls back to VULCAN blue. -->
+    <color name="splash_mark_wallpaper">#0026CA</color>
 </resources>

@@ -1,8 +1,8 @@
-"""Builds the app icon and the README logo from the Inkscape artwork.
+"""Builds the app icon, the logos and the README logo from the Inkscape artwork.
 
-Usage: python tools/make_icon.py path/to/vulcan.svg
+Usage: python tools/make_icon.py path/to/caldera/vulcan.svg
 
-The artwork is a rounded square (rect1, masked by mask38) with a gradient sky and a light volcano
+The artwork's "new-bg" layer (group g37-6) is a rounded square with a gradient sky and a light volcano
 drawn in page coordinates. This script keeps the paths as they are and places them with group
 transforms, so the drawables stay in step with the source file.
 """
@@ -30,9 +30,15 @@ LAND_STOPS = [("0", "#F2F2F2"), ("1", "#DFE6EB")]
 LAND_FROM, LAND_TO = (158.05127, 236.89455), (60.726318, 81.142059)  # page units
 
 
+ART_GROUP = "g37-6"
+
+
 def volcano_paths(svg_path):
     tree = ET.parse(svg_path)
-    paths = [p.get("d") for p in tree.iter(SVG + "path")]
+    group = next((g for g in tree.iter(SVG + "g") if g.get("id") == ART_GROUP), None)
+    if group is None:
+        sys.exit(f"no group {ART_GROUP} in {svg_path}")
+    paths = [p.get("d") for p in group.iter(SVG + "path")]
     if len(paths) != 5:
         sys.exit(f"expected 5 volcano paths, found {len(paths)}")
     return [re.sub(r"\s+", " ", d).strip() for d in paths]
@@ -175,6 +181,32 @@ def logo_xml(paths):
     )
 
 
+def rounded_square():
+    x0, y0, s, r = ART_X, ART_Y, ART_SIZE, ART_RX
+    return (
+        f"M{fmt(x0 + r)},{fmt(y0)}h{fmt(s - 2 * r)}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(r)},{fmt(r)}"
+        f"v{fmt(s - 2 * r)}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(-r)},{fmt(r)}"
+        f"h{fmt(-(s - 2 * r))}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(-r)},{fmt(-r)}"
+        f"v{fmt(-(s - 2 * r))}a{fmt(r)},{fmt(r)} 0,0 1,{fmt(r)},{fmt(-r)}Z"
+    )
+
+
+def mark_xml(paths, fill, span):
+    # The volcano alone, in one colour, cut by the artwork's rounded square like vulcan-icon-nobg.
+    # span is how many of the 108 dp the art square covers, centred.
+    k = span / ART_SIZE
+    off = (108 - span) / 2
+    body = [f'        <path android:fillColor="{fill}" android:pathData="{d}" />' for d in paths]
+    return (
+        HEADER
+        + f'    <group android:translateX="{fmt(off - ART_X * k)}" android:translateY="{fmt(off - ART_Y * k)}"'
+        f' android:scaleX="{fmt(k)}" android:scaleY="{fmt(k)}">\n'
+        f'        <clip-path android:pathData="{rounded_square()}" />\n'
+        + "\n".join(body)
+        + "\n    </group>\n</vector>\n"
+    )
+
+
 def logo_svg(paths):
     # The README logo: the art square on its own, rounded as in the artwork.
     stops = lambda s: "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in s)
@@ -196,7 +228,7 @@ def logo_svg(paths):
     shapes = "\n    ".join(f'<path fill="url(#land)" d="{d}"/>' for d in paths)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{ART_X} {ART_Y} {ART_SIZE} {ART_SIZE}"'
-        ' role="img" aria-label="ExpressiveVulcan">\n'
+        ' role="img" aria-label="Caldera">\n'
         f"  <defs>{sky}{land}{clip}</defs>\n"
         '  <g clip-path="url(#square)">\n'
         f'    <rect x="{ART_X}" y="{ART_Y}" width="{ART_SIZE}" height="{ART_SIZE}" fill="url(#sky)"/>\n'
@@ -215,6 +247,10 @@ def main():
         RES / "drawable" / "ic_launcher_monochrome.xml": foreground_xml(paths, mono=True),
         RES / "drawable" / "ic_stat_volcano.xml": status_xml(paths),
         RES / "drawable" / "logo.xml": logo_xml(paths),
+        # Tinted with the theme's primary in Compose.
+        RES / "drawable" / "logo_mark.xml": mark_xml(paths, "#FFFFFF", 108),
+        # The splash shows its icon in a circle two thirds wide, as a launcher layer does.
+        RES / "drawable" / "ic_splash_mark.xml": mark_xml(paths, "?attr/splashMarkColor", LAYER_ART),
         ROOT / "assets" / "logo.svg": logo_svg(paths),
     }
     for path, text in out.items():

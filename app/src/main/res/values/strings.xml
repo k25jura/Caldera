@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">ExpressiveVulcan</string>
+    <string name="app_name" translatable="false">Caldera</string>
 
     <string name="pairing_title">Connect your register</string>
     <string name="pairing_hint">In the web register, open Uczeń, then Dostęp mobilny, and generate a new token.</string>

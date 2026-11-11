@@ -1,6 +1,6 @@
-<img src="assets/logo.svg" width="96" alt="ExpressiveVulcan logo">
+<img src="assets/logo.svg" width="96" alt="Caldera logo">
 
-# ExpressiveVulcan
+# Caldera
 
 A lightweight, personal Android client for Dzienniczek VULCAN, built with Kotlin, Jetpack Compose and
 an offline-first Room database. It is unofficial and not affiliated with VULCAN.
