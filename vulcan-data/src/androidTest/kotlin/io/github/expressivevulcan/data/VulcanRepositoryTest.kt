@@ -15,6 +15,8 @@ import io.github.expressivevulcan.hebe.HebeMalformedResponseException
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteDistribution
 import io.github.expressivevulcan.hebe.RemoteExam
@@ -31,6 +33,7 @@ import io.github.expressivevulcan.hebe.RemoteSubstitution
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -96,7 +99,7 @@ class VulcanRepositoryTest {
         RemoteAttendance(id = id, date = date, presenceType = RemotePresenceType(absence = true))
 
     private suspend fun paired() {
-        repository.pair("3S1ABCD", "123456", "powiat")
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
     }
 
     private suspend fun status(domain: SyncDomain) =
@@ -365,16 +368,6 @@ class VulcanRepositoryTest {
     }
 
     @Test
-    fun aFailedPairingStoresNothing() = runBlocking {
-        remote.accountsAnswer = { emptyList() }
-
-        val error = runCatching { paired() }.exceptionOrNull()
-
-        assertTrue(error is NoAccountsException)
-        assertNull(repository.account.first())
-    }
-
-    @Test
     fun sampleDataFillsEveryDomainWithoutTouchingTheNetwork() = runBlocking {
         repository.loadSampleData()
         repository.sync()
@@ -424,6 +417,8 @@ class VulcanRepositoryTest {
         remote.termSummariesAnswer = { listOf(RemoteTermSummary(it.id, it.id, maths, entry1 = "5")) }
         remote.subjectAveragesAnswer = { listOf(RemoteSubjectAverage(it.id, it.id, maths, "4,50")) }
         remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10)) }
+        remote.schoolInfoAnswer = { listOf(RemoteSchoolInfo(id = 5, topic = "Zebranie", content = "W piątek")) }
+        remote.teachersAnswer = { listOf(RemoteTeacher(id = 3, displayName = "Nowak Anna [AN]")) }
         remote.examsAnswer = { listOf(exam) }
         remote.vacationsAnswer = { listOf(holiday) }
         remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
@@ -467,6 +462,8 @@ class VulcanRepositoryTest {
             SyncDomain.TermGrades to ("term_summary" to { termSummariesAnswer = { offline() } }),
             SyncDomain.Behaviour to ("behaviour_grade" to { notesAnswer = { offline() } }),
             SyncDomain.AttendanceStats to ("presence_month" to { presenceMonthsAnswer = { offline() } }),
+            SyncDomain.SchoolInfo to ("school_info" to { schoolInfoAnswer = { offline() } }),
+            SyncDomain.Teachers to ("teacher" to { teachersAnswer = { offline() } }),
             SyncDomain.Exams to ("exam" to { examsAnswer = { offline() } }),
             SyncDomain.LuckyNumber to ("lucky_number" to { luckyNumberAnswer = { offline() } }),
             SyncDomain.DaysOff to ("day_off" to { vacationsAnswer = { offline() } }),
@@ -495,6 +492,47 @@ class VulcanRepositoryTest {
 
         assertEquals(1, repository.exams.first().size)
         assertEquals(SyncFailure.Network, status(SyncDomain.Exams).failure)
+    }
+
+    @Test
+    fun failedSchoolInfoKeepsRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+        assertEquals(listOf(5), db.schoolInfoDao().observeAll().first().map { it.id })
+
+        remote.schoolInfoAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(listOf(5), db.schoolInfoDao().observeAll().first().map { it.id })
+        assertEquals(SyncFailure.Network, status(SyncDomain.SchoolInfo).failure)
+    }
+
+    @Test
+    fun failedTeachersKeepRows() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+        assertEquals(listOf(3), repository.teachers.first().map { it.id })
+
+        remote.teachersAnswer = { offline() }
+        repository.sync()
+
+        assertEquals(listOf(3), repository.teachers.first().map { it.id })
+        assertEquals(SyncFailure.Network, status(SyncDomain.Teachers).failure)
+    }
+
+    @Test
+    fun anEmptySchoolInfoAnswerReplacesWithNone() = runBlocking {
+        answerEverything()
+        paired()
+        repository.sync()
+
+        remote.schoolInfoAnswer = { emptyList() }
+        repository.sync()
+
+        assertEquals(0, repository.schoolInfo.first().size)
+        assertNull(status(SyncDomain.SchoolInfo).failure)
     }
 
     @Test
@@ -924,5 +962,171 @@ class VulcanRepositoryTest {
         repository.signOut()
 
         assertEquals(emptySet<Int>(), repository.readGrades.first())
+    }
+
+    @Test
+    fun signOutCanKeepTheKey() = runBlocking {
+        paired()
+
+        repository.signOut(forgetKey = false)
+
+        assertNull(repository.account.first())
+        assertEquals(0, remote.forgetCalls)
+    }
+
+    @Test
+    fun closedRepositoryIgnoresSync() = runBlocking {
+        paired()
+        repository.close()
+        val gradesBefore = remote.gradesCalls
+        val timetableBefore = remote.timetableCalls
+
+        repository.sync()
+        val loaded = repository.ensureMonth(YearMonth.from(today))
+
+        assertTrue(loaded)
+        assertEquals(gradesBefore, remote.gradesCalls)
+        assertEquals(timetableBefore, remote.timetableCalls)
+        assertFalse(repository.isSyncing.value)
+    }
+
+    @Test
+    fun closeWaitsForARunningSync() = runBlocking {
+        paired()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            started.complete(Unit)
+            release.await()
+            emptyList()
+        }
+        val syncing = async { repository.sync() }
+        started.await()
+
+        val closing = async { repository.close() }
+        kotlinx.coroutines.yield()
+        assertFalse(closing.isCompleted)
+
+        release.complete(Unit)
+        closing.await()
+        syncing.await()
+    }
+
+    @Test
+    fun pairedWithWritesAccountAndPeriods() = runBlocking {
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
+
+        val account = repository.account.first()!!
+        assertEquals(777, account.pupilId)
+        assertEquals("https://rest.example/powiat", account.tenantUrl)
+        assertFalse(account.isSample)
+        assertEquals(41, repository.currentPeriod.first()?.id)
+        assertEquals(listOf(40, 41), repository.periods.first().map { it.id }.sorted())
+        assertEquals(0, remote.registerCalls)
+    }
+
+    @Test
+    fun callsQueuedBehindCloseDoNothing() = runBlocking {
+        paired()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            started.complete(Unit)
+            release.await()
+            emptyList()
+        }
+        val running = async { repository.sync() }
+        started.await()
+        val closing = async { repository.close() }
+        kotlinx.coroutines.yield()
+        // A month far from today, so only a month load could ask the server for it.
+        val month = async { repository.ensureMonth(YearMonth.of(2020, 1)) }
+        val signingOut = async { repository.signOut() }
+        kotlinx.coroutines.yield()
+
+        release.complete(Unit)
+        running.await()
+        closing.await()
+        month.await()
+        signingOut.await()
+
+        // The running sync still finishes its own timetable call; the queued month load must add none.
+        assertTrue(remote.lastTimetableRange?.first?.year != 2020)
+        assertEquals(0, remote.forgetCalls)
+        assertNotNull(repository.account.first())
+    }
+
+    @Test
+    fun signOutAfterCloseKeepsTheKeyAndTheRows() = runBlocking {
+        paired()
+        repository.close()
+
+        repository.signOut()
+
+        assertEquals(0, remote.forgetCalls)
+        assertNotNull(repository.account.first())
+    }
+
+    @Test
+    fun markGradesReadAfterCloseWritesNothing() = runBlocking {
+        repository.close()
+
+        repository.markGradesRead(listOf(1, 2))
+
+        assertEquals(emptySet<Int>(), repository.readGrades.first())
+    }
+
+    @Test
+    fun pairedWithAfterCloseThrows() = runBlocking {
+        repository.close()
+
+        try {
+            repository.pairedWith(remote.account, "https://rest.example/powiat")
+            org.junit.Assert.fail("pairedWith on a closed repository must throw")
+        } catch (_: IllegalStateException) {
+        }
+
+        assertNull(repository.account.first())
+    }
+
+    @Test
+    fun aSecondCallerIsToldItWasDropped() = runBlocking {
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        remote.accountsAnswer = {
+            entered.complete(Unit)
+            gate.await()
+            listOf(remote.account)
+        }
+        val running = async(Dispatchers.IO) { repository.syncWithOutcome() }
+        entered.await()
+
+        assertEquals(SyncOutcome.Dropped, repository.syncWithOutcome())
+
+        gate.complete(Unit)
+        assertEquals(SyncOutcome.Finished, running.await())
+    }
+
+    @Test
+    fun aClosedRepositoryIsSkipped() = runBlocking {
+        repository.close()
+
+        assertEquals(SyncOutcome.Skipped, repository.syncWithOutcome())
+    }
+
+    @Test
+    fun sampleDataIsSkipped() = runBlocking {
+        repository.loadSampleData()
+
+        assertEquals(SyncOutcome.Skipped, repository.syncWithOutcome())
+    }
+
+    @Test
+    fun anUnpairedDeviceIsReported() = runBlocking {
+        repository.pairedWith(remote.account, "https://rest.example/powiat")
+        remote.accountsAnswer = { throw HebeApiException(HebeApiException.Reason.CertificateNotFound.codes.first(), "gone") }
+
+        assertEquals(SyncOutcome.NotPaired, repository.syncWithOutcome())
     }
 }

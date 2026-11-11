@@ -26,10 +26,10 @@ import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
+import io.github.expressivevulcan.ui.components.FloatingViewSwitch
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
-import io.github.expressivevulcan.ui.components.ViewSwitchRoom
 import io.github.expressivevulcan.ui.details.LessonSheet
 import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
@@ -49,7 +49,17 @@ fun TimetableScreen(
     val end = contentPadding.calculateEndPadding(direction)
     val top = contentPadding.calculateTopPadding()
 
-    Box(modifier.fillMaxSize()) {
+    FloatingViewSwitch(
+        switch = {
+            ViewSwitch(
+                options = listOf(stringResource(R.string.timetable_view_lessons), stringResource(R.string.timetable_view_changes)),
+                selected = view,
+                onSelect = { view = it },
+                modifier = Modifier.padding(start = start, end = end, top = top),
+            )
+        },
+        modifier = modifier.fillMaxSize(),
+    ) { belowSwitch ->
         CalendarPage(
             calendar = rememberCalendarState(state.initialDate),
             paging = CalendarPaging.Day,
@@ -60,7 +70,7 @@ fun TimetableScreen(
             contentPadding = PaddingValues(
                 start = start,
                 end = end,
-                top = top + ViewSwitchRoom,
+                top = belowSwitch,
                 bottom = contentPadding.calculateBottomPadding(),
             ),
             onMonthShown = onMonthShown,
@@ -76,12 +86,6 @@ fun TimetableScreen(
                 )
             }
         }
-        ViewSwitch(
-            options = listOf(stringResource(R.string.timetable_view_lessons), stringResource(R.string.timetable_view_changes)),
-            selected = view,
-            onSelect = { view = it },
-            modifier = Modifier.padding(start = start, end = end, top = top),
-        )
     }
     open?.let { LessonSheet(it.details, it.anchor, onDismiss = { open = null }) }
 }

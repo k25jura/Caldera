@@ -2,6 +2,7 @@ package io.github.expressivevulcan.data
 
 import io.github.expressivevulcan.data.db.AccountEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.SyncFailure
 import io.github.expressivevulcan.data.db.VulcanDatabase
@@ -18,6 +19,15 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 
+private const val ATTENDANCE_FALLBACK_DAYS = 60L
+
+/** The term a sync treats as this one: VULCAN's choice, else the latest it listed. */
+internal fun List<PeriodEntity>.current(): PeriodEntity? = firstOrNull { it.isCurrent } ?: lastOrNull()
+
+/** The first day a sync loads attendance for. */
+internal fun attendanceStart(term: PeriodEntity?, today: LocalDate): LocalDate =
+    minOf(term?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS), today)
+
 /**
  * Fetches each domain on its own, so one failing leaves the others and its own cached rows alone.
  * The caller holds the repository's sync lock.
@@ -28,6 +38,7 @@ internal class AccountSync(
     private val clock: Clock,
     private val backoff: List<Long>,
     private val wait: suspend (Long) -> Unit,
+    private val onAccountRefreshed: suspend (AccountEntity) -> Unit,
 ) {
 
     private val accountDao = database.accountDao()
@@ -41,6 +52,8 @@ internal class AccountSync(
     private val luckyNumberDao = database.luckyNumberDao()
     private val dayOffDao = database.dayOffDao()
     private val presenceMonthDao = database.presenceMonthDao()
+    private val schoolInfoDao = database.schoolInfoDao()
+    private val teacherDao = database.teacherDao()
 
     /** Set once a run has exhausted its retries on the network, so the rest fail fast. */
     private var networkDown = false
@@ -49,8 +62,10 @@ internal class AccountSync(
         networkDown = false
         val account = refreshedAccount(cached) ?: return
         val today = LocalDate.now(clock)
-        val terms = accountDao.periods().map { it.toRemote() }
-        val current = terms.firstOrNull { it.current } ?: terms.lastOrNull()
+        val periods = accountDao.periods()
+        val terms = periods.map { it.toRemote() }
+        val currentPeriod = periods.current()
+        val current = currentPeriod?.toRemote()
         val older = terms.filter { it != current }
         val (startOfYear, endOfYear) = schoolYear(account, terms, today)
 
@@ -87,8 +102,7 @@ internal class AccountSync(
             lessonDao.replaceBetween(monday, sunday, lessons(account, monday, sunday))
         }
         syncDomain(SyncDomain.Attendance) {
-            val start = current?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS)
-            val from = minOf(start, today)
+            val from = attendanceStart(currentPeriod, today)
             val rows = remote.attendance(account, from, today).toAttendanceEntities()
             attendanceDao.replaceBetween(from, today, rows)
         }
@@ -99,6 +113,16 @@ internal class AccountSync(
         )
         syncDomain(SyncDomain.Exams) {
             examDao.replaceAll(remote.exams(account, startOfYear, endOfYear).toExamEntities())
+        }
+        // School-wide text, so a successful answer with no rows really does mean none.
+        syncDomain(SyncDomain.SchoolInfo) {
+            schoolInfoDao.replaceAll(remote.schoolInfo(account).toSchoolInfoEntities())
+        }
+        // School-wide names. An empty answer replaces the cache, as with school information.
+        if (current != null) {
+            syncDomain(SyncDomain.Teachers) {
+                teacherDao.replaceAll(remote.teachers(account, current).toTeacherEntities())
+            }
         }
         // Only missing when the first account refresh after an upgrade failed; the next one fills it.
         if (account.constituentUnit != null) {
@@ -163,7 +187,9 @@ internal class AccountSync(
         }
         if (fresh == null) return cached.toRemote(accountDao.periods())
 
-        accountDao.update(fresh.toEntity(cached.tenantUrl), fresh.toPeriodEntities())
+        val entity = fresh.toEntity(cached.tenantUrl)
+        accountDao.update(entity, fresh.toPeriodEntities())
+        onAccountRefreshed(entity)
         return fresh
     }
 
@@ -236,7 +262,6 @@ internal class AccountSync(
     private companion object {
         // Four weeks, so Today can still find the next lesson from inside a two-week break.
         const val TIMETABLE_DAYS = 28L
-        const val ATTENDANCE_FALLBACK_DAYS = 60L
         const val YEAR_FALLBACK_MONTHS = 6L
         const val HTTP_SERVER_ERROR = 500
         const val HTTP_TOO_MANY = 429

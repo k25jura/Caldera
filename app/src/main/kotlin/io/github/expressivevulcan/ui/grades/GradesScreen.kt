@@ -63,9 +63,9 @@ import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
+import io.github.expressivevulcan.ui.components.ViewSwitchGap
 import io.github.expressivevulcan.ui.components.bottomCorner
 import io.github.expressivevulcan.ui.components.topCorner
-import io.github.expressivevulcan.ui.components.unreadDotBeyondEnd
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -106,7 +106,7 @@ fun GradesScreen(
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
-    val listPadding = PaddingValues(start = start, end = end, top = 8.dp, bottom = contentPadding.calculateBottomPadding())
+    val listPadding = PaddingValues(start = start, end = end, bottom = contentPadding.calculateBottomPadding())
 
     Column(modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
         Column(Modifier.padding(start = start, end = end)) {
@@ -118,7 +118,8 @@ fun GradesScreen(
                 onSelect = { view = it },
             )
         }
-        ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f)) { shown ->
+        // The gap goes above the views' clip, not into the lists, or a scrolled list would touch the switch.
+        ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f).padding(top = ViewSwitchGap)) { shown ->
             if (shown == 0) {
                 SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent, revealRequest)
             } else {
@@ -391,7 +392,8 @@ private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modif
                     it.content,
                     it.color,
                     small = true,
-                    modifier = Modifier.unreadDotBeyondEnd(dot).then(if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier),
+                    unread = dot,
+                    modifier = if (dot) Modifier.testTag(UNREAD_GRADE_TAG) else Modifier,
                 )
             }
         }.map { it.measure(free) }

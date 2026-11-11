@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.home
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -26,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,14 +40,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
 import io.github.expressivevulcan.ui.components.FloatingNavPill
@@ -54,11 +64,12 @@ import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalTabAlpha
 import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
+import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.pageContentPadding
-import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.grades.GradesScreen
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.syncFailureText
@@ -66,7 +77,7 @@ import io.github.expressivevulcan.ui.tests.TestsScreen
 import io.github.expressivevulcan.ui.timetable.TimetableScreen
 import io.github.expressivevulcan.ui.today.TodayScreen
 
-private enum class HomeTab(
+enum class HomeTab(
     @StringRes val title: Int,
     val icon: Int,
     val selectedIcon: Int,
@@ -87,11 +98,25 @@ fun HomeShell(
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddAccount: () -> Unit = {},
+    onOpenTeachers: () -> Unit = {},
+    onOpenSchoolInfo: () -> Unit = {},
+    openTab: HomeTab? = null,
+    openSubjectRequest: String? = null,
+    onTabOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
-    // Raised on each tap of a Today grade, so Grades shows the subject even when it is already open.
+    // Raised on each tap of a Today grade or a grades notification, so Grades shows the subject even when it is already open.
     var revealRequest by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openTab, openSubjectRequest) {
+        if (openTab != null) {
+            tab = openTab
+            openSubject = openSubjectRequest
+            if (openSubjectRequest != null) revealRequest++
+            onTabOpened()
+        }
+    }
     val hazeState = rememberHazeState()
     val tabStates = rememberSaveableStateHolder()
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
@@ -99,6 +124,8 @@ fun HomeShell(
     val (extraTabs, pillTabs) = HomeTab.entries.partition { it.isExtra }
     var moreOpen by remember { mutableStateOf(false) }
     var moreAnchor by remember { mutableStateOf(Rect.Zero) }
+    var switcherOpen by remember { mutableStateOf(false) }
+    var switcherAnchor by remember { mutableStateOf(Rect.Zero) }
 
     val locale = rememberLocale()
     // Today is headed by the date, with the name of a day off under it.
@@ -117,6 +144,10 @@ fun HomeShell(
                 banner = banner,
                 hazeState = hazeState,
                 onOpenAccount = onOpenAccount,
+                onOpenSwitcher = { bounds ->
+                    switcherAnchor = bounds
+                    switcherOpen = true
+                },
                 onRefresh = { onEvent(HomeEvent.Refresh) },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
@@ -146,11 +177,26 @@ fun HomeShell(
                 )
             }
             GlassMenu(
+                expanded = switcherOpen,
+                anchor = switcherAnchor,
+                onDismiss = { switcherOpen = false },
+                items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount),
+                // The avatar sits at the start of the page, so the menu grows from there.
+                fromStart = true,
+            )
+            GlassMenu(
                 expanded = moreOpen,
                 anchor = moreAnchor,
                 onDismiss = { moreOpen = false },
-                items = extraTabs.map { page ->
-                    GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page })
+                items = buildList {
+                    extraTabs.forEach { page ->
+                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page }))
+                    }
+                    add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
+                    // With no rows the page would only be empty.
+                    if (state.shell.school.hasInfo) {
+                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, onClick = onOpenSchoolInfo))
+                    }
                 },
             )
         },
@@ -162,11 +208,19 @@ fun HomeShell(
             onRefresh = { onEvent(HomeEvent.Refresh) },
             state = refreshState,
             indicator = {
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = refreshState,
-                    isRefreshing = state.shell.isSyncing,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 60.dp),
-                )
+                // In the overlay and raised, because the calendar floats there above the page and would cover it.
+                PageOverlaySlot {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = state.shell.isSyncing,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(1f)
+                            .statusBarsPadding()
+                            .padding(top = 60.dp)
+                            .testTag("refresh_indicator"),
+                    )
+                }
             },
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -222,6 +276,7 @@ private fun HomeTopBar(
     banner: String?,
     hazeState: HazeState,
     onOpenAccount: () -> Unit,
+    onOpenSwitcher: (Rect) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -231,7 +286,17 @@ private fun HomeTopBar(
         modifier = modifier.statusBarsPadding().padding(horizontal = ScreenMargin, vertical = 8.dp).fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            AvatarButton(shell.initials, stringResource(R.string.action_open_account), onOpenAccount)
+            var avatarBounds by remember { mutableStateOf(Rect.Zero) }
+            val active = shell.accounts.firstOrNull { it.id == shell.activeAccountId }
+            AvatarButton(
+                initials = shell.initials,
+                picturePath = active?.picturePath,
+                contentDescription = stringResource(R.string.action_open_account),
+                onClick = onOpenAccount,
+                onLongClick = { onOpenSwitcher(avatarBounds) },
+                longClickLabel = stringResource(R.string.action_switch_account),
+                modifier = Modifier.testTag("avatar_button").onGloballyPositioned { avatarBounds = it.boundsInRoot() },
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 Text(
                     text = title,
@@ -273,3 +338,32 @@ private fun HomeTopBar(
         }
     }
 }
+
+/** The accounts, each with its avatar and a tick on the active one, then Add account, a line and the account page. Sample data can't add. */
+@Composable
+private fun switcherItems(
+    shell: ShellUiState,
+    onEvent: (HomeEvent) -> Unit,
+    onOpenAccount: () -> Unit,
+    onAddAccount: () -> Unit,
+): List<GlassMenuItem> = buildList {
+    shell.accounts.forEach { chip ->
+        add(
+            GlassMenuItem(
+                chip.label,
+                selected = chip.id == shell.activeAccountId,
+                // The label beside it names the account, so the initials would be read out twice.
+                leading = { AccountAvatar(chip.initials, chip.picturePath, 28.dp, Modifier.clearAndSetSemantics {}) },
+                onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) },
+            ),
+        )
+    }
+    if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), leading = { SwitcherIcon(R.drawable.ic_add) }, onClick = onAddAccount))
+    if (isNotEmpty()) add(GlassMenuItem.Divider)
+    add(GlassMenuItem(stringResource(R.string.action_account_page), leading = { SwitcherIcon(R.drawable.ic_person) }, onClick = onOpenAccount))
+}
+
+/** An icon in the 28dp leading box the avatars use, so every switcher row's text starts on one line. */
+@Composable
+private fun SwitcherIcon(@DrawableRes icon: Int) =
+    Icon(painterResource(icon), null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary)

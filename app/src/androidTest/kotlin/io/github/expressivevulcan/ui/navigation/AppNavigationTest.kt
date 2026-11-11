@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,9 +21,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.ExpressiveVulcanApp
 import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.VulcanDatabase
+import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -35,6 +41,9 @@ class AppNavigationTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private val container
+        get() = ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container
 
     private fun text(id: Int) = compose.activity.getString(id)
 
@@ -57,9 +66,18 @@ class AppNavigationTest {
     @Before
     fun loadSamplePupil() {
         runBlocking {
-            ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>().container.repository.loadSampleData()
+            container.accountsReady.first { it }
+            container.accounts.activeRepository.value.loadSampleData()
         }
         assertTodayTitle()
+    }
+
+    /** The process outlives each test, so a row left here would decide what the next one opens on. */
+    @After
+    fun removeAddedAccounts() {
+        runBlocking {
+            container.registry.registryDao().all().forEach { container.accounts.signOut(it.id) }
+        }
     }
 
     @After
@@ -148,12 +166,19 @@ class AppNavigationTest {
     fun choosingALanguageKeepsTheSettingsPage() {
         openSettings()
         compose.onNodeWithText(text(R.string.settings_language)).performClick()
+        assertTitle(R.string.settings_language)
+        // The page title shares the row's name and is drawn after the content, so the row is found by excluding the title.
+        // The home row can still be in the tree while the page slides in, so wait until only the page's row is left.
+        val row = hasText(text(R.string.settings_language)) and !hasTestTag("page_title")
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().size == 1 }
+        compose.onNode(row).performClick()
 
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.language_pl)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text(R.string.language_pl)).performClick()
 
-        assertTitle(R.string.settings_title)
+        assertTitle(R.string.settings_language)
         compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Ustawienia").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Język").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -171,6 +196,105 @@ class AppNavigationTest {
         assertTitle(R.string.tab_grades)
     }
 
+    @Test
+    fun switchKeepsTheAccountPage() {
+        val (_, second) = twoAccounts()
+        openAccountPage()
+
+        runBlocking { container.accounts.switchTo(second) }
+
+        assertPupilShown(SECOND_PUPIL)
+        assertTitle(R.string.account_title)
+    }
+
+    /** Review Focus 5. The first account lives in vulcan.db, like the one on an upgraded phone. */
+    @Test
+    fun switchNeverCrashesOnAClosedDatabase() {
+        val (first, second) = twoAccounts()
+        openAccountPage()
+        runBlocking { container.accounts.switchTo(second) }
+        assertPupilShown(SECOND_PUPIL)
+
+        compose.runOnUiThread { container.sync.signOut(first) }
+        runBlocking {
+            withTimeout(WAIT_MILLIS) { container.accounts.accounts.first { rows -> rows.none { it.id == first } } }
+        }
+
+        assertPupilShown(SECOND_PUPIL)
+        assertTitle(R.string.account_title)
+    }
+
+    /** The Home ViewModel must never be rebuilt on the repository being closed: its first reads throw. */
+    @Test
+    fun signingOutOfTheOnlyAccountInVulcanDbShowsPairing() {
+        val only = runBlocking {
+            val row = stored(pupilOnScreen(), "only", "vulcan.db", "vulcan-device-key", position = 0)
+            container.registry.registryDao().upsert(row)
+            container.registry.registryDao().setActive(row.id)
+            container.accounts.start()
+            row.id
+        }
+        assertTodayTitle()
+
+        compose.runOnUiThread { container.sync.signOut(only) }
+
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText(text(R.string.pairing_connect)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.pairing_connect)).assertIsDisplayed()
+    }
+
+    private suspend fun pupilOnScreen() = checkNotNull(container.accounts.activeRepository.value.account.first())
+
+    /**
+     * The sample pupil's vulcan.db and a second file, both listed. Both stay marked as samples, so
+     * no sync ever leaves the phone. Starting again opens the new row, as it does after an add.
+     */
+    private fun twoAccounts(): Pair<String, String> = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<ExpressiveVulcanApp>()
+        val dao = container.registry.registryDao()
+        val pupil = pupilOnScreen()
+        val other = pupil.copy(pupilId = pupil.pupilId + 1, pupilName = SECOND_PUPIL)
+        val database = VulcanDatabase.create(context, SECOND_DATABASE)
+        database.accountDao().update(other, emptyList())
+        database.close()
+
+        val first = stored(pupil, "first", "vulcan.db", "vulcan-device-key", position = 0)
+        val second = stored(other, "second", SECOND_DATABASE, "vulcan-device-key-test", position = 1)
+        dao.upsert(first)
+        dao.upsert(second)
+        dao.setActive(first.id)
+        container.accounts.start()
+        first.id to second.id
+    }
+
+    private fun stored(pupil: AccountEntity, id: String, database: String, keyAlias: String, position: Int) = StoredAccount(
+        id = id,
+        pupilId = pupil.pupilId,
+        unitId = pupil.unitId,
+        tenantUrl = pupil.tenantUrl,
+        loginId = pupil.loginId,
+        pupilName = pupil.pupilName,
+        classDisplay = pupil.classDisplay,
+        databaseName = database,
+        keyAlias = keyAlias,
+        isParent = null,
+        picturePath = null,
+        position = position,
+    )
+
+    private fun assertPupilShown(name: String) {
+        compose.waitUntil(WAIT_MILLIS) {
+            compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun openAccountPage() {
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("JP").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("JP").performClick()
+        assertTitle(R.string.account_title)
+    }
+
     private fun openTests() {
         compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
         compose.onNodeWithText(text(R.string.tab_tests)).performClick()
@@ -186,5 +310,7 @@ class AppNavigationTest {
 
     private companion object {
         const val WAIT_MILLIS = 5_000L
+        const val SECOND_PUPIL = "Anna Testowa"
+        const val SECOND_DATABASE = "vulcan-test-second.db"
     }
 }

@@ -324,6 +324,70 @@ class HebeDataEndpointsTest {
     }
 
     @Test
+    fun `school information sends only the pupil`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.schoolInfo(account)
+
+        assertEquals("$root/school/info?pupilId=777&$firstPage", server.takeRequest().target)
+    }
+
+    @Test
+    fun `school information reads its topic, content and dates`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":5,"Topic":"Zebranie","Content":"W piątek","DateAt":"2026-10-20","ModifiedAt":"2026-10-21 08:30:00",
+            "Availability":1,"UnitId":12}]""",
+        )
+
+        val row = client.schoolInfo(account).single()
+
+        assertEquals(5, row.id)
+        assertEquals("Zebranie", row.topic)
+        assertEquals("W piątek", row.content)
+        assertEquals(LocalDate.of(2026, 10, 20), row.date)
+        assertEquals(java.time.LocalDateTime.of(2026, 10, 21, 8, 30), row.modifiedAt)
+    }
+
+    @Test
+    fun `school information tolerates missing fields`() = runTest {
+        enqueueEnvelope("""[{"Id":1}]""")
+
+        val row = client.schoolInfo(account).single()
+
+        assertEquals("", row.topic)
+        assertNull(row.date)
+        assertNull(row.modifiedAt)
+    }
+
+    @Test
+    fun `teachers send the pupil and period`() = runTest {
+        enqueueEnvelope("[]")
+
+        client.teachers(account, term)
+
+        assertEquals("$root/teacher/byPeriod?pupilId=777&periodId=41&$firstPage", server.takeRequest().target)
+    }
+
+    @Test
+    fun `teachers read their names and description, and tolerate missing ones`() = runTest {
+        enqueueEnvelope(
+            """[{"Id":3,"Name":"Anna","Surname":"Nowak","DisplayName":"Nowak Anna [AN]","Description":"matematyka",
+            "Position":1,"BoxId":9},{"Id":4}]""",
+        )
+
+        val (full, bare) = client.teachers(account, term)
+
+        assertEquals(3, full.id)
+        assertEquals("Anna", full.name)
+        assertEquals("Nowak", full.surname)
+        assertEquals("Nowak Anna [AN]", full.displayName)
+        assertEquals("matematyka", full.description)
+        assertEquals(4, bare.id)
+        assertNull(bare.name)
+        assertNull(bare.description)
+    }
+
+    @Test
     fun `exams send the pupil and date range`() = runTest {
         enqueueEnvelope("[]")
 
@@ -547,6 +611,34 @@ class HebeDataEndpointsTest {
         assertEquals(LocalDate.of(2027, 8, 31), found.journal?.end)
         assertEquals(12, found.journal?.pupilNumber)
         assertEquals(3, found.periods.single().level)
+    }
+
+    @Test
+    fun `an account with a null login still parses`() = runTest {
+        enqueueEnvelope(
+            """[{"Unit":{"Id":12,"Symbol":"000123","RestURL":"https://r.example/api"},"Login":null,
+                "Pupil":{"Id":777}}]""",
+        )
+
+        assertNull(client.accounts(server.url("/powiat").toString()).single().login)
+    }
+
+    @Test
+    fun `an account reads its login`() = runTest {
+        enqueueEnvelope(
+            """[{"Unit":{"Id":12,"Symbol":"000123","RestURL":"https://r.example/api","SchoolTopic":"t"},
+                "Login":{"Id":5,"LoginRole":"Uczen","Value":"x"},
+                "ConstituentUnit":{"Id":99,"Name":"SP 1","Address":"Długa 1","Patron":"Jana"},
+                "Pupil":{"Id":777}}]""",
+        )
+
+        val found = client.accounts(server.url("/powiat").toString()).single()
+
+        assertEquals(5, found.login?.id)
+        assertEquals("Uczen", found.login?.loginRole)
+        assertEquals("t", found.unit.schoolTopic)
+        assertEquals("SP 1", found.constituentUnit?.name)
+        assertEquals("Jana", found.constituentUnit?.patron)
     }
 
     @Test

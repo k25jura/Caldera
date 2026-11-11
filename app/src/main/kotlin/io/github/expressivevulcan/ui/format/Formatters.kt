@@ -55,13 +55,17 @@ fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String?
             else -> stringResource(R.string.lesson_substituted)
         }
         LessonStatus.Moved -> stringResource(R.string.lesson_moved)
-        LessonStatus.MovedHere -> stringResource(R.string.lesson_moved_here)
+        // A move within one day has no other day to name.
+        LessonStatus.MovedHere -> lesson.movedFrom?.takeIf { it != lesson.date }?.let { from ->
+            stringResource(R.string.lesson_moved_here_from, shortWeekdayDayMonth(from, appLocale()))
+        } ?: stringResource(R.string.lesson_moved_here)
         LessonStatus.Changed -> stringResource(R.string.lesson_changed)
     }
-    val otherDate = lesson.movedTo ?: lesson.movedFrom
+    // A lesson moved here names its source day in the label already.
+    val otherDate = lesson.movedTo
     return listOfNotNull(
         label,
-        otherDate?.let { shortDate(it) },
+        otherDate?.let { shortWeekdayDayMonth(it, appLocale()) },
         lesson.changeGroup,
         lesson.note,
     ).joinToString(" · ")
@@ -71,6 +75,11 @@ fun lessonStatusLine(lesson: LessonEntity, isFinished: Boolean = false): String?
 @ReadOnlyComposable
 fun shortDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(appLocale()))
+
+/** Day and month in words, as `31 Jan`, for a deadline whose year is obvious. */
+@Composable
+@ReadOnlyComposable
+fun shortDayMonth(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM", appLocale()))
 
 private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM")
 
@@ -86,6 +95,10 @@ fun dayDescription(date: LocalDate, locale: Locale): String =
 /** Weekday, day and month with no year, as `Sunday 1 November`, short enough for the top bar at large text. */
 fun weekdayDayMonth(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
+
+/** Short weekday, day and month, as `Wed 5 Nov`, for a date header in a list across days. */
+fun shortWeekdayDayMonth(date: LocalDate, locale: Locale): String =
+    date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
 
 @Composable
 @ReadOnlyComposable

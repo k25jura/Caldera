@@ -17,13 +17,12 @@ import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
-import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 
 /**
  * A lesson as the Timetable and Today list it. [isFinished] plains a change that is over, and [showCheck]
- * adds the tick for a lesson with attendance. [showDate] puts the date before the time, for lists across days.
+ * adds the tick for a lesson with attendance.
  */
 @Composable
 fun LessonRow(
@@ -33,22 +32,22 @@ fun LessonRow(
     count: Int,
     onOpen: (Rect) -> Unit,
     modifier: Modifier = Modifier,
-    showDate: Boolean = false,
     showCheck: Boolean = false,
 ) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    val colors = lessonColors(lessonTint(lesson, isFinished))
+    val tint = lessonTint(lesson, isFinished)
+    val colors = lessonColors(tint)
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = lesson.title.orEmpty(),
-        subtitle = listOfNotNull(dayMonth(lesson.date).takeIf { showDate }, lessonTimeRoom(lesson)).joinToString(", ").ifEmpty { null },
+        subtitle = lessonTimeRoom(lesson),
         statusLine = lessonStatusLine(lesson, isFinished),
         titleDecoration = if (lesson.isStruckOut) TextDecoration.LineThrough else null,
         containerColor = colors.container,
         titleColor = colors.title,
         statusColor = colors.status,
-        leading = { LessonGlyph(lesson) },
+        leading = { LessonGlyph(lesson, tint) },
         trailing = if (showCheck) {
             {
                 Icon(

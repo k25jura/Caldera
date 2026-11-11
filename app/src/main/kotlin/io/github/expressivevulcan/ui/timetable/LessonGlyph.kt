@@ -9,10 +9,17 @@ import io.github.expressivevulcan.ui.components.GlyphTone
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowNumber
 
-/** A lesson's number, or an icon for an event with no time slot, which has no number to show. */
+/**
+ * A lesson's number, or an icon for an event with no time slot, which has no number to show. A change still to
+ * come takes the change colour from its [tint], as the row's title does.
+ */
 @Composable
-fun LessonGlyph(lesson: LessonEntity, modifier: Modifier = Modifier) {
-    val tone = if (lesson.isStruckOut) GlyphTone.Error else GlyphTone.Primary
+fun LessonGlyph(lesson: LessonEntity, tint: LessonTint, modifier: Modifier = Modifier) {
+    val tone = when {
+        lesson.isStruckOut -> GlyphTone.Error
+        tint == LessonTint.Changed -> GlyphTone.Change
+        else -> GlyphTone.Primary
+    }
     if (lesson.startTime == null && lesson.position == 0) {
         RowIcon(R.drawable.ic_schedule, modifier, tone)
     } else {

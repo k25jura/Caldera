@@ -7,6 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /*
@@ -50,6 +51,8 @@ data class RemoteGradeColumn(
 data class RemoteGrade(
     @SerialName("Id") val id: Int,
     @SerialName("Content") val content: String,
+    /** The grade as the teacher typed it, which can add a percent: `5 (87%)`. */
+    @SerialName("ContentRaw") val contentRaw: String? = null,
     @SerialName("Value") val value: Double? = null,
     @SerialName("Comment") val comment: String? = null,
     @SerialName("CreatedAt")
@@ -202,6 +205,28 @@ data class RemoteNote(
     @SerialName("Content") val content: String? = null,
     @SerialName("Category") val category: RemoteNoteCategory? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
+)
+
+/** `Availability` and `UnitId` are left out: nothing here filters on them. */
+@Serializable
+data class RemoteSchoolInfo(
+    @SerialName("Id") val id: Int,
+    @SerialName("Topic") val topic: String = "",
+    @SerialName("Content") val content: String = "",
+    @SerialName("DateAt") @Serializable(with = HebeOptionalDateSerializer::class) val date: LocalDate? = null,
+    @SerialName("ModifiedAt")
+    @Serializable(with = HebeOptionalDateTimeSerializer::class)
+    val modifiedAt: LocalDateTime? = null,
+)
+
+/** `Position` and `BoxId` are left out: nothing here shows or keys on them. */
+@Serializable
+data class RemoteTeacher(
+    @SerialName("Id") val id: Int,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("Surname") val surname: String? = null,
+    @SerialName("DisplayName") val displayName: String? = null,
+    @SerialName("Description") val description: String? = null,
 )
 
 @Serializable

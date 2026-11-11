@@ -23,9 +23,14 @@ data class DayMarks(
     val hasChange: Boolean = false,
     val hasTest: Boolean = false,
     val holiday: String? = null,
+    /** The whole day off [holiday] belongs to, which can reach into other months. */
+    val dayOff: DayOffRange? = null,
     /** The day's worst status, or null when nothing needs colouring. */
     val attendance: AttendanceStatus? = null,
 )
+
+/** A named day off, or a break of several days, from [start] to [end] inclusive. */
+data class DayOffRange(val name: String, val start: LocalDate, val end: LocalDate)
 
 /** Neighbouring days of one status in a week, as cell indexes. */
 data class AttendanceRun(val first: Int, val last: Int, val status: AttendanceStatus)
@@ -60,11 +65,24 @@ fun dayMarks(lessons: List<LessonEntity>, exams: List<ExamEntity>, daysOff: List
     exams.forEach { exam -> marks[exam.deadline] = marks[exam.deadline].orEmpty().copy(hasTest = true) }
     daysOff.forEach { dayOff ->
         generateSequence(dayOff.start) { it.plusDays(1) }.takeWhile { it <= dayOff.end }.forEach { date ->
-            marks[date] = marks[date].orEmpty().copy(holiday = dayOff.name)
+            marks[date] = marks[date].orEmpty().copy(
+                holiday = dayOff.name,
+                dayOff = DayOffRange(dayOff.name, dayOff.start, dayOff.end),
+            )
         }
     }
     return marks
 }
+
+/**
+ * The days off that touch [month], each once and in full even where it runs into another month, so a
+ * break across the turn of a month reads the same on both. Ordered by their first day.
+ */
+fun dayOffRanges(month: YearMonth, marks: Map<LocalDate, DayMarks>): List<DayOffRange> =
+    (1..month.lengthOfMonth())
+        .mapNotNull { marks[month.atDay(it)]?.dayOff }
+        .distinct()
+        .sortedBy { it.start }
 
 fun attendanceMarks(rows: List<AttendanceEntity>, daysOff: List<DayOffEntity>): Map<LocalDate, DayMarks> {
     val marks = HashMap(dayMarks(emptyList(), emptyList(), daysOff))

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,11 +41,11 @@ import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
+import io.github.expressivevulcan.ui.components.FloatingViewSwitch
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
-import io.github.expressivevulcan.ui.components.ViewSwitchRoom
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
@@ -74,14 +75,23 @@ fun AttendanceScreen(
     val end = contentPadding.calculateEndPadding(direction)
     val top = contentPadding.calculateTopPadding()
     val bottom = contentPadding.calculateBottomPadding()
-    val below = PaddingValues(start = start, end = end, top = top + ViewSwitchRoom, bottom = bottom)
 
     LaunchedEffect(view) {
         if (view != 0 && calendar.isOpen) calendar.close(spec)
         if (view != 0) onYearShown(monthsSoFar(state.range, state.today))
     }
 
-    Box(modifier.fillMaxSize()) {
+    FloatingViewSwitch(
+        switch = {
+            ViewSwitch(
+                options = listOf(stringResource(R.string.attendance_view_calendar), stringResource(R.string.attendance_view_year)),
+                selected = view,
+                onSelect = { view = it },
+                modifier = Modifier.padding(start = start, end = end, top = top),
+            )
+        },
+        modifier = modifier.fillMaxSize(),
+    ) { belowSwitch ->
         ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
             if (shown == 0) {
                 CalendarPage(
@@ -91,7 +101,7 @@ fun AttendanceScreen(
                     initialDate = state.initialDate,
                     today = state.today,
                     marks = state.marks,
-                    contentPadding = below,
+                    contentPadding = PaddingValues(start = start, end = end, top = belowSwitch, bottom = bottom),
                     onMonthShown = onMonthShown,
                 ) { date, padding ->
                     Column(Modifier.fillMaxSize()) {
@@ -119,15 +129,14 @@ fun AttendanceScreen(
                     }
                 }
             } else {
-                YearView(state.year, below)
+                // Starts its scroll below the switch's gap, so the year scrolled up stops short of the switch.
+                YearView(
+                    year = state.year,
+                    padding = PaddingValues(start = start, end = end, bottom = bottom),
+                    modifier = Modifier.padding(top = belowSwitch).testTag("attendance_year"),
+                )
             }
         }
-        ViewSwitch(
-            options = listOf(stringResource(R.string.attendance_view_calendar), stringResource(R.string.attendance_view_year)),
-            selected = view,
-            onSelect = { view = it },
-            modifier = Modifier.padding(start = start, end = end, top = top),
-        )
     }
     open?.let { LessonSheet(it.details, it.anchor, onDismiss = { open = null }) }
 }

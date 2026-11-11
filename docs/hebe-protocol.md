@@ -69,6 +69,8 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 | Tests | `mobile/exam/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
 | Lucky number | `mobile/school/lucky` | `pupilId`, `constituentId`, `day` |
 | Holidays | `mobile/school/vacation` | `pupilId`, `constituentId`, `dateFrom`, `dateTo` |
+| School information | `mobile/school/info` | `pupilId` |
+| Teachers | `mobile/teacher/byPeriod` | `pupilId`, `periodId` |
 
 `constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
 `unitId`, which iris does not send either.
@@ -152,6 +154,17 @@ equals present lessons over all marked lessons.
 **Unavailable here.** `mobile/announcements/byPupil` answers 404. `mobile/lesson/planned/byPupil`
 returned no rows despite `PLANNED_VISIBLE`.
 
+## School information and the class teacher, 2026-11-02
+
+`mobile/school/info` answers with `Id`, `Topic`, `Content`, `DateAt`, `ModifiedAt`, `Availability` and
+`UnitId`. Its rows are school-wide text, so they are logged as counts only. A successful answer with
+no rows replaces the cache with none. `ModifiedAt` carries no zone and is read as Polish wall time.
+
+No field names this pupil's class teacher. `mobile/teacher/byPeriod` returned 149 rows with 25
+distinct `Description` values; 3 contain `wychowawc`, and between them they cover the whole school.
+None of the 7 `EducatorsList` names carries a marker. The app therefore shows no class teacher, only
+the educators from `EducatorsList`.
+
 ## Verified through the app, 2026-10-31
 
 A real account upgraded from schema 1 to 2 on a Pixel 8 Pro with its pairing intact, and all nine
@@ -189,6 +202,14 @@ canonical URL and the 2025 app version string.
 `AppUnsupported` is therefore a per-tenant refusal rather than a refusal of this client as a whole.
 If a tenant returns it, the school has probably moved to eduVULCAN, or the app version string has
 aged out. The first needs the `register/jwt` flow, not a change to the app identity.
+
+## QR pairing code
+
+The QR code on VULCAN's "add a device" page is base64 (MIME, so line breaks are allowed) of
+AES/ECB/PKCS5Padding with the fixed key `tDVS4ykCBBAeN33h`, from szkolny-android
+`Utils.VulcanQrEncryptionUtils`. The plaintext is `CERT#https://host/{symbol}/mobile-api#{token}#ENDCERT`.
+The symbol is the first path segment and the token is the single-use pairing token. Anything that
+does not decrypt or match this shape is not a pairing code, and `HebeQrCode.decode` returns null.
 
 ## Live test
 

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
@@ -57,6 +58,26 @@ internal object HebeOptionalDateSerializer : KSerializer<LocalDate?> {
         HebeDateSerializer.readHebeDate((decoder as JsonDecoder).decodeJsonElement())
 
     override fun serialize(encoder: Encoder, value: LocalDate?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.toString())
+    }
+}
+
+/** A wall-clock time such as `2026-09-18 10:00:00`; unreadable or missing is null, as nothing depends on it. */
+@OptIn(ExperimentalSerializationApi::class)
+internal object HebeOptionalDateTimeSerializer : KSerializer<LocalDateTime?> {
+
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("HebeDateTime", PrimitiveKind.STRING).nullable
+
+    override fun deserialize(decoder: Decoder): LocalDateTime? {
+        val text = ((decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive)?.contentOrNull ?: return null
+        return try {
+            LocalDateTime.parse(text.trim().replace(' ', 'T'))
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: LocalDateTime?) {
         if (value == null) encoder.encodeNull() else encoder.encodeString(value.toString())
     }
 }

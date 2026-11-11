@@ -12,6 +12,8 @@ import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemotePresenceMonth
 import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
@@ -35,6 +37,7 @@ internal class FakeRemote : VulcanRemote {
         journal = Journal(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 8, 31), pupilNumber = 12),
     )
 
+    var registerAnswer: suspend () -> Registration = { Registration("https://rest.example/powiat") }
     var accountsAnswer: suspend () -> List<Account> = { listOf(account) }
     var gradesAnswer: suspend (Period) -> List<RemoteGrade> = { emptyList() }
     var timetableAnswer: suspend (LocalDate, LocalDate) -> List<RemoteLesson> = { _, _ -> emptyList() }
@@ -43,6 +46,8 @@ internal class FakeRemote : VulcanRemote {
     var termSummariesAnswer: suspend (Period) -> List<RemoteTermSummary> = { emptyList() }
     var subjectAveragesAnswer: suspend (Period) -> List<RemoteSubjectAverage> = { emptyList() }
     var notesAnswer: suspend () -> List<RemoteNote> = { emptyList() }
+    var schoolInfoAnswer: suspend () -> List<RemoteSchoolInfo> = { emptyList() }
+    var teachersAnswer: suspend (Period) -> List<RemoteTeacher> = { emptyList() }
     var examsAnswer: suspend () -> List<RemoteExam> = { emptyList() }
     var vacationsAnswer: suspend () -> List<RemoteVacation> = { emptyList() }
     var luckyNumberAnswer: suspend (LocalDate) -> RemoteLuckyNumber? = { null }
@@ -65,7 +70,7 @@ internal class FakeRemote : VulcanRemote {
 
     override suspend fun register(token: String, pin: String, symbol: String): Registration {
         registerCalls++
-        return Registration("https://rest.example/powiat")
+        return registerAnswer()
     }
 
     override suspend fun accounts(tenantUrl: String): List<Account> {
@@ -99,6 +104,10 @@ internal class FakeRemote : VulcanRemote {
     override suspend fun subjectAverages(account: Account, period: Period) = subjectAveragesAnswer(period)
 
     override suspend fun notes(account: Account) = notesAnswer()
+
+    override suspend fun schoolInfo(account: Account) = schoolInfoAnswer()
+
+    override suspend fun teachers(account: Account, period: Period) = teachersAnswer(period)
 
     override suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> {
         lastExamRange = from to to

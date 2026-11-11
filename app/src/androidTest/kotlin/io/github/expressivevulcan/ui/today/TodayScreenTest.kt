@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -30,9 +33,13 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.ui.components.GlyphColorKey
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.ROW_NUMBER_TAG
 import io.github.expressivevulcan.ui.format.dayMonth
+import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -167,15 +174,66 @@ class TodayScreenTest {
     }
 
     @Test
-    fun aChangeRowUsesTheSameDateAsTests() {
-        val moved = lesson(3, "Geografia", 12).copy(date = today.plusDays(1), status = LessonStatus.Changed)
-        val state = todayUiState(listOf(moved), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet())
-        show(state)
+    fun datesAreHeadersNotInCards() {
+        val tomorrow = today.plusDays(1)
+        val saturday = today.plusDays(2)
+        val moved = lesson(3, "Geografia", 12).copy(date = tomorrow, status = LessonStatus.Changed)
+        val later = ExamEntity(2, "Fizyka", "Sprawdzian", "", saturday, today, null, null)
+        show(todayUiState(listOf(moved), listOf(grade), listOf(exam, later), emptyList(), emptyList(), null, now, emptySet()))
+
+        compose.onNodeWithTag("today_chip_Tests").performClick()
+        compose.waitForIdle()
+        val header = compose.onNodeWithText(context.getString(R.string.today_header_tomorrow, shortWeekdayDayMonth(tomorrow, locale)))
+            .assertIsDisplayed().getBoundsInRoot()
+        val card = compose.onNodeWithText("Chemia").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(header.bottom <= card.top)
+        compose.onNodeWithText(shortWeekdayDayMonth(saturday, locale).replaceFirstChar { it.titlecase(locale) }).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(tomorrow), substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("today_chip_NewGrades").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.today_header_today, shortWeekdayDayMonth(today, locale))).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(today), substring = true, useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag("today_chip_Changes").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.today_header_tomorrow, shortWeekdayDayMonth(tomorrow, locale))).assertIsDisplayed()
+        compose.onNodeWithText(dayMonth(tomorrow), substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun changedLessonNumberUsesTheChangeColour() {
+        val changed = lesson(3, "Geografia", 12).copy(date = today.plusDays(1), status = LessonStatus.Changed)
+        val state = todayUiState(listOf(changed), emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet())
+        var change = Color.Unspecified
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                change = LocalAppTokens.current.onChangeContainer
+                TodayScreen(state, {}, {}, PaddingValues(14.dp))
+            }
+        }
+
+        compose.onNodeWithTag("today_chip_Changes").assertIsSelected()
+        compose.onNodeWithTag(ROW_NUMBER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(GlyphColorKey, change))
+    }
+
+    @Test
+    fun aMovedLessonSaysWhichDayItCameFrom() {
+        val tomorrow = today.plusDays(1)
+        val source = lesson(1, "Geografia", 8).copy(date = tomorrow, status = LessonStatus.Moved, movedTo = today)
+        val target = lesson(8, "Geografia", 14).copy(id = 1, status = LessonStatus.MovedHere, movedFrom = tomorrow)
+        // A lesson before the move keeps the hero off the moved one, so its line shows only in the list.
+        val lessons = listOf(lesson(2, "Biologia", 11), source, target)
+        show(todayUiState(lessons, emptyList(), emptyList(), emptyList(), emptyList(), null, now, emptySet()))
 
         compose.onNodeWithTag("today_chip_Changes").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(dayMonth(today.plusDays(1)), substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Geografia").assertCountEquals(1)
+        val from = context.getString(R.string.lesson_moved_here_from, shortWeekdayDayMonth(tomorrow, locale))
+        compose.onNodeWithText(from, substring = true, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -209,25 +267,25 @@ class TodayScreenTest {
     }
 
     @Test
-    fun testRowShowsDateDashDescription() {
+    fun testRowShowsTheDescriptionAlone() {
         val described = ExamEntity(2, "Fizyka", "Sprawdzian", "ruch drgający (II termin)", today.plusDays(1), today, null, null)
         show(state(exams = listOf(described)))
 
         compose.onNodeWithTag("today_chip_Tests").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("${dayMonth(today.plusDays(1))} - ruch drgający (II termin)").assertIsDisplayed()
+        compose.onNodeWithText("ruch drgający (II termin)").assertIsDisplayed()
         compose.onNodeWithText("Sprawdzian", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun gradeRowShowsDateDashColumn() {
+    fun gradeRowShowsTheColumnBesideTheMark() {
         show(state())
 
         compose.onNodeWithTag("today_chip_NewGrades").performClick()
         compose.waitForIdle()
 
-        val detail = compose.onNodeWithText("${dayMonth(today)} - Kartkówka", useUnmergedTree = true)
+        val detail = compose.onNodeWithText("Kartkówka", useUnmergedTree = true)
             .assertIsDisplayed().getBoundsInRoot()
         val mark = compose.onNodeWithText("5", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         assertTrue(mark.left >= detail.right)

@@ -9,14 +9,29 @@
     <string name="pairing_sample">Переглянути з прикладом даних</string>
     <string name="pairing_sample_hint">Приклад даних показує вигаданого учня. Токен не потрібен.</string>
 
+    <string name="pairing_mode_text">Текст</string>
+    <string name="pairing_mode_qr">QR-код</string>
+    <string name="pairing_qr_prompt">Наведіть камеру на код зі сторінки VULCAN</string>
+    <string name="pairing_qr_invalid">Це не код зі сторінки VULCAN. Наведіть камеру на той, що з токеном.</string>
+    <string name="pairing_qr_done">Код прочитано, символ школи знайдено</string>
+    <string name="pairing_qr_pin_note">Код не містить PIN-коду. Введіть його й підключіться.</string>
+    <string name="pairing_qr_camera_off">Камеру вимкнено для цього застосунку, тож він не може прочитати код. Дозвольте її або введіть токен.</string>
+    <string name="pairing_qr_allow">Дозволити камеру</string>
+    <string name="pairing_qr_use_text">Використати текстову форму</string>
+    <string name="pairing_qr_camera_description">Вигляд камери для QR-коду</string>
+
     <string name="pairing_error_wrong_pin">Неправильний PIN-код. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_wrong_token">Цей токен недійсний. Перевірте його та спробуйте ще раз.</string>
-    <string name="pairing_error_used_token">Цей токен уже використано. Створіть новий в онлайн-щоденнику.</string>
+    <string name="pairing_error_used_token">Цей токен уже використано. Перевірте список пристроїв на сайті VULCAN і створіть новий токен.</string>
     <string name="pairing_error_expired_token">Термін дії токена минув. Створіть новий в онлайн-щоденнику.</string>
     <string name="pairing_error_unknown_symbol">VULCAN не розпізнає цей символ. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_unknown_prefix">Цей токен не відповідає жодному серверу VULCAN. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_unsupported">Ваша школа не дозволяє цей застосунок. Можливо, вона перейшла на eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Підключено, але VULCAN не повернув жодного учня для цього входу.</string>
+    <string name="pairing_error_already_added">Цей учень уже є на цьому телефоні. Токен використано, тож щоб додати когось іншого, створіть новий.</string>
+    <string name="pairing_error_not_added">Не вдалося додати цього учня. Спробуйте ще раз, а якщо не допоможе, створіть новий токен в онлайн-щоденнику.</string>
+    <string name="pairing_choose_pupil">Виберіть учня</string>
+    <string name="add_account_title">Додати обліковий запис</string>
     <string name="pairing_error_network">Не вдалося зв\'язатися з VULCAN. Перевірте з\'єднання та спробуйте ще раз.</string>
     <string name="pairing_error_generic">VULCAN відхилив запит: %1$s</string>
 
@@ -25,24 +40,35 @@
     <string name="tab_timetable">Розклад</string>
     <string name="tab_attendance">Відвідування</string>
     <string name="tab_tests">Тести</string>
+    <string name="tab_teachers">Вчителі</string>
     <string name="action_more_pages">Більше сторінок</string>
     <string name="calendar_today">Сьогодні</string>
     <string name="calendar_previous_month">Попередній місяць</string>
     <string name="calendar_next_month">Наступний місяць</string>
     <string name="calendar_open">Показати місяць</string>
     <string name="calendar_close">Сховати місяць</string>
+    <!-- A day off's name and its date -->
+    <string name="calendar_day_off_single">%1$s, %2$s</string>
+    <!-- A break's name, then its first and last day -->
+    <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Зміна в розкладі</string>
     <string name="calendar_test">Тест</string>
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>
+    <string name="action_add_account">Додати обліковий запис</string>
+    <string name="action_account_page">Сторінка облікового запису</string>
+    <string name="action_switch_account">Змінити обліковий запис</string>
+    <string name="account_role_pupil">Учень</string>
+    <string name="account_role_parent_of">Батьки учня: %1$s</string>
     <string name="action_refresh">Оновити</string>
     <string name="action_sign_out">Вийти</string>
     <string name="action_leave_sample">Закрити приклад даних</string>
     <string name="action_cancel">Скасувати</string>
+    <string name="action_save">Зберегти</string>
 
     <string name="sign_out_title">Вийти?</string>
-    <string name="sign_out_body">Це видалить збережені дані та ключ цього пристрою. Щоб підключитися знову, потрібен новий токен.</string>
+    <string name="sign_out_body">Обліковий запис: %1$s. Це видалить дані, збережені для цього облікового запису на цьому телефоні. Якщо жоден інший обліковий запис тут не використовує той самий логін, ключ цього пристрою також буде видалено, і для повторного підключення знадобиться новий токен.</string>
 
     <string name="sample_banner">Приклад даних</string>
     <string name="last_synced">Оновлено %1$s</string>
@@ -60,20 +86,53 @@
 
     <string name="account_title">Обліковий запис</string>
     <string name="account_term">Поточний семестр</string>
-    <string name="account_journal_number">Номер у журналі</string>
+    <string name="account_term_tile">%1$d · до %2$s</string>
+    <string name="account_journal_number">№ у журналі</string>
     <string name="account_term_value">Семестр %1$d</string>
-    <string name="account_term_ends">Семестр %1$d, до %2$s</string>
     <string name="account_sync_now">Синхронізувати</string>
     <string name="account_device">Цей пристрій</string>
+    <string name="account_picture_edit">Змінити фото</string>
+    <string name="account_picture_choose">Вибрати фото</string>
+    <string name="account_picture_remove">Видалити фото</string>
+    <string name="account_school">Школа</string>
+    <string name="account_device_model">Модель</string>
+    <string name="account_app">Застосунок</string>
+    <string name="account_school_info">Інформація зі школи</string>
+    <string name="teachers_search">Шукати вчителів або предмети</string>
+    <string name="teachers_yours">Ваші вчителі</string>
+    <string name="teachers_everyone">Усі в школі</string>
+    <string name="teachers_none">Немає вчителів для показу</string>
+    <string name="action_sign_out_account">Вийти з цього облікового запису</string>
+    <string name="account_picture_failed">Не вдалося використати це фото. Поточне залишається.</string>
+    <string name="crop_title">Обрізати фото</string>
+    <string name="crop_hint">Перетягніть і зведіть пальці, щоб умістити фото в коло</string>
+    <!-- Puts the crop circle back to the middle of the photo -->
+    <string name="crop_reset">Скинути</string>
+    <string name="crop_photo_description">Фото під колом обрізання</string>
 
     <string name="settings_title">Налаштування</string>
     <string name="settings_appearance">Вигляд</string>
-    <string name="settings_data">Дані</string>
+    <string name="settings_appearance_summary">Тема, акцент, скло</string>
+    <string name="settings_sync_data">Синхронізація та дані</string>
+    <string name="settings_sync_summary">Синхронізація під час запуску</string>
+    <string name="settings_on">Увімкнено</string>
+    <string name="settings_off">Вимкнено</string>
     <string name="theme_system">Система</string>
     <string name="theme_light">Світла</string>
     <string name="theme_dark">Темна</string>
     <string name="settings_wallpaper">Кольори шпалер</string>
     <string name="settings_wallpaper_desc">Підлаштувати застосунок під шпалери</string>
+    <string name="settings_accent">Колір акценту</string>
+    <string name="settings_accent_desc">Фарбує кнопки, виділення та вибрані елементи</string>
+    <string name="settings_accent_inactive">Вимкніть кольори шпалер, щоб вибрати акцент</string>
+    <string name="accent_vulcan_blue">Синій VULCAN</string>
+    <string name="accent_violet">Фіолетовий</string>
+    <string name="accent_red">Червоний</string>
+    <string name="accent_orange">Помаранчевий</string>
+    <string name="accent_gold">Золотий</string>
+    <string name="accent_green">Зелений</string>
+    <string name="accent_teal">Бірюзовий</string>
+    <string name="accent_pink">Рожевий</string>
     <string name="settings_glass">Матове скло</string>
     <string name="settings_glass_desc">Розмиття за плаваючими елементами</string>
     <string name="settings_theme">Тема</string>
@@ -81,6 +140,35 @@
     <string name="language_system">Системна</string>
     <string name="settings_sync_open">Синхронізувати при запуску</string>
     <string name="settings_sync_open_desc">Оновлювати, коли ви відкриваєте застосунок</string>
+    <string name="settings_notifications">Сповіщення</string>
+    <string name="notify_master">Сповіщати мене</string>
+    <string name="notify_master_desc">Перевіряти новини у фоновому режимі</string>
+    <string name="notify_permission_refused">Android блокує сповіщення від цього застосунку, тому перемикач залишається вимкненим. Дозвольте їх у системних налаштуваннях застосунку та спробуйте ще раз.</string>
+    <string name="notify_what">Про що сповіщати</string>
+    <string name="notify_interval">Перевіряти кожні</string>
+    <string name="notify_interval_minutes">%1$d хв</string>
+    <string name="notify_grades">Нові оцінки</string>
+    <string name="notify_tests">Нові контрольні</string>
+    <string name="notify_absences">Нові відсутності</string>
+    <string name="notify_timetable">Зміни в розкладі</string>
+    <string name="notify_watch">Стежити за сповіщеннями VULCAN</string>
+    <string name="notify_watch_desc">Потрібен доступ до сповіщень, який може надати лише користувач</string>
+    <string name="notify_dismiss">Прибирати сповіщення VULCAN</string>
+    <string name="notify_dismiss_desc">Прибрати його, щойно цей застосунок покаже власне</string>
+    <string name="notify_dismiss_needs_watch">Спершу ввімкніть стеження</string>
+    <string name="notify_vulcan_app">Застосунок VULCAN</string>
+    <string name="notify_access_needed">Потрібен доступ до сповіщень</string>
+    <string name="notify_access">Доступ до сповіщень</string>
+    <string name="notify_access_granted">Надано. Торкніться, щоб переглянути в налаштуваннях Android</string>
+    <string name="notify_access_missing">Не надано. Торкніться, щоб відкрити налаштування Android</string>
+    <string name="notify_line_generic">Відкрийте застосунок, щоб побачити нове</string>
+    <!-- What happened or when, then the details, in a notification line -->
+    <string name="notify_line_part">%1$s: %2$s</string>
+    <!-- A lesson's number in the day, in a notification line -->
+    <string name="notify_lesson">урок %1$d</string>
+    <!-- Under a notification's list, how many changes it leaves out -->
+    <string name="notify_more">ще %1$d</string>
+    <string name="notify_summary">Нове в щоденнику</string>
 
     <string name="about_title">Про застосунок</string>
     <string name="about_version">Версія %1$s</string>
@@ -101,6 +189,7 @@
     <string name="lesson_replaced">Замість %1$s</string>
     <string name="lesson_moved">Перенесено</string>
     <string name="lesson_moved_here">Перенесено сюди</string>
+    <string name="lesson_moved_here_from">Перенесено сюди з %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Записів про відвідування ще немає.</string>
@@ -154,11 +243,15 @@
     <string name="row_expanded">Розгорнуто</string>
     <string name="row_collapsed">Згорнуто</string>
     <string name="grades_was">було %1$s</string>
+    <!-- The percent a teacher entered with a grade, shown under it -->
+    <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Прогнозована</string>
     <string name="grades_final">Підсумкова</string>
     <string name="today_current">%1$s, поточний урок:</string>
     <string name="today_next_class">Наступний урок, %1$s</string>
     <string name="today_mark_all_read">Позначити всі як прочитані</string>
+    <string name="today_header_today">Сьогодні, %1$s</string>
+    <string name="today_header_tomorrow">Завтра, %1$s</string>
     <string name="today_finished">%1$s, уроки закінчилися</string>
     <string name="today_no_lessons">%1$s, уроків немає</string>
     <string name="today_lucky_number">Щасливий номер</string>

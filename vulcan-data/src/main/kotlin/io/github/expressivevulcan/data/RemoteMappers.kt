@@ -12,14 +12,19 @@ import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.LuckyNumberEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
+import io.github.expressivevulcan.data.db.SchoolInfoEntity
+import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Journal
+import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -33,6 +38,7 @@ import io.github.expressivevulcan.hebe.RemoteTimeSlot
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 // Change.Type as recorded on a real account, 2026-10-30. See docs/hebe-protocol.md.
@@ -46,9 +52,11 @@ private val DOUBLED_PATRON_PREFIX = Regex("""(?i)\b(im\.)\s*im\.""")
 /** VULCAN's `DisplayName` can repeat the prefix its `Name` and `Patron` each carry once. */
 internal fun cleanSchoolName(name: String?): String? = name?.replace(DOUBLED_PATRON_PREFIX, "$1")
 
+internal fun Account.fullName() = listOfNotNull(pupil.firstName, pupil.surname).joinToString(" ")
+
 internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     pupilId = pupil.id,
-    pupilName = listOfNotNull(pupil.firstName, pupil.surname).joinToString(" "),
+    pupilName = fullName(),
     schoolName = cleanSchoolName(unit.displayName),
     classDisplay = classDisplay,
     unitId = unit.id,
@@ -64,6 +72,12 @@ internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     journalStart = journal?.start,
     journalEnd = journal?.end,
     educators = educators.mapNotNull { it.name },
+    loginId = login?.id,
+    loginRole = login?.loginRole,
+    schoolTopic = unit.schoolTopic,
+    constituentName = cleanSchoolName(constituentUnit?.name),
+    constituentAddress = constituentUnit?.address,
+    constituentPatron = constituentUnit?.patron,
 )
 
 internal fun Account.toPeriodEntities(): List<PeriodEntity> {
@@ -75,7 +89,7 @@ internal fun AccountEntity.toRemote(periods: List<PeriodEntity>) = Account(
     unit = SchoolUnit(id = unitId, symbol = unitSymbol, restUrl = restUrl),
     pupil = Pupil(id = pupilId),
     periods = periods.map { it.toRemote() },
-    constituentUnit = constituentId?.let(::ConstituentUnit),
+    constituentUnit = constituentId?.let { ConstituentUnit(it) },
     journal = Journal(journalStart, journalEnd, pupilNumber),
 )
 
@@ -100,8 +114,15 @@ internal fun List<RemoteGrade>.toGradeEntities() = map { original ->
         categoryCode = latest.column.category?.code,
         modifiedAt = latest.modifiedAt,
         replacedContent = original.content.takeIf { latest !== original },
+        percent = latest.contentRaw?.let(::gradePercent),
     )
 }
+
+// Only in brackets at the end, where VULCAN puts it: `ContentRaw` is `Content` plus ` (87%)` when one was entered.
+private val PERCENT = Regex("""\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)\s*$""")
+
+/** The percent at the end of a grade as the teacher typed it, as `87%`, or null when there is none. */
+internal fun gradePercent(raw: String): String? = PERCENT.find(raw)?.groupValues?.get(1)?.let { "$it%" }
 
 // A change's fields override the plan one by one, as in wulkanowy/sdk mergeTimetable. Its own row in
 // [changes] comes first, because a split lesson's rows all share one substitution.
@@ -262,6 +283,29 @@ internal fun List<RemoteNote>.toBehaviourEntities(terms: List<Period>, current: 
         comment = note.content,
         teacherName = note.creator?.displayName,
         createdAt = date,
+    )
+}
+
+/** VULCAN gives these times with no zone; its schools are Polish, so they are read as Polish wall time. */
+internal fun List<RemoteSchoolInfo>.toSchoolInfoEntities() = map {
+    SchoolInfoEntity(
+        id = it.id,
+        topic = it.topic,
+        content = it.content,
+        date = it.date,
+        modifiedAt = it.modifiedAt?.atZone(SCHOOL_ZONE)?.toInstant(),
+    )
+}
+
+private val SCHOOL_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
+
+internal fun List<RemoteTeacher>.toTeacherEntities() = map {
+    TeacherEntity(
+        id = it.id,
+        name = it.name,
+        surname = it.surname,
+        displayName = it.displayName,
+        description = it.description,
     )
 }
 

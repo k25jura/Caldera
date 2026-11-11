@@ -49,6 +49,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import io.github.expressivevulcan.ui.format.monthTitle
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -68,7 +69,11 @@ class MorphingCalendarTest {
     private val today = LocalDate.of(2026, 11, 4)
     private val range = LocalDate.of(2026, 9, 1)..LocalDate.of(2027, 8, 31)
     private val marks = mapOf(
-        LocalDate.of(2026, 11, 11) to DayMarks(holiday = "Święto Niepodległości", hasTest = true),
+        LocalDate.of(2026, 11, 11) to DayMarks(
+            holiday = "Święto Niepodległości",
+            dayOff = DayOffRange("Święto Niepodległości", LocalDate.of(2026, 11, 11), LocalDate.of(2026, 11, 11)),
+            hasTest = true,
+        ),
     )
     private lateinit var state: CalendarState
     private var shown by mutableStateOf(true)
@@ -619,5 +624,23 @@ class MorphingCalendarTest {
         compose.onNodeWithText("10").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
 
         assertEquals("The number was cut", 2, results.single().getLineEnd(0))
+    }
+
+    @Test
+    fun monthArrowsShowOnlyWhenOpen() {
+        show()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertDoesNotExist()
+        open()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.calendar_next_month)).assertIsDisplayed()
+        handle().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(text(R.string.calendar_previous_month)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theMonthNameStaysWhileFolded() {
+        show()
+        compose.onNodeWithText(monthTitle(YearMonth.from(today), InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0]), substring = true).assertIsDisplayed()
     }
 }

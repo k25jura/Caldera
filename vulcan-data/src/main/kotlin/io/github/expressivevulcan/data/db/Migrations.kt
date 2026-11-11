@@ -55,3 +55,32 @@ private val STATEMENTS_2_3 = listOf(
     "ALTER TABLE `lesson` ADD COLUMN `tripName` TEXT",
     "CREATE TABLE IF NOT EXISTS `grade_read` (`gradeId` INTEGER NOT NULL, PRIMARY KEY(`gradeId`))",
 )
+
+/** Adds columns and two tables only, so the pairing and every cache stay as they were. */
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_3_4.forEach(db::execSQL)
+}
+
+private val STATEMENTS_3_4 = listOf(
+    "ALTER TABLE `account` ADD COLUMN `loginId` INTEGER",
+    "ALTER TABLE `account` ADD COLUMN `loginRole` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `schoolTopic` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentName` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentAddress` TEXT",
+    "ALTER TABLE `account` ADD COLUMN `constituentPatron` TEXT",
+    "CREATE TABLE IF NOT EXISTS `school_info` (`id` INTEGER NOT NULL, `topic` TEXT NOT NULL, `content` TEXT NOT NULL, `date` TEXT, `modifiedAt` INTEGER, PRIMARY KEY(`id`))",
+    "CREATE TABLE IF NOT EXISTS `notified` (`domain` TEXT NOT NULL, `key` TEXT NOT NULL, PRIMARY KEY(`domain`, `key`))",
+)
+
+/** Adds one table only, so the pairing and every cache stay as they were. */
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) = STATEMENTS_4_5.forEach(db::execSQL)
+}
+
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `grade` ADD COLUMN `percent` TEXT")
+}
+
+private val STATEMENTS_4_5 = listOf(
+    "CREATE TABLE IF NOT EXISTS `teacher` (`id` INTEGER NOT NULL, `name` TEXT, `surname` TEXT, `displayName` TEXT, `description` TEXT, PRIMARY KEY(`id`))",
+)

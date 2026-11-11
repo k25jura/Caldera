@@ -49,13 +49,14 @@ fun <T> DropdownRow(
     position: RowPosition,
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int? = null,
+    enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     var anchor by remember { mutableStateOf(Rect.Zero) }
 
     GroupRow(
         position = position,
-        onClick = { open = true },
+        onClick = if (enabled) ({ open = true }) else null,
         indicator = RowIndicator.None,
         title = title,
         leading = icon?.let { { RowIcon(it) } },
@@ -63,6 +64,7 @@ fun <T> DropdownRow(
             ValuePill(
                 value = options.firstOrNull { it.value == selected }?.label.orEmpty(),
                 open = open,
+                enabled = enabled,
                 onOpenChange = { open = it },
                 modifier = Modifier.onGloballyPositioned { anchor = it.boundsInRoot() },
             )
@@ -104,7 +106,13 @@ fun <T> PillDropdown(selected: T, options: List<DropdownOption<T>>, onSelect: (T
 }
 
 @Composable
-private fun ValuePill(value: String, open: Boolean, onOpenChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun ValuePill(
+    value: String,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val rotation by animateFloatAsState(if (open) OPEN_ROTATION else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
     Row(
@@ -115,6 +123,7 @@ private fun ValuePill(value: String, open: Boolean, onOpenChange: (Boolean) -> U
             .clip(CircleShape)
             .background(scheme.surfaceContainerHighest)
             .semantics {
+                if (!enabled) return@semantics
                 if (open) {
                     collapse {
                         onOpenChange(false)

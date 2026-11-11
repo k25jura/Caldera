@@ -40,6 +40,11 @@ class HebeClient(
         .addInterceptor(SigningInterceptor(key, deviceModel, clock))
         .build()
 
+    // A token is single-use, so a registration that dropped mid-flight must reach the caller rather than be resent.
+    private val registerClient = signedClient.newBuilder()
+        .retryOnConnectionFailure(false)
+        .build()
+
     /** Pairs [key] with the account behind a one-time [token]. Reuse of a token fails on the server. */
     suspend fun register(token: String, pin: String, symbol: String): Registration {
         val normalizedToken = token.trim().uppercase(Locale.ROOT)
@@ -72,7 +77,7 @@ class HebeClient(
             .build()
 
         val body = try {
-            execute(request)
+            execute(request, registerClient)
         } catch (e: HebeApiException) {
             val unknownTenant = HebeProtocol.UNKNOWN_TENANT_ERRORS.any { it in e.serverMessage }
             throw if (e.reason == HebeApiException.Reason.InternalServerError && unknownTenant) {
@@ -160,6 +165,28 @@ class HebeClient(
         cursor = RemoteNote::id,
         rowKey = RemoteNote::id,
         query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
+    )
+
+    suspend fun schoolInfo(account: Account): List<RemoteSchoolInfo> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.SCHOOL_INFO_PATH,
+        serializer = RemoteSchoolInfo.serializer(),
+        cursor = RemoteSchoolInfo::id,
+        rowKey = RemoteSchoolInfo::id,
+        query = { addQueryParameter("pupilId", account.pupil.id.toString()) },
+    )
+
+    /** Every teacher of the school, not only this pupil's, so the rows are school-wide data. */
+    suspend fun teachers(account: Account, period: Period): List<RemoteTeacher> = fetchAllPages(
+        account = account,
+        path = HebeProtocol.TEACHERS_PATH,
+        serializer = RemoteTeacher.serializer(),
+        cursor = RemoteTeacher::id,
+        rowKey = RemoteTeacher::id,
+        query = {
+            addQueryParameter("pupilId", account.pupil.id.toString())
+            addQueryParameter("periodId", period.id.toString())
+        },
     )
 
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam> = fetchAllPages(
@@ -279,8 +306,8 @@ class HebeClient(
     }
 
     /** Sends a signed request and returns its body once both HTTP and `Status` say it succeeded. */
-    private suspend fun execute(request: Request): String {
-        val (httpCode, body) = signedClient.newCall(request).executeAsync().use { response ->
+    private suspend fun execute(request: Request, client: OkHttpClient = signedClient): String {
+        val (httpCode, body) = client.newCall(request).executeAsync().use { response ->
             response.code to withContext(Dispatchers.IO) { response.body.string() }
         }
         val succeeded = httpCode in 200..299

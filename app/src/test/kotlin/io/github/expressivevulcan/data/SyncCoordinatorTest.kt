@@ -17,6 +17,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 class SyncCoordinatorTest {
@@ -30,18 +31,25 @@ class SyncCoordinatorTest {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val clock = MovableClock(Instant.parse("2026-10-29T06:30:00Z"))
     private val syncs = AtomicInteger()
-    private val signedOut = CompletableDeferred<Unit>()
+    private val syncsOf = ConcurrentHashMap<String, AtomicInteger>()
+    private val signedOut = CompletableDeferred<String>()
 
+    @Volatile
+    private var activeId: String = "a"
     private var syncBody: suspend () -> Unit = {}
 
     private val coordinator = SyncCoordinator(
         scope = scope,
         clock = clock,
-        sync = {
-            syncs.incrementAndGet()
-            syncBody()
+        active = {
+            val id = activeId
+            SyncCoordinator.Target(id) {
+                syncs.incrementAndGet()
+                syncsOf.getOrPut(id) { AtomicInteger() }.incrementAndGet()
+                syncBody()
+            }
         },
-        signOut = { signedOut.complete(Unit) },
+        signOut = { signedOut.complete(it) },
     )
 
     @After
@@ -52,7 +60,7 @@ class SyncCoordinatorTest {
     }
 
     @Test
-    fun `signing out stops a stalled sync instead of waiting for it`() = runBlocking {
+    fun `signing out stops a stalled sync instead of waiting for it`() = runBlocking<Unit> {
         val cancelled = CompletableDeferred<Unit>()
         val started = CompletableDeferred<Unit>()
         syncBody = {
@@ -66,7 +74,7 @@ class SyncCoordinatorTest {
         coordinator.requestSync()
         started.await()
 
-        coordinator.signOut()
+        coordinator.signOut("a")
 
         withTimeout(TIMEOUT_MILLIS) {
             cancelled.await()
@@ -90,7 +98,7 @@ class SyncCoordinatorTest {
         started.await()
         coordinator.requestSync()
 
-        coordinator.signOut()
+        coordinator.signOut("a")
 
         withTimeout(TIMEOUT_MILLIS) { cancelled.await() }
         assertEquals(1, syncs.get())
@@ -98,7 +106,7 @@ class SyncCoordinatorTest {
 
     @Test
     fun `signing out with nothing running still signs out`() = runBlocking {
-        coordinator.signOut()
+        coordinator.signOut("a")
 
         withTimeout(TIMEOUT_MILLIS) { signedOut.await() }
         assertTrue(signedOut.isCompleted)
@@ -146,6 +154,106 @@ class SyncCoordinatorTest {
         settle()
 
         assertEquals(2, syncs.get())
+    }
+
+    @Test
+    fun aRequestDuringSignOutStartsNothing() = runBlocking<Unit> {
+        coordinator.signOut("a")
+        coordinator.requestSync()
+        coordinator.requestSyncIfDue()
+        settle()
+
+        assertEquals(0, syncs.get())
+        assertEquals("a", signedOut.await())
+    }
+
+    @Test
+    fun aFailedSignOutLeavesTheAccountSyncingAndTheScopeAlive() = runBlocking {
+        val attempts = AtomicInteger()
+        val failing = SyncCoordinator(
+            scope = scope,
+            clock = clock,
+            active = { SyncCoordinator.Target("a") { syncs.incrementAndGet() } },
+            signOut = {
+                if (attempts.incrementAndGet() == 1) throw IllegalStateException("disk full")
+                signedOut.complete(it)
+            },
+        )
+
+        failing.signOut("a")
+        settle()
+        failing.requestSync()
+        settle()
+        assertEquals(1, syncs.get())
+
+        failing.signOut("a")
+        assertEquals("a", signedOut.await())
+    }
+
+    @Test
+    fun sampleDataWithNoIdSyncsAndSurvivesAnotherAccountSigningOut() = runBlocking {
+        val sampleSyncs = AtomicInteger()
+        val sample = SyncCoordinator(
+            scope = scope,
+            clock = clock,
+            active = { SyncCoordinator.Target(null) { sampleSyncs.incrementAndGet() } },
+            signOut = { signedOut.complete(it) },
+        )
+
+        sample.requestSyncIfDue()
+        settle()
+        sample.requestSync()
+        settle()
+        sample.signOut("x")
+        assertEquals("x", signedOut.await())
+        sample.requestSync()
+        settle()
+
+        assertEquals(3, sampleSyncs.get())
+    }
+
+    @Test
+    fun gapIsPerAccount() = runBlocking {
+        coordinator.requestSyncIfDue()
+        settle()
+        clock.current = clock.current.plus(Duration.ofMinutes(1))
+
+        activeId = "b"
+        coordinator.requestSyncIfDue()
+        settle()
+        activeId = "a"
+        coordinator.requestSyncIfDue()
+        settle()
+
+        assertEquals(1, syncsOf.getValue("a").get())
+        assertEquals(1, syncsOf.getValue("b").get())
+    }
+
+    @Test
+    fun signOutStopsOnlyThatAccount() = runBlocking {
+        val cancelled = ConcurrentHashMap.newKeySet<String>()
+        syncBody = {
+            val id = activeId
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled += id
+            }
+        }
+        coordinator.requestSync()
+        settle()
+        activeId = "b"
+        coordinator.requestSync()
+        settle()
+
+        coordinator.signOut("a")
+
+        assertEquals("a", withTimeout(TIMEOUT_MILLIS) { signedOut.await() })
+        assertEquals(setOf("a"), cancelled.toSet())
+        // Still running, so a second request for it is dropped.
+        coordinator.requestSync()
+        settle()
+        assertEquals(1, syncsOf.getValue("b").get())
     }
 
     private companion object {

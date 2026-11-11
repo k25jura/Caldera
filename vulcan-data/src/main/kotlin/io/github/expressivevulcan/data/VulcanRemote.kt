@@ -6,6 +6,8 @@ import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Registration
 import io.github.expressivevulcan.hebe.RemoteAttendance
 import io.github.expressivevulcan.hebe.RemoteNote
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteLesson
@@ -35,6 +37,8 @@ interface VulcanRemote {
     suspend fun termSummaries(account: Account, period: Period): List<RemoteTermSummary>
     suspend fun subjectAverages(account: Account, period: Period): List<RemoteSubjectAverage>
     suspend fun notes(account: Account): List<RemoteNote>
+    suspend fun schoolInfo(account: Account): List<RemoteSchoolInfo>
+    suspend fun teachers(account: Account, period: Period): List<RemoteTeacher>
     suspend fun exams(account: Account, from: LocalDate, to: LocalDate): List<RemoteExam>
     suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation>
     suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber?
@@ -42,9 +46,10 @@ interface VulcanRemote {
     suspend fun forgetDevice()
 }
 
-/** The real server, signing with this device's KeyStore key. */
+/** The real server, signing with this device's KeyStore key under [keyAlias], one per login. */
 class HebeRemote(
     private val deviceModel: String,
+    private val keyAlias: String = AndroidKeyStoreDeviceKey.DEFAULT_ALIAS,
     private val httpClient: OkHttpClient = morningSurgeClient(),
 ) : VulcanRemote {
 
@@ -54,7 +59,7 @@ class HebeRemote(
     // Key generation can take seconds, so the client is built on first use and off the main thread.
     private suspend fun client(): HebeClient = clientLock.withLock {
         client ?: withContext(Dispatchers.IO) {
-            HebeClient(AndroidKeyStoreDeviceKey.getOrCreate(), deviceModel, httpClient)
+            HebeClient(AndroidKeyStoreDeviceKey.getOrCreate(keyAlias), deviceModel, httpClient)
         }.also { client = it }
     }
 
@@ -79,6 +84,10 @@ class HebeRemote(
 
     override suspend fun notes(account: Account) = client().notes(account)
 
+    override suspend fun schoolInfo(account: Account) = client().schoolInfo(account)
+
+    override suspend fun teachers(account: Account, period: Period) = client().teachers(account, period)
+
     override suspend fun exams(account: Account, from: LocalDate, to: LocalDate) = client().exams(account, from, to)
 
     override suspend fun vacations(account: Account, from: LocalDate, to: LocalDate) =
@@ -89,7 +98,7 @@ class HebeRemote(
     override suspend fun presenceMonths(account: Account, period: Period) = client().presenceMonths(account, period)
 
     override suspend fun forgetDevice() = clientLock.withLock {
-        withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete() }
+        withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete(keyAlias) }
         client = null
     }
 

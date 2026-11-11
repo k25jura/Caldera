@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,23 +44,32 @@ data class GlassMenuItem(
     val label: String,
     @DrawableRes val icon: Int? = null,
     val selected: Boolean = false,
+    /** Replaces [icon], for a picture such as an account's avatar. */
+    val leading: (@Composable () -> Unit)? = null,
+    val isDivider: Boolean = false,
     val onClick: () -> Unit,
-)
+) {
+    companion object {
+        /** A thin line between two groups of rows. */
+        val Divider = GlassMenuItem(label = "", isDivider = true, onClick = {})
+    }
+}
 
 private const val CLOSED_SCALE = 0.8f
 private val MenuGap = 6.dp
 private val MenuMinWidth = 178.dp
 private val MenuMaxWidth = 280.dp
+private val LeadingSize = 28.dp
 private val MenuShape = RoundedCornerShape(24.dp)
 private val ItemShape = RoundedCornerShape(18.dp)
 
-/** Right-aligned to [anchor], below it, or above it when it would not fit, and always on the page. */
-fun menuPosition(anchor: IntRect, menu: IntSize, page: IntSize, gap: Int, margin: Int): IntOffset {
+/** Right-aligned to [anchor] (left-aligned with [fromStart]), below it, or above it when it would not fit, and always on the page. */
+fun menuPosition(anchor: IntRect, menu: IntSize, page: IntSize, gap: Int, margin: Int, fromStart: Boolean = false): IntOffset {
     val rightmost = (page.width - menu.width - margin).coerceAtLeast(margin)
     val below = anchor.bottom + gap
     val above = anchor.top - gap - menu.height
     return IntOffset(
-        x = (anchor.right - menu.width).coerceIn(margin, rightmost),
+        x = (if (fromStart) anchor.left else anchor.right - menu.width).coerceIn(margin, rightmost),
         y = when {
             below + menu.height <= page.height - margin -> below
             above >= margin -> above
@@ -70,10 +80,17 @@ fun menuPosition(anchor: IntRect, menu: IntSize, page: IntSize, gap: Int, margin
 
 /**
  * The one frosted list, shared by navigation and dropdowns so they cannot drift apart. It stays
- * composed while closed, so it can spring shut before it leaves the overlay.
+ * composed while closed, so it can spring shut before it leaves the overlay. With [fromStart] it grows
+ * from the anchor's left edge, for an anchor at the start of the page.
  */
 @Composable
-fun GlassMenu(expanded: Boolean, anchor: Rect, onDismiss: () -> Unit, items: List<GlassMenuItem>) {
+fun GlassMenu(
+    expanded: Boolean,
+    anchor: Rect,
+    onDismiss: () -> Unit,
+    items: List<GlassMenuItem>,
+    fromStart: Boolean = false,
+) {
     val progress by animateFloatAsState(if (expanded) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     val hazeState = LocalPageOverlay.current.hazeState
 
@@ -96,6 +113,7 @@ fun GlassMenu(expanded: Boolean, anchor: Rect, onDismiss: () -> Unit, items: Lis
                             page = IntSize(constraints.maxWidth, constraints.maxHeight),
                             gap = MenuGap.roundToPx(),
                             margin = ScreenMargin.roundToPx(),
+                            fromStart = fromStart,
                         )
                         layout(constraints.maxWidth, constraints.maxHeight) {
                             menu.placeRelativeWithLayer(position) {
@@ -103,7 +121,7 @@ fun GlassMenu(expanded: Boolean, anchor: Rect, onDismiss: () -> Unit, items: Lis
                                 scaleX = scale
                                 scaleY = scale
                                 alpha = progress.coerceIn(0f, 1f)
-                                transformOrigin = TransformOrigin(1f, if (position.y < anchor.top) 1f else 0f)
+                                transformOrigin = TransformOrigin(if (fromStart) 0f else 1f, if (position.y < anchor.top) 1f else 0f)
                             }
                         }
                     }
@@ -111,6 +129,10 @@ fun GlassMenu(expanded: Boolean, anchor: Rect, onDismiss: () -> Unit, items: Lis
             ) {
                 Column(Modifier.width(IntrinsicSize.Max).padding(6.dp).widthIn(min = MenuMinWidth - 12.dp)) {
                     items.forEach { item ->
+                        if (item.isDivider) {
+                            HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            return@forEach
+                        }
                         MenuRow(
                             item = item,
                             onClick = {
@@ -138,7 +160,11 @@ private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        item.icon?.let { Icon(painterResource(it), null, Modifier.size(24.dp), scheme.primary) }
+        if (item.leading != null) {
+            Box(Modifier.size(LeadingSize), contentAlignment = Alignment.Center, content = { item.leading.invoke() })
+        } else {
+            item.icon?.let { Icon(painterResource(it), null, Modifier.size(24.dp), scheme.primary) }
+        }
         Text(
             text = item.label,
             style = MaterialTheme.typography.bodyLarge,

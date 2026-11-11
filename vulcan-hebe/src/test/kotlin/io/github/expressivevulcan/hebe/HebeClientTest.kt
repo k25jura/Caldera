@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect.CloseSocket
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 class HebeClientTest {
 
@@ -293,6 +295,20 @@ class HebeClientTest {
         client.gradesRawJson(noneCurrent)
 
         assertTrue("periodId=42" in server.takeRequest().target)
+    }
+
+    @Test
+    fun `registerIsSentOnceWhenTheConnectionDrops`() = runTest {
+        enqueueRoutingRules()
+        server.enqueue(MockResponse.Builder().onRequestBody(CloseSocket()).build())
+        // What a retry would be answered with, so an unfixed client shows up as a count rather than a hang.
+        enqueueRegistered(restUrl = null)
+
+        val error = runCatching { client.register(token = "3S1ABCD", pin = "123456", symbol = "powiatwulkanowy") }.exceptionOrNull()
+
+        // The routing rules plus one registration: a single-use token is never sent twice.
+        assertEquals(2, server.requestCount)
+        assertTrue(error is IOException)
     }
 
     @Test

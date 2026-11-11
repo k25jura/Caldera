@@ -28,6 +28,12 @@ data class AccountEntity(
     val journalStart: LocalDate? = null,
     val journalEnd: LocalDate? = null,
     @ColumnInfo(defaultValue = "") val educators: List<String> = emptyList(),
+    val loginId: Int? = null,
+    val loginRole: String? = null,
+    val schoolTopic: String? = null,
+    val constituentName: String? = null,
+    val constituentAddress: String? = null,
+    val constituentPatron: String? = null,
 )
 
 @Entity(tableName = "period")
@@ -60,6 +66,8 @@ data class GradeEntity(
     val modifiedAt: LocalDate? = null,
     /** What this grade was before a correction. The row's other fields are the correction's. */
     val replacedContent: String? = null,
+    /** The percent the teacher entered with the grade, as `87%`, or null when there was none. */
+    val percent: String? = null,
 )
 
 /** [Changed] is only for a change type this client does not know. */
@@ -98,6 +106,30 @@ data class LessonEntity(
 @Entity(tableName = "grade_read")
 data class GradeReadEntity(@PrimaryKey val gradeId: Int)
 
+/** A school announcement. [id] is the server's, so a sync replaces the table. */
+@Entity(tableName = "school_info")
+data class SchoolInfoEntity(
+    @PrimaryKey val id: Int,
+    val topic: String,
+    val content: String,
+    val date: LocalDate?,
+    val modifiedAt: Instant?,
+)
+
+/** School-wide, not only this pupil's teachers. [id] is the server's. */
+@Entity(tableName = "teacher")
+data class TeacherEntity(
+    @PrimaryKey val id: Int,
+    val name: String?,
+    val surname: String?,
+    val displayName: String?,
+    val description: String?,
+)
+
+/** What a notification has already announced, so a sync that sees it again stays quiet. */
+@Entity(tableName = "notified", primaryKeys = ["domain", "key"])
+data class NotifiedEntity(val domain: String, val key: String)
+
 /** False when the pupil should not expect this lesson in this slot. */
 val LessonEntity.takesPlace: Boolean
     get() = status != LessonStatus.Cancelled && status != LessonStatus.Moved
@@ -111,6 +143,10 @@ val LessonEntity.isStruckOut: Boolean
     get() = !takesPlace && tripName == null
 
 enum class AttendanceStatus { Present, Absent, Excused, Late, ExcusedLate, Exempt, SchoolReason, Other, Unmarked }
+
+/** Excused or not. VULCAN counts an exemption and a school reason apart from absences, and so does the app. */
+val AttendanceStatus.isAbsence: Boolean
+    get() = this == AttendanceStatus.Absent || this == AttendanceStatus.Excused
 
 @Entity(tableName = "attendance", primaryKeys = ["id", "date"], indices = [Index("date")])
 data class AttendanceEntity(
@@ -200,6 +236,8 @@ enum class SyncDomain {
     Exams,
     LuckyNumber,
     DaysOff,
+    SchoolInfo,
+    Teachers,
 }
 
 enum class SyncFailure { Network, ServerBusy, BadResponse, DeviceNotPaired, AppUnsupported, Rejected }

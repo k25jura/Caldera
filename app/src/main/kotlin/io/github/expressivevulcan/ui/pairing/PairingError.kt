@@ -15,6 +15,10 @@ sealed interface PairingError {
     data object UnknownTokenPrefix : PairingError
     data object AppUnsupported : PairingError
     data object NoAccounts : PairingError
+    data object AlreadyAdded : PairingError
+
+    /** The session ended or the pupil left the login. The app's own wording, so never [Other]. */
+    data object NotAdded : PairingError
     data object Network : PairingError
     data class Other(val detail: String) : PairingError
 }

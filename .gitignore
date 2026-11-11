@@ -14,3 +14,4 @@ captures/
 # Android Studio: keep shared run configs, drop per-user state
 .idea/*
 !.idea/runConfigurations/
+__pycache__/

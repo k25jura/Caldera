@@ -20,15 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import io.github.expressivevulcan.data.AccentColor
 import io.github.expressivevulcan.data.ThemeMode
 
 // Dzienniczek VULCAN's blue, which is also the dark scheme's primaryContainer.
-private val VulcanBlue = Color(0xFF0026CA)
+internal val VulcanBlue = Color(0xFF0026CA)
 private val VulcanBlueLight = Color(0xFFB9C3FF)
 
 // Every surface is set, because Material's defaults are tinted purple. Tertiary stays amber so test
 // dots can't be mistaken for the blue change dots.
-private val LightFallback = lightColorScheme(
+internal val LightFallback = lightColorScheme(
     primary = VulcanBlue,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDEE1FF),
@@ -61,7 +62,7 @@ private val LightFallback = lightColorScheme(
     outlineVariant = Color(0xFFC5C5D4),
 )
 
-private val DarkFallback = darkColorScheme(
+internal val DarkFallback = darkColorScheme(
     primary = VulcanBlueLight,
     onPrimary = Color(0xFF001F8F),
     primaryContainer = VulcanBlue,
@@ -100,6 +101,8 @@ fun ExpressiveVulcanTheme(
     themeMode: ThemeMode,
     wallpaperColors: Boolean,
     languageTag: String,
+    accent: AccentColor = AccentColor.VulcanBlue,
+    systemBarsKey: Any? = null,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -111,7 +114,7 @@ fun ExpressiveVulcanTheme(
     val activity = LocalActivity.current as? ComponentActivity
 
     // The chosen theme can differ from the system's, and the bar icons have to follow the app's.
-    DisposableEffect(activity, darkTheme) {
+    DisposableEffect(activity, darkTheme, systemBarsKey) {
         val barStyle = if (darkTheme) {
             SystemBarStyle.dark(Color.Transparent.toArgb())
         } else {
@@ -124,8 +127,7 @@ fun ExpressiveVulcanTheme(
     val colorScheme = when {
         wallpaperColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> DarkFallback
-        else -> LightFallback
+        else -> accentScheme(accent, darkTheme)
     }
     val typography = remember(languageTag) { appTypography(appFontFamily(appFontFor(languageTag))) }
     val tokens = remember(colorScheme, darkTheme) { appTokens(colorScheme, darkTheme) }

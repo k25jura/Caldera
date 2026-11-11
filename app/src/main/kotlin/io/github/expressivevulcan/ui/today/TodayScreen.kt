@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,6 +47,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +61,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.ui.calendar.pageJump
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
@@ -69,6 +73,7 @@ import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
 import io.github.expressivevulcan.ui.format.weekdayName
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
@@ -153,8 +158,8 @@ fun TodayScreen(
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
                         })
                     }
-                    TodayChip.Tests -> itemsIndexed(state.tests) { index, exam ->
-                        TestRow(exam, index, state.tests.size) { anchor -> openTest = OpenTest(exam, anchor) }
+                    TodayChip.Tests -> days(state.testDays, state.date) { exam, index, count ->
+                        TestRow(exam, index, count) { anchor -> openTest = OpenTest(exam, anchor) }
                     }
                     TodayChip.NewGrades -> {
                         item {
@@ -162,8 +167,8 @@ fun TodayScreen(
                                 TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.today_mark_all_read)) }
                             }
                         }
-                        itemsIndexed(state.newGrades) { index, grade ->
-                            GradeRow(grade, index, state.newGrades.size, onClick = { onOpenGrade(grade) })
+                        days(state.gradeDays, state.date) { grade, index, count ->
+                            GradeRow(grade, index, count, onClick = { onOpenGrade(grade) })
                         }
                     }
                     TodayChip.Attendance -> itemsIndexed(state.attendance) { index, row ->
@@ -172,8 +177,8 @@ fun TodayScreen(
                             openLesson = OpenLesson(details, anchor)
                         }
                     }
-                    TodayChip.Changes -> itemsIndexed(state.changes) { index, lesson ->
-                        LessonRow(lesson, lesson.isFinished(state.now), index, state.changes.size, showDate = true, onOpen = { anchor ->
+                    TodayChip.Changes -> days(state.changeDays, state.date) { lesson, index, count ->
+                        LessonRow(lesson, lesson.isFinished(state.now), index, count, onOpen = { anchor ->
                             openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
                         })
                     }
@@ -184,6 +189,31 @@ fun TodayScreen(
     }
     openLesson?.let { LessonSheet(it.details, it.anchor, onDismiss = { openLesson = null }) }
     openTest?.let { TestSheet(it.exam, it.anchor, onDismiss = { openTest = null }) }
+}
+
+/** Each day's header, then its rows as one group, so a row's index and count are within its day. */
+private fun <T> LazyListScope.days(
+    days: List<DayGroup<T>>,
+    today: LocalDate,
+    row: @Composable (item: T, index: Int, count: Int) -> Unit,
+) {
+    days.forEach { day ->
+        item(key = "day-${day.date}") { DayHeader(day.date, today) }
+        itemsIndexed(day.items) { index, item -> row(item, index, day.items.size) }
+    }
+}
+
+/** "Today, Wed 5 Nov", "Tomorrow, Thu 6 Nov", then the date alone. */
+@Composable
+private fun DayHeader(date: LocalDate, today: LocalDate) {
+    val locale = rememberLocale()
+    val day = shortWeekdayDayMonth(date, locale)
+    val text = when (date) {
+        today -> stringResource(R.string.today_header_today, day)
+        today.plusDays(1) -> stringResource(R.string.today_header_tomorrow, day)
+        else -> day.replaceFirstChar { it.titlecase(locale) }
+    }
+    SectionLabel(text, Modifier.semantics { heading() })
 }
 
 @Composable
@@ -325,13 +355,12 @@ private fun TodayChip.label(): Int = when (this) {
 @Composable
 private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    val date = dayMonth(exam.deadline)
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = exam.subjectName,
         titleColor = testTypeColor(exam.type),
-        subtitle = if (exam.description.isBlank()) date else "$date - ${exam.description}",
+        subtitle = exam.description.ifBlank { null },
         modifier = Modifier.trackBounds(bounds),
     )
 }
@@ -342,10 +371,7 @@ private fun GradeRow(grade: GradeEntity, index: Int, count: Int, onClick: () -> 
         position = rowPosition(index, count),
         onClick = onClick,
         title = grade.subjectName,
-        subtitle = listOfNotNull(
-            grade.createdAt?.let { dayMonth(it) },
-            grade.columnName.ifEmpty { grade.categoryName.orEmpty() }.ifEmpty { null },
-        ).joinToString(" - "),
+        subtitle = grade.columnName.ifEmpty { grade.categoryName.orEmpty() }.ifEmpty { null },
         trailing = { GradeText(grade.content, grade.color) },
     )
 }

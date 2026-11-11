@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">ExpressiveVulcan</string>
+    <string name="app_name" translatable="false">Caldera</string>
 
     <string name="pairing_title">Connect your register</string>
     <string name="pairing_hint">In the web register, open Uczeń, then Dostęp mobilny, and generate a new token.</string>
@@ -11,14 +11,29 @@
     <string name="pairing_sample">Preview with sample data</string>
     <string name="pairing_sample_hint">Sample data uses a made-up pupil and needs no token.</string>
 
+    <string name="pairing_mode_text">Text</string>
+    <string name="pairing_mode_qr">QR code</string>
+    <string name="pairing_qr_prompt">Point at the code on the VULCAN page</string>
+    <string name="pairing_qr_invalid">That isn\'t the code from the VULCAN page. Keep pointing at the one with your token.</string>
+    <string name="pairing_qr_done">Code read, school symbol found</string>
+    <string name="pairing_qr_pin_note">The code doesn\'t include your PIN. Type it, then connect.</string>
+    <string name="pairing_qr_camera_off">The camera is off for this app, so it can\'t read the code. Allow it, or type the token instead.</string>
+    <string name="pairing_qr_allow">Allow the camera</string>
+    <string name="pairing_qr_use_text">Use the text form</string>
+    <string name="pairing_qr_camera_description">Camera view for the QR code</string>
+
     <string name="pairing_error_wrong_pin">That PIN is wrong. Check it and try again.</string>
     <string name="pairing_error_wrong_token">That token isn\'t valid. Check it and try again.</string>
-    <string name="pairing_error_used_token">That token has already been used. Generate a new one in the web register.</string>
+    <string name="pairing_error_used_token">That token has already been used. Open the device list on the VULCAN site and generate a new token.</string>
     <string name="pairing_error_expired_token">That token has expired. Generate a new one in the web register.</string>
     <string name="pairing_error_unknown_symbol">VULCAN doesn\'t recognise that symbol. Check it and try again.</string>
     <string name="pairing_error_unknown_prefix">That token doesn\'t match any VULCAN server. Check it and try again.</string>
     <string name="pairing_error_unsupported">Your school doesn\'t allow this app. It may have moved to eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Connected, but VULCAN returned no pupils for this login.</string>
+    <string name="pairing_error_already_added">That pupil is already on this phone. The token has been used, so generate a new one to add someone else.</string>
+    <string name="pairing_error_not_added">That pupil couldn\'t be added. Try again, and if it still fails, generate a new token in the web register.</string>
+    <string name="pairing_choose_pupil">Choose a pupil</string>
+    <string name="add_account_title">Add account</string>
     <string name="pairing_error_network">Couldn\'t reach VULCAN. Check your connection and try again.</string>
     <string name="pairing_error_generic">VULCAN refused the request: %1$s</string>
 
@@ -27,24 +42,35 @@
     <string name="tab_timetable">Timetable</string>
     <string name="tab_attendance">Attendance</string>
     <string name="tab_tests">Tests</string>
+    <string name="tab_teachers">Teachers</string>
     <string name="action_more_pages">More pages</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_open">Show month</string>
     <string name="calendar_close">Hide month</string>
+    <!-- A day off's name and its date -->
+    <string name="calendar_day_off_single">%1$s, %2$s</string>
+    <!-- A break's name, then its first and last day -->
+    <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Timetable change</string>
     <string name="calendar_test">Test</string>
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>
+    <string name="action_add_account">Add account</string>
+    <string name="action_account_page">Account page</string>
+    <string name="action_switch_account">Switch account</string>
+    <string name="account_role_pupil">Pupil</string>
+    <string name="account_role_parent_of">Parent of %1$s</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_leave_sample">Leave sample data</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
 
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_body">This deletes your cached data and this device\'s key. You\'ll need a new token to connect again.</string>
+    <string name="sign_out_body">Account: %1$s. This deletes the data saved for this account on this phone. If no other account here uses the same login, this device\'s key goes too and you\'ll need a new token to connect again.</string>
 
     <string name="sample_banner">Sample data</string>
     <string name="last_synced">Updated %1$s</string>
@@ -62,20 +88,53 @@
 
     <string name="account_title">Account</string>
     <string name="account_term">Current term</string>
-    <string name="account_journal_number">Journal number</string>
+    <string name="account_term_tile">%1$d · to %2$s</string>
+    <string name="account_journal_number">Journal no.</string>
     <string name="account_term_value">Term %1$d</string>
-    <string name="account_term_ends">Term %1$d, ends %2$s</string>
     <string name="account_sync_now">Sync now</string>
     <string name="account_device">This device</string>
+    <string name="account_picture_edit">Change picture</string>
+    <string name="account_picture_choose">Choose a picture</string>
+    <string name="account_picture_remove">Remove picture</string>
+    <string name="account_school">School</string>
+    <string name="account_device_model">Model</string>
+    <string name="account_app">App</string>
+    <string name="account_school_info">School information</string>
+    <string name="teachers_search">Search teachers or subjects</string>
+    <string name="teachers_yours">Your teachers</string>
+    <string name="teachers_everyone">Everyone at school</string>
+    <string name="teachers_none">No teachers to show</string>
+    <string name="action_sign_out_account">Sign out of this account</string>
+    <string name="account_picture_failed">That picture could not be used. The current one stays.</string>
+    <string name="crop_title">Crop picture</string>
+    <string name="crop_hint">Drag and pinch to fit the picture in the circle</string>
+    <!-- Puts the crop circle back to the middle of the photo -->
+    <string name="crop_reset">Reset</string>
+    <string name="crop_photo_description">Photo under the crop circle</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_data">Data</string>
+    <string name="settings_appearance_summary">Theme, accent, glass</string>
+    <string name="settings_sync_data">Sync and data</string>
+    <string name="settings_sync_summary">Sync on open</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_wallpaper">Wallpaper colours</string>
     <string name="settings_wallpaper_desc">Match the app to your wallpaper</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_desc">Colours buttons, highlights and selected items</string>
+    <string name="settings_accent_inactive">Turn off wallpaper colours to choose an accent</string>
+    <string name="accent_vulcan_blue">VULCAN blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_pink">Pink</string>
     <string name="settings_glass">Frosted glass</string>
     <string name="settings_glass_desc">Blur behind floating controls</string>
     <string name="settings_theme">Theme</string>
@@ -86,6 +145,35 @@
     <string name="language_uk" translatable="false">Українська</string>
     <string name="settings_sync_open">Sync when opened</string>
     <string name="settings_sync_open_desc">Refresh when you open the app</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="notify_master">Notify me</string>
+    <string name="notify_master_desc">Check for new items in the background</string>
+    <string name="notify_permission_refused">Android is blocking notifications for this app, so this stays off. Allow them in the system settings for the app, then try again.</string>
+    <string name="notify_what">What to notify</string>
+    <string name="notify_interval">Check every</string>
+    <string name="notify_interval_minutes">%1$d min</string>
+    <string name="notify_grades">New grades</string>
+    <string name="notify_tests">New tests</string>
+    <string name="notify_absences">New absences</string>
+    <string name="notify_timetable">Timetable changes</string>
+    <string name="notify_watch">Watch VULCAN\'s notifications</string>
+    <string name="notify_watch_desc">Needs notification access, which only you can grant</string>
+    <string name="notify_dismiss">Dismiss VULCAN\'s notification</string>
+    <string name="notify_dismiss_desc">Remove it once this app has shown its own</string>
+    <string name="notify_dismiss_needs_watch">Turn on watching first</string>
+    <string name="notify_vulcan_app">VULCAN app</string>
+    <string name="notify_access_needed">Notification access is needed</string>
+    <string name="notify_access">Notification access</string>
+    <string name="notify_access_granted">Granted. Tap to review it in Android\'s settings</string>
+    <string name="notify_access_missing">Not granted. Tap to open Android\'s settings</string>
+    <string name="notify_line_generic">Open the app to see what is new</string>
+    <!-- What happened or when, then the details, in a notification line -->
+    <string name="notify_line_part">%1$s: %2$s</string>
+    <!-- A lesson's number in the day, in a notification line -->
+    <string name="notify_lesson">lesson %1$d</string>
+    <!-- Under a notification's list, how many changes it leaves out -->
+    <string name="notify_more">+%1$d more</string>
+    <string name="notify_summary">New in the diary</string>
 
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
@@ -106,6 +194,7 @@
     <string name="lesson_replaced">Replaced %1$s</string>
     <string name="lesson_moved">Moved</string>
     <string name="lesson_moved_here">Moved here</string>
+    <string name="lesson_moved_here_from">Moved here from %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">No attendance recorded yet.</string>
@@ -159,11 +248,15 @@
     <string name="row_expanded">Expanded</string>
     <string name="row_collapsed">Collapsed</string>
     <string name="grades_was">was %1$s</string>
+    <!-- The percent a teacher entered with a grade, shown under it -->
+    <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Proposed</string>
     <string name="grades_final">Final</string>
     <string name="today_current">%1$s, current lesson:</string>
     <string name="today_next_class">Next class, %1$s</string>
     <string name="today_mark_all_read">Mark all read</string>
+    <string name="today_header_today">Today, %1$s</string>
+    <string name="today_header_tomorrow">Tomorrow, %1$s</string>
     <string name="today_finished">%1$s, no more lessons</string>
     <string name="today_no_lessons">%1$s, no lessons</string>
     <string name="today_lucky_number">Lucky number</string>

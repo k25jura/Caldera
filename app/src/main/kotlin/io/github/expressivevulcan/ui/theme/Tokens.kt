@@ -20,6 +20,8 @@ data class AppTokens(
     val testTest: Color,
     val testClassWork: Color,
     val unreadDot: Color,
+    /** A grade drawn on an [unreadDot] circle. */
+    val onUnreadDot: Color,
 )
 
 fun appTokens(scheme: ColorScheme, darkTheme: Boolean) = AppTokens(
@@ -35,6 +37,7 @@ fun appTokens(scheme: ColorScheme, darkTheme: Boolean) = AppTokens(
     testTest = if (darkTheme) Color(0xFFFF8A80) else Color(0xFFC62828),
     testClassWork = if (darkTheme) Color(0xFFD0A6FF) else Color(0xFF7B3FA8),
     unreadDot = Color(0xFFFF5449),
+    onUnreadDot = Color(0xFFFFFFFF),
 )
 
 private const val GLOW_ALPHA_DARK = 0.22f

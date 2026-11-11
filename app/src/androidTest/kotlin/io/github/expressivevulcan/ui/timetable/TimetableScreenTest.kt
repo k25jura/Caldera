@@ -1,10 +1,13 @@
 package io.github.expressivevulcan.ui.timetable
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +36,7 @@ import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +45,13 @@ import java.time.YearMonth
 
 private const val FRAMES_INTO_THE_SLIDE = 120L
 private const val EARLY_IN_THE_SLIDE = 48L
+private const val LARGE_TEXT = 1.3f
+
+// The gap under the page title, which the switch is to match.
+private val SWITCH_GAP = 8.dp
+
+// Bounds land on whole pixels, which can take a fraction of a dp off the gap.
+private const val ROUNDING = 0.5f
 
 @RunWith(AndroidJUnit4::class)
 class TimetableScreenTest {
@@ -87,15 +99,29 @@ class TimetableScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(initial: TimetableUiState) {
+    private fun show(initial: TimetableUiState, fontScale: Float? = null) {
         shown = initial
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                PageScaffold(rememberHazeState()) {
-                    TimetableScreen(shown, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), onMonthShown = {})
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
+                    PageScaffold(rememberHazeState()) {
+                        TimetableScreen(shown, PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp), onMonthShown = {})
+                    }
                 }
             }
         }
+    }
+
+    /** Large text makes the switch taller, and the calendar has to move down with it rather than run under it. */
+    @Test
+    fun atLargeTextTheCalendarStartsAGapBelowTheSwitch() {
+        show(state(), fontScale = LARGE_TEXT)
+
+        val switch = compose.onNodeWithTag("view_switch").getBoundsInRoot()
+        val gap = (compose.onNodeWithTag("calendar").getBoundsInRoot().top - switch.bottom).value
+
+        assertTrue("The calendar is $gap dp under the switch", gap >= SWITCH_GAP.value - ROUNDING)
     }
 
     @Test

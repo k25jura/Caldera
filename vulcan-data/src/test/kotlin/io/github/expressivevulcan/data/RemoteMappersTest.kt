@@ -3,10 +3,12 @@ package io.github.expressivevulcan.data
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.AccountEntity
+import io.github.expressivevulcan.data.db.TeacherEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Educator
 import io.github.expressivevulcan.hebe.Journal
+import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
@@ -28,14 +30,18 @@ import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemotePresenceType
 import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteRoom
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
 import io.github.expressivevulcan.hebe.RemoteSubstitution
+import io.github.expressivevulcan.hebe.RemoteTeacher
 import io.github.expressivevulcan.hebe.RemoteTimeSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class RemoteMappersTest {
@@ -367,6 +373,28 @@ class RemoteMappersTest {
     }
 
     @Test
+    fun `a percent the teacher entered is kept`() {
+        val column = RemoteGradeColumn(id = 1, periodId = 41, weight = 1.0, subject = maths)
+        val grade = RemoteGrade(id = 1, content = "5", contentRaw = "5 (87%)", column = column)
+
+        assertEquals("87%", listOf(grade).toGradeEntities().single().percent)
+    }
+
+    @Test
+    fun `a grade without a percent has none`() {
+        val column = RemoteGradeColumn(id = 1, periodId = 41, weight = 1.0, subject = maths)
+
+        assertNull(listOf(RemoteGrade(id = 1, content = "5", contentRaw = "5", column = column)).toGradeEntities().single().percent)
+        assertNull(listOf(RemoteGrade(id = 1, content = "5", column = column)).toGradeEntities().single().percent)
+    }
+
+    @Test
+    fun `a percent can have decimals`() = assertEquals("87,5%", gradePercent("4+ (87,5 %)"))
+
+    @Test
+    fun `a percent sign elsewhere is not a percent`() = assertNull(gradePercent("100%"))
+
+    @Test
     fun `an uncorrected grade replaces nothing`() {
         assertNull(listOf(remoteGrade(1, "2", 2.0)).toGradeEntities().single().replacedContent)
     }
@@ -387,6 +415,13 @@ class RemoteMappersTest {
         assertEquals("Szkoła IM. Jana", cleanSchoolName("Szkoła IM. im. Jana"))
         assertEquals("Technikum 1", cleanSchoolName("Technikum 1"))
         assertNull(cleanSchoolName(null))
+    }
+
+    @Test
+    fun `the constituent name is cleaned like the school name`() {
+        val doubled = remoteAccount.copy(constituentUnit = ConstituentUnit(99, name = "ZS im. im. Jana"))
+
+        assertEquals("ZS im. Jana", doubled.toEntity("t").constituentName)
     }
 
     @Test
@@ -500,10 +535,11 @@ class RemoteMappersTest {
     }
 
     private val remoteAccount = Account(
-        unit = SchoolUnit(id = 12, symbol = "s", restUrl = "u", displayName = "SP im. im. Jana", short = "SP", address = "A", patron = "Jana"),
+        unit = SchoolUnit(id = 12, symbol = "s", restUrl = "u", displayName = "SP im. im. Jana", short = "SP", address = "A", patron = "Jana", schoolTopic = "Temat"),
         pupil = Pupil(id = 777, firstName = "Jan"),
         periods = listOf(Period(id = 41, current = true, level = 3)),
-        constituentUnit = ConstituentUnit(99),
+        constituentUnit = ConstituentUnit(99, name = "SP 1", address = "Długa 1", patron = "Jana"),
+        login = Login(id = 5, loginRole = "Uczen"),
         journal = Journal(date, date.plusDays(300), pupilNumber = 12),
         educators = listOf(Educator("Anna Nowak"), Educator(null)),
     )
@@ -521,6 +557,30 @@ class RemoteMappersTest {
         assertEquals(date, entity.journalStart)
         assertEquals(listOf("Anna Nowak"), entity.educators)
         assertEquals(3, remoteAccount.toPeriodEntities().single().level)
+    }
+
+    @Test
+    fun `an account keeps its login and constituent school`() {
+        val entity = remoteAccount.toEntity("t")
+
+        assertEquals(5, entity.loginId)
+        assertEquals("Uczen", entity.loginRole)
+        assertEquals("Temat", entity.schoolTopic)
+        assertEquals("SP 1", entity.constituentName)
+        assertEquals("Długa 1", entity.constituentAddress)
+        assertEquals("Jana", entity.constituentPatron)
+    }
+
+    @Test
+    fun `an account without a login or constituent leaves those null`() {
+        val bare = Account(unit = SchoolUnit(id = 1, symbol = "s", restUrl = "u"), pupil = Pupil(id = 2)).toEntity("t")
+
+        assertNull(bare.loginId)
+        assertNull(bare.loginRole)
+        assertNull(bare.schoolTopic)
+        assertNull(bare.constituentName)
+        assertNull(bare.constituentAddress)
+        assertNull(bare.constituentPatron)
     }
 
     @Test
@@ -667,5 +727,43 @@ class RemoteMappersTest {
         val other = plannedLesson.copy(id = 101, change = RemoteChange(id = 2, type = 2))
 
         assertEquals(2, listOf(plannedLesson, other).toLessonEntities(changes, ownGroup).size)
+    }
+
+    @Test
+    fun `school information keeps its text and reads its times as Polish wall time`() {
+        val row = listOf(
+            RemoteSchoolInfo(
+                id = 5,
+                topic = "Zebranie",
+                content = "W piątek",
+                date = LocalDate.of(2026, 10, 20),
+                modifiedAt = LocalDateTime.of(2026, 10, 21, 8, 30),
+            ),
+        ).toSchoolInfoEntities().single()
+
+        assertEquals(5, row.id)
+        assertEquals("Zebranie", row.topic)
+        assertEquals("W piątek", row.content)
+        assertEquals(LocalDate.of(2026, 10, 20), row.date)
+        assertEquals(Instant.parse("2026-10-21T06:30:00Z"), row.modifiedAt)
+    }
+
+    @Test
+    fun `school information with no dates leaves them null`() {
+        val row = listOf(RemoteSchoolInfo(id = 1)).toSchoolInfoEntities().single()
+
+        assertNull(row.date)
+        assertNull(row.modifiedAt)
+    }
+
+    @Test
+    fun `teachers keep their names and leave the missing ones null`() {
+        val rows = listOf(
+            RemoteTeacher(id = 3, name = "Anna", surname = "Nowak", displayName = "Nowak Anna [AN]", description = "matematyka"),
+            RemoteTeacher(id = 4),
+        ).toTeacherEntities()
+
+        assertEquals(TeacherEntity(3, "Anna", "Nowak", "Nowak Anna [AN]", "matematyka"), rows[0])
+        assertEquals(TeacherEntity(4, null, null, null, null), rows[1])
     }
 }

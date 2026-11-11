@@ -1,10 +1,13 @@
 package io.github.expressivevulcan.ui.attendance
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -61,20 +65,43 @@ class AttendanceScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(vararg rows: AttendanceEntity, lessons: List<LessonEntity> = emptyList()) {
+    private fun show(vararg rows: AttendanceEntity, lessons: List<LessonEntity> = emptyList(), fontScale: Float? = null) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                PageScaffold(rememberHazeState()) {
-                    if (showing) {
-                        AttendanceScreen(
-                            attendanceUiState(rows.toList(), lessons, emptyList(), year, today, emptySet(), emptySet()),
-                            PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
-                            onMonthShown = {},
-                        )
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
+                    PageScaffold(rememberHazeState()) {
+                        if (showing) {
+                            AttendanceScreen(
+                                attendanceUiState(rows.toList(), lessons, emptyList(), year, today, emptySet(), emptySet()),
+                                PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
+                                onMonthShown = {},
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun gapUnder(tag: String): Float {
+        val switch = compose.onNodeWithTag("view_switch").getBoundsInRoot()
+        return (compose.onNodeWithTag(tag).getBoundsInRoot().top - switch.bottom).value
+    }
+
+    /** Large text makes the switch taller, and the content has to move down with it rather than run under it. */
+    @Test
+    fun atLargeTextBothViewsStartAGapBelowTheSwitch() {
+        show(row(1, AttendanceStatus.Present), fontScale = LARGE_TEXT)
+
+        val calendarGap = gapUnder("calendar")
+        assertTrue("The calendar is $calendarGap dp under the switch", calendarGap >= SWITCH_GAP.value - ROUNDING)
+
+        compose.onNodeWithTag("view_switch_1").performClick()
+        compose.waitForIdle()
+
+        val yearGap = gapUnder("attendance_year")
+        assertTrue("The year is $yearGap dp under the switch", yearGap >= SWITCH_GAP.value - ROUNDING)
     }
 
     @Test
@@ -220,5 +247,15 @@ class AttendanceScreenTest {
 
         compose.onNodeWithText("Wycieczka do Krakowa").assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.attendance_status_present)).assertIsDisplayed()
+    }
+
+    private companion object {
+        const val LARGE_TEXT = 1.3f
+
+        // The gap under the page title, which the switch is to match.
+        val SWITCH_GAP = 8.dp
+
+        // Bounds land on whole pixels, which can take a fraction of a dp off the gap.
+        const val ROUNDING = 0.5f
     }
 }

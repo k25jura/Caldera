@@ -34,7 +34,7 @@ private const val GLOW_MID_ALPHA = 0.35f
 val ScreenMargin = 14.dp
 private val ClearOfTopControls = 64.dp
 private val ClearOfBottomControls = 92.dp
-private val GlowHeight = 280.dp
+internal val GlowHeight = 280.dp
 private val TopFadeBelowStatusBar = 72.dp
 private val BottomFadeAboveNavigationBar = 96.dp
 
@@ -91,7 +91,7 @@ fun PageScaffold(
 }
 
 @Composable
-private fun AmbientGlow(glow: Color, modifier: Modifier = Modifier) {
+internal fun AmbientGlow(glow: Color, modifier: Modifier = Modifier) {
     Box(
         modifier.drawBehind {
             drawRect(

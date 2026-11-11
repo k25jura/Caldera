@@ -56,8 +56,18 @@ data class TodayUiState(
         TodayChip.Changes -> changes.size
     }
 
+    // VULCAN gives a test a date and no time, so within a day tests keep the order they were added in.
+    val testDays: List<DayGroup<ExamEntity>> = groupByDay(tests, { it.deadline }, compareBy { it.id })
+
+    /** Newest day first, as grades look back rather than ahead. A grade with no date is never new, so it has no day. */
+    val gradeDays: List<DayGroup<GradeEntity>> = groupByDay(newGrades, { it.createdAt }, NEWEST_FIRST).asReversed()
+
+    val changeDays: List<DayGroup<LessonEntity>> = groupByDay(changes, { it.date }, compareBy { it.position })
+
     fun lessonFor(row: AttendanceEntity): LessonEntity? = row.position?.let { lessonIndex[row.date to it] }
 }
+
+private val NEWEST_FIRST = compareByDescending<GradeEntity> { it.createdAt }.thenByDescending { it.id }
 
 // Attendance has no read state, so it stays recent rather than unread.
 private const val RECENT_DAYS = 7L
@@ -94,17 +104,35 @@ fun todayUiState(
         tests = exams.filter { it.deadline in window }.sortedWith(compareBy({ it.deadline }, { it.id })),
         newGrades = grades
             .filter { it.isUnread(read, today) }
-            .sortedWith(compareByDescending<GradeEntity> { it.createdAt }.thenByDescending { it.id }),
+            .sortedWith(NEWEST_FIRST),
         attendance = attendance
             .filter { it.date >= oldestRecent && it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked }
             .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy { it.position }),
-        changes = lessons
-            .filter { it.date in window && it.status != LessonStatus.Planned }
+        // Yesterday too, so a change running past midnight stays until it ends, under yesterday's header.
+        changes = upcomingChanges(
+            lessons.filter { (it.date in window || it.date == today.minusDays(1)) && it.status != LessonStatus.Planned },
+            now,
+        )
+            // A move is two rows: the one on the day it moves to speaks for it, unless that day is past the window.
+            .filterNot { it.status == LessonStatus.Moved && it.movedTo?.let { to -> to <= window.endInclusive } == true }
             .sortedWith(compareBy({ it.date }, { it.position })),
         lessonIndex = lessons.associateBy { it.date to it.position },
         holiday = daysOff.firstOrNull { today in it.start..it.end }?.name,
         pupilNumber = pupilNumber,
     )
+}
+
+/**
+ * Leaves out a change once its lesson has ended, or once its day has passed when it has no end time.
+ * An end before the start is past midnight, so a late change stays until then.
+ */
+fun upcomingChanges(changes: List<LessonEntity>, now: LocalDateTime): List<LessonEntity> =
+    changes.filter { lesson -> lesson.changeEnd()?.let { it > now } ?: (lesson.date >= now.toLocalDate()) }
+
+private fun LessonEntity.changeEnd(): LocalDateTime? {
+    val end = endTime ?: return null
+    val ends = date.atTime(end)
+    return if (startTime != null && end < startTime) ends.plusDays(1) else ends
 }
 
 private fun hero(

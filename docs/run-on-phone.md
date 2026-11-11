@@ -22,7 +22,7 @@ adb shell am start -n io.github.expressivevulcan/.MainActivity
 Or from Android Studio: open the project, wait for the sync, pick **app** and your Pixel in the
 toolbar, then press **Run**.
 
-The app also appears in your launcher as **ExpressiveVulcan**, with the placeholder icon.
+The app also appears in your launcher as **Caldera**.
 
 ## Preview without a token
 

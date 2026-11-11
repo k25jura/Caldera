@@ -9,14 +9,29 @@
     <string name="pairing_sample">Podgląd z przykładowymi danymi</string>
     <string name="pairing_sample_hint">Przykładowe dane to fikcyjny uczeń. Token nie jest potrzebny.</string>
 
+    <string name="pairing_mode_text">Tekst</string>
+    <string name="pairing_mode_qr">Kod QR</string>
+    <string name="pairing_qr_prompt">Skieruj aparat na kod ze strony VULCAN</string>
+    <string name="pairing_qr_invalid">To nie jest kod ze strony VULCAN. Skieruj aparat na ten z tokenem.</string>
+    <string name="pairing_qr_done">Kod odczytany, znaleziono symbol szkoły</string>
+    <string name="pairing_qr_pin_note">Kod nie zawiera PIN-u. Wpisz go i połącz.</string>
+    <string name="pairing_qr_camera_off">Aparat jest wyłączony dla tej aplikacji, więc nie może odczytać kodu. Zezwól na niego albo wpisz token.</string>
+    <string name="pairing_qr_allow">Zezwól na aparat</string>
+    <string name="pairing_qr_use_text">Użyj formularza tekstowego</string>
+    <string name="pairing_qr_camera_description">Podgląd aparatu do kodu QR</string>
+
     <string name="pairing_error_wrong_pin">Ten PIN jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_wrong_token">Ten token jest nieprawidłowy. Sprawdź go i spróbuj ponownie.</string>
-    <string name="pairing_error_used_token">Ten token został już użyty. Wygeneruj nowy w dzienniku internetowym.</string>
+    <string name="pairing_error_used_token">Ten token został już użyty. Sprawdź listę urządzeń w serwisie VULCAN i wygeneruj nowy token.</string>
     <string name="pairing_error_expired_token">Ten token wygasł. Wygeneruj nowy w dzienniku internetowym.</string>
     <string name="pairing_error_unknown_symbol">VULCAN nie rozpoznaje tego symbolu. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_unknown_prefix">Ten token nie pasuje do żadnego serwera VULCAN. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_unsupported">Twoja szkoła nie zezwala na tę aplikację. Być może przeszła na eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Połączono, ale VULCAN nie zwrócił żadnych uczniów dla tego konta.</string>
+    <string name="pairing_error_already_added">Ten uczeń jest już na tym telefonie. Token został wykorzystany, więc aby dodać kogoś innego, wygeneruj nowy.</string>
+    <string name="pairing_error_not_added">Nie udało się dodać tego ucznia. Spróbuj ponownie, a jeśli to nie pomoże, wygeneruj nowy token w dzienniku internetowym.</string>
+    <string name="pairing_choose_pupil">Wybierz ucznia</string>
+    <string name="add_account_title">Dodaj konto</string>
     <string name="pairing_error_network">Nie udało się połączyć z serwisem VULCAN. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="pairing_error_generic">VULCAN odrzucił żądanie: %1$s</string>
 
@@ -25,24 +40,35 @@
     <string name="tab_timetable">Plan lekcji</string>
     <string name="tab_attendance">Frekwencja</string>
     <string name="tab_tests">Sprawdziany</string>
+    <string name="tab_teachers">Nauczyciele</string>
     <string name="action_more_pages">Więcej stron</string>
     <string name="calendar_today">Dziś</string>
     <string name="calendar_previous_month">Poprzedni miesiąc</string>
     <string name="calendar_next_month">Następny miesiąc</string>
     <string name="calendar_open">Pokaż miesiąc</string>
     <string name="calendar_close">Ukryj miesiąc</string>
+    <!-- A day off's name and its date -->
+    <string name="calendar_day_off_single">%1$s, %2$s</string>
+    <!-- A break's name, then its first and last day -->
+    <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Zmiana w planie</string>
     <string name="calendar_test">Sprawdzian</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>
+    <string name="action_add_account">Dodaj konto</string>
+    <string name="action_account_page">Strona konta</string>
+    <string name="action_switch_account">Zmień konto</string>
+    <string name="account_role_pupil">Uczeń</string>
+    <string name="account_role_parent_of">Rodzic ucznia: %1$s</string>
     <string name="action_refresh">Odśwież</string>
     <string name="action_sign_out">Wyloguj się</string>
     <string name="action_leave_sample">Zamknij przykładowe dane</string>
     <string name="action_cancel">Anuluj</string>
+    <string name="action_save">Zapisz</string>
 
     <string name="sign_out_title">Wylogować się?</string>
-    <string name="sign_out_body">Spowoduje to usunięcie zapisanych danych i klucza tego urządzenia. Aby połączyć się ponownie, potrzebny będzie nowy token.</string>
+    <string name="sign_out_body">Konto: %1$s. Spowoduje to usunięcie danych zapisanych dla tego konta na tym telefonie. Jeśli żadne inne konto tutaj nie korzysta z tego samego loginu, usunięty zostanie też klucz tego urządzenia i do ponownego połączenia potrzebny będzie nowy token.</string>
 
     <string name="sample_banner">Przykładowe dane</string>
     <string name="last_synced">Zaktualizowano %1$s</string>
@@ -60,20 +86,53 @@
 
     <string name="account_title">Konto</string>
     <string name="account_term">Bieżący okres</string>
-    <string name="account_journal_number">Numer w dzienniku</string>
+    <string name="account_term_tile">%1$d · do %2$s</string>
+    <string name="account_journal_number">Nr w dzienniku</string>
     <string name="account_term_value">Okres %1$d</string>
-    <string name="account_term_ends">Okres %1$d, do %2$s</string>
     <string name="account_sync_now">Synchronizuj teraz</string>
     <string name="account_device">To urządzenie</string>
+    <string name="account_picture_edit">Zmień zdjęcie</string>
+    <string name="account_picture_choose">Wybierz zdjęcie</string>
+    <string name="account_picture_remove">Usuń zdjęcie</string>
+    <string name="account_school">Szkoła</string>
+    <string name="account_device_model">Model</string>
+    <string name="account_app">Aplikacja</string>
+    <string name="account_school_info">Informacje ze szkoły</string>
+    <string name="teachers_search">Szukaj nauczycieli lub przedmiotów</string>
+    <string name="teachers_yours">Twoi nauczyciele</string>
+    <string name="teachers_everyone">Wszyscy w szkole</string>
+    <string name="teachers_none">Brak nauczycieli do pokazania</string>
+    <string name="action_sign_out_account">Wyloguj się z tego konta</string>
+    <string name="account_picture_failed">Nie udało się użyć tego zdjęcia. Obecne zostaje.</string>
+    <string name="crop_title">Przytnij zdjęcie</string>
+    <string name="crop_hint">Przesuń i rozsuń palce, aby dopasować zdjęcie do koła</string>
+    <!-- Puts the crop circle back to the middle of the photo -->
+    <string name="crop_reset">Resetuj</string>
+    <string name="crop_photo_description">Zdjęcie pod kołem kadrowania</string>
 
     <string name="settings_title">Ustawienia</string>
     <string name="settings_appearance">Wygląd</string>
-    <string name="settings_data">Dane</string>
+    <string name="settings_appearance_summary">Motyw, akcent, szkło</string>
+    <string name="settings_sync_data">Synchronizacja i dane</string>
+    <string name="settings_sync_summary">Synchronizacja po otwarciu</string>
+    <string name="settings_on">Włączone</string>
+    <string name="settings_off">Wyłączone</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
     <string name="settings_wallpaper">Kolory tapety</string>
     <string name="settings_wallpaper_desc">Dopasuj aplikację do tapety</string>
+    <string name="settings_accent">Kolor akcentu</string>
+    <string name="settings_accent_desc">Koloruje przyciski, wyróżnienia i zaznaczone elementy</string>
+    <string name="settings_accent_inactive">Wyłącz kolory tapety, aby wybrać akcent</string>
+    <string name="accent_vulcan_blue">Niebieski VULCAN</string>
+    <string name="accent_violet">Fioletowy</string>
+    <string name="accent_red">Czerwony</string>
+    <string name="accent_orange">Pomarańczowy</string>
+    <string name="accent_gold">Złoty</string>
+    <string name="accent_green">Zielony</string>
+    <string name="accent_teal">Morski</string>
+    <string name="accent_pink">Różowy</string>
     <string name="settings_glass">Matowe szkło</string>
     <string name="settings_glass_desc">Rozmycie za pływającymi elementami</string>
     <string name="settings_theme">Motyw</string>
@@ -81,6 +140,35 @@
     <string name="language_system">Systemowy</string>
     <string name="settings_sync_open">Synchronizuj po otwarciu</string>
     <string name="settings_sync_open_desc">Odświeżaj po uruchomieniu aplikacji</string>
+    <string name="settings_notifications">Powiadomienia</string>
+    <string name="notify_master">Powiadamiaj mnie</string>
+    <string name="notify_master_desc">Sprawdzaj nowości w tle</string>
+    <string name="notify_permission_refused">Android blokuje powiadomienia z tej aplikacji, więc ta opcja pozostaje wyłączona. Zezwól na nie w ustawieniach systemu dla aplikacji i spróbuj ponownie.</string>
+    <string name="notify_what">O czym powiadamiać</string>
+    <string name="notify_interval">Sprawdzaj co</string>
+    <string name="notify_interval_minutes">%1$d min</string>
+    <string name="notify_grades">Nowe oceny</string>
+    <string name="notify_tests">Nowe sprawdziany</string>
+    <string name="notify_absences">Nowe nieobecności</string>
+    <string name="notify_timetable">Zmiany w planie lekcji</string>
+    <string name="notify_watch">Obserwuj powiadomienia VULCAN-a</string>
+    <string name="notify_watch_desc">Wymaga dostępu do powiadomień, który może nadać tylko użytkownik</string>
+    <string name="notify_dismiss">Odrzucaj powiadomienie VULCAN-a</string>
+    <string name="notify_dismiss_desc">Usuń je, gdy ta aplikacja pokaże własne</string>
+    <string name="notify_dismiss_needs_watch">Najpierw włącz obserwowanie</string>
+    <string name="notify_vulcan_app">Aplikacja VULCAN</string>
+    <string name="notify_access_needed">Potrzebny jest dostęp do powiadomień</string>
+    <string name="notify_access">Dostęp do powiadomień</string>
+    <string name="notify_access_granted">Nadany. Dotknij, aby sprawdzić w ustawieniach Androida</string>
+    <string name="notify_access_missing">Nie nadany. Dotknij, aby otworzyć ustawienia Androida</string>
+    <string name="notify_line_generic">Otwórz aplikację, aby zobaczyć nowości</string>
+    <!-- What happened or when, then the details, in a notification line -->
+    <string name="notify_line_part">%1$s: %2$s</string>
+    <!-- A lesson's number in the day, in a notification line -->
+    <string name="notify_lesson">lekcja %1$d</string>
+    <!-- Under a notification's list, how many changes it leaves out -->
+    <string name="notify_more">+%1$d więcej</string>
+    <string name="notify_summary">Nowości w dzienniczku</string>
 
     <string name="about_title">O aplikacji</string>
     <string name="about_version">Wersja %1$s</string>
@@ -101,6 +189,7 @@
     <string name="lesson_replaced">Zamiast %1$s</string>
     <string name="lesson_moved">Przeniesiona</string>
     <string name="lesson_moved_here">Przeniesiona tutaj</string>
+    <string name="lesson_moved_here_from">Przeniesiona tutaj z %1$s</string>
     <string name="lesson_time">%1$s–%2$s</string>
 
     <string name="attendance_empty">Nie ma jeszcze wpisów frekwencji.</string>
@@ -154,11 +243,15 @@
     <string name="row_expanded">Rozwinięte</string>
     <string name="row_collapsed">Zwinięte</string>
     <string name="grades_was">było %1$s</string>
+    <!-- The percent a teacher entered with a grade, shown under it -->
+    <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Przewidywana</string>
     <string name="grades_final">Końcowa</string>
     <string name="today_current">%1$s, obecna lekcja:</string>
     <string name="today_next_class">Następna lekcja, %1$s</string>
     <string name="today_mark_all_read">Oznacz wszystkie jako przeczytane</string>
+    <string name="today_header_today">Dziś, %1$s</string>
+    <string name="today_header_tomorrow">Jutro, %1$s</string>
     <string name="today_finished">%1$s, koniec lekcji</string>
     <string name="today_no_lessons">%1$s, brak lekcji</string>
     <string name="today_lucky_number">Szczęśliwy numerek</string>
