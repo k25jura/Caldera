@@ -97,6 +97,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
@@ -237,9 +238,15 @@ fun MorphingCalendar(
         }
     }
 
-    // Added together, so a release carries on while the page takes over the step.
-    val offset = remember(weekOffset) {
-        { (slide.value + if (lifted) 0f else weekOffset?.invoke() ?: 0f).coerceIn(-MAX_SLIDE, MAX_SLIDE) }
+    // Added together, so a release carries on while the page takes over the step. The page's offset is read as
+    // each frame draws, against the selection as it is now, while the rows are the week composed last, which can
+    // be a week behind for a frame; the weeks between keep the two lined up meanwhile.
+    val composedWeek = weekOf(state.selected).first()
+    val offset = remember(weekOffset, composedWeek) {
+        {
+            val carried = weekOffset?.invoke()?.let { it + ChronoUnit.WEEKS.between(composedWeek, weekOf(state.selected).first()) }
+            (slide.value + if (lifted) 0f else carried ?: 0f).coerceIn(-MAX_SLIDE, MAX_SLIDE)
+        }
     }
 
     PageOverlaySlot {

@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.AppSpring
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -41,9 +42,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val DAYS_IN_WEEK = 7
-
-/** How far off a whole page a drag can take over a settling one, either way. */
-private const val HALF_PAGE = 0.5f
 
 enum class CalendarPaging { Day, Week }
 
@@ -193,50 +191,68 @@ fun CalendarPage(
         var settling: Job? = null
         var settlingTo = 0
         var takenOver = false
+        // Open while a drag is still being set up, which can wait on a settle to stop. The finger's first
+        // moves queue meanwhile, or a quick reversal would be measured from after them and read as no move.
+        var ready = CompletableDeferred(Unit)
+        var queued = 0f
+        fun moveBy(delta: Float) {
+            val held = weekDrag
+            // A week has nowhere to go past the year's ends, however many days are left.
+            val allowed = if (held == null) {
+                -delta
+            } else {
+                val lowest = if (held - 1 in standIns) held - 1f else held.toFloat()
+                val highest = if (held + 1 in standIns) held + 1f else held.toFloat()
+                val size = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
+                ((position() - delta / size).coerceIn(lowest, highest) - position()) * size
+            }
+            pager.dispatchRawDelta(allowed)
+        }
         PageDrag(
             start = {
-                // Counted first, so nothing reads the half-settled pager as a resting one meanwhile.
-                holds++
-                val running = settling
-                settling = null
-                takenOver = running != null
-                running?.cancelAndJoin()
-                takenOver = false
-                pager.stopScroll()
-                if (paging == CalendarPaging.Day) {
-                    val at = position()
-                    // Mid-settle, the selection has already moved on, so the drag carries on from its page
-                    // as it stands on screen rather than snapping to a whole one.
-                    val page = if (running != null) pageOf(calendar.selected) else at.roundToInt()
-                    val offset = if (running != null) (at - settlingTo).coerceIn(-HALF_PAGE, HALF_PAGE) else 0f
-                    pager.scrollToPage(page, offset)
-                    weekDrag = page
-                    standIns = listOf(-1, 1).mapNotNull { side ->
-                        weekTarget(calendar.selected, side, today, range)?.let { page + side to it }
-                    }.toMap()
+                val gate = CompletableDeferred<Unit>()
+                ready = gate
+                queued = 0f
+                // Opened however this ends, or a release waiting on it would hold the drag count up for good.
+                try {
+                    // Counted first, so nothing reads the half-settled pager as a resting one meanwhile.
+                    holds++
+                    // Only one still moving: a finished one has already put the pager on its landing page.
+                    val running = settling?.takeIf { it.isActive }
+                    settling = null
+                    takenOver = running != null
+                    running?.cancelAndJoin()
+                    takenOver = false
+                    pager.stopScroll()
+                    if (paging == CalendarPaging.Day) {
+                        // Mid-settle, the pager is between stand-ins and the selection has already moved on, so the
+                        // drag carries on around the page the settle was heading for, just as it stands on screen.
+                        // Moving the pager to the day's own page now would skip the rest of the slide.
+                        val page = if (running != null) settlingTo else position().roundToInt()
+                        if (running == null) pager.scrollToPage(page)
+                        weekDrag = page
+                        standIns = listOf(-1, 1).mapNotNull { side ->
+                            weekTarget(calendar.selected, side, today, range)?.let { page + side to it }
+                        }.toMap() + (page to calendar.selected)
+                    }
+                    from = position()
+                    moveBy(queued)
+                    queued = 0f
+                } finally {
+                    gate.complete(Unit)
                 }
-                from = position()
             },
-            move = { delta ->
-                val held = weekDrag
-                // A week has nowhere to go past the year's ends, however many days are left.
-                val allowed = if (held == null) {
-                    -delta
-                } else {
-                    val lowest = if (held - 1 in standIns) held - 1f else held.toFloat()
-                    val highest = if (held + 1 in standIns) held + 1f else held.toFloat()
-                    val size = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
-                    ((position() - delta / size).coerceIn(lowest, highest) - position()) * size
-                }
-                pager.dispatchRawDelta(allowed)
-            },
+            move = { delta -> if (ready.isCompleted) moveBy(delta) else queued += delta },
             stop = { velocity ->
+                val gate = ready
                 settling = scope.launch {
                     try {
+                        gate.await()
                         val at = position()
                         val pageSize = pager.layoutInfo.pageSize + pager.layoutInfo.pageSpacing
                         val travel = (at - from) * pageSize
-                        val start = from.roundToInt()
+                        // The drag's own week, as a drag that took over a settle starts between two pages.
+                        val start = weekDrag ?: from.roundToInt()
                         val forward = if (travel != 0f) travel > 0 else velocity < 0
                         val moved = abs(travel) > threshold || abs(velocity) > FLING_VELOCITY
                         val next = (if (moved) start + (if (forward) 1 else -1) else start).coerceIn(0, pageCount - 1)
