@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -53,9 +52,8 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.centredFrame
-import io.github.expressivevulcan.ui.components.AmbientGlow
-import io.github.expressivevulcan.ui.components.GlowHeight
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.pageHeaderFade
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import kotlin.math.roundToInt
@@ -97,8 +95,6 @@ fun CropScreen(
         rememberHazeState(),
         modifier,
         chrome = {
-            // The page's glow stays over the top of the photo, as it sits over every other page's content.
-            AmbientGlow(LocalAppTokens.current.ambientGlow, Modifier.fillMaxWidth().height(GlowHeight))
             Text(
                 stringResource(R.string.crop_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -107,6 +103,7 @@ fun CropScreen(
                     .onSizeChanged { topRoom = it.height }
                     .statusBarsPadding()
                     .padding(vertical = 16.dp)
+                    .pageHeaderFade()
                     .testTag("page_title"),
             )
             Column(

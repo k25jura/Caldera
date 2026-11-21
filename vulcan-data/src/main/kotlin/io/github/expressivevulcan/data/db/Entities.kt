@@ -128,7 +128,7 @@ data class TeacherEntity(
 
 /** What a notification has already announced, so a sync that sees it again stays quiet. */
 @Entity(tableName = "notified", primaryKeys = ["domain", "key"])
-data class NotifiedEntity(val domain: String, val key: String)
+data class NotifiedEntity(val domain: String, val key: String, val snapshot: String? = null)
 
 /** False when the pupil should not expect this lesson in this slot. */
 val LessonEntity.takesPlace: Boolean

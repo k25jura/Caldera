@@ -7,6 +7,8 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,9 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +74,7 @@ import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.components.pageHeaderFade
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.grades.GradesScreen
@@ -94,9 +100,6 @@ enum class HomeTab(
 
 private val BannerHeight = 40.dp
 private val TabRise = 18.dp
-/** Where on its spring the new tab starts to show, and where the old one has finished fading. */
-private const val TAB_IN_START = 0.4f
-private const val TAB_OUT_END = 0.6f
 
 @Composable
 fun HomeShell(
@@ -105,6 +108,7 @@ fun HomeShell(
     onOpenAccount: () -> Unit,
     modifier: Modifier = Modifier,
     onAddAccount: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenTeachers: () -> Unit = {},
     onOpenSchoolInfo: () -> Unit = {},
     openTab: HomeTab? = null,
@@ -112,6 +116,13 @@ fun HomeShell(
     onTabOpened: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
+    val haptics = LocalHapticFeedback.current
+    val selectTab: (HomeTab) -> Unit = { selected ->
+        if (selected != tab) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            tab = selected
+        }
+    }
     var openSubject by rememberSaveable { mutableStateOf<String?>(null) }
     // Raised on each tap of a Today grade or a grades notification, so Grades shows the subject even when it is already open.
     var revealRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -167,7 +178,7 @@ fun HomeShell(
                 FloatingNavPill(
                     items = pillTabs.map { it.navItem() },
                     selectedIndex = pillTabs.indexOf(tab).takeIf { it >= 0 },
-                    onSelect = { tab = pillTabs[it] },
+                    onSelect = { selectTab(pillTabs[it]) },
                     hazeState = hazeState,
                     modifier = Modifier.weight(1f),
                 )
@@ -185,7 +196,7 @@ fun HomeShell(
                 expanded = switcherOpen,
                 anchor = switcherAnchor,
                 onDismiss = { switcherOpen = false },
-                items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount),
+                items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount, onOpenSettings),
                 // The avatar sits at the start of the page, so the menu grows from there.
                 fromStart = true,
             )
@@ -195,7 +206,7 @@ fun HomeShell(
                 onDismiss = { moreOpen = false },
                 items = buildList {
                     extraTabs.forEach { page ->
-                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { tab = page }))
+                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { selectTab(page) }))
                     }
                     add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
                     // With no rows the page would only be empty.
@@ -229,8 +240,8 @@ fun HomeShell(
             },
             modifier = Modifier.fillMaxSize(),
         ) {
-            // A fade through: the old tab is gone before the new one shows, so the two never blend, and the
-            // new one drifts up into place as it arrives. Floating parts read the same values and move with it.
+            // The tab and its floating content share one opacity and position, even if another tab
+            // is selected before this one settles.
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
@@ -240,18 +251,11 @@ fun HomeShell(
                     if (it == EnterExitState.Visible) 1f else 0f
                 }
                 val rise = with(LocalDensity.current) { TabRise.toPx() }
-                val alpha = remember(progress) {
-                    {
-                        if (transition.targetState == EnterExitState.Visible) {
-                            ((progress.value - TAB_IN_START) / (1f - TAB_IN_START)).coerceIn(0f, 1f)
-                        } else {
-                            ((progress.value - TAB_OUT_END) / (1f - TAB_OUT_END)).coerceIn(0f, 1f)
-                        }
-                    }
+                val drift = transition.animateFloat(transitionSpec = { AppSpring.tab() }, label = "tab rise") {
+                    if (it == EnterExitState.PreEnter) rise else 0f
                 }
-                val offset = remember(progress, rise) {
-                    { if (transition.targetState == EnterExitState.Visible) (1f - progress.value) * rise else 0f }
-                }
+                val alpha = remember(progress) { { progress.value.coerceIn(0f, 1f) } }
+                val offset = remember(drift) { { drift.value } }
                 // Keeps each tab's scroll position, open subjects and selected day while it is away.
                 tabStates.SaveableStateProvider(shown.name) {
                     CompositionLocalProvider(LocalTabAlpha provides alpha, LocalTabRise provides offset) {
@@ -318,25 +322,38 @@ private fun HomeTopBar(
                 longClickLabel = stringResource(R.string.action_switch_account),
                 modifier = Modifier.testTag("avatar_button").onGloballyPositioned { avatarBounds = it.boundsInRoot() },
             )
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("page_title"),
-                )
-                subtitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("page_subtitle"),
-                    )
+            Box(
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp).heightIn(min = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = title to subtitle,
+                    modifier = Modifier.pageHeaderFade(),
+                    contentAlignment = Alignment.Center,
+                    transitionSpec = { fadeIn(AppSpring.stackFade()) togetherWith fadeOut(AppSpring.stackFade()) },
+                    label = "header title",
+                ) { (heading, caption) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = heading,
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("page_title"),
+                        )
+                        caption?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("page_subtitle"),
+                            )
+                        }
+                    }
                 }
             }
             GlassCircleButton(
@@ -360,28 +377,36 @@ private fun HomeTopBar(
     }
 }
 
-/** The accounts, each with its avatar and a tick on the active one, then Add account, a line and the account page. Sample data can't add. */
+/** The accounts and quick links. Sample data can't add an account. */
 @Composable
 private fun switcherItems(
     shell: ShellUiState,
     onEvent: (HomeEvent) -> Unit,
     onOpenAccount: () -> Unit,
     onAddAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
 ): List<GlassMenuItem> = buildList {
+    val haptics = LocalHapticFeedback.current
     shell.accounts.forEach { chip ->
         add(
             GlassMenuItem(
-                chip.label,
+                if (chip.isParent == true) stringResource(R.string.account_role_parent_of, chip.label) else chip.label,
                 selected = chip.id == shell.activeAccountId,
                 // The label beside it names the account, so the initials would be read out twice.
                 leading = { AccountAvatar(chip.initials, chip.picturePath, 28.dp, Modifier.clearAndSetSemantics {}) },
-                onClick = { if (chip.id != shell.activeAccountId) onEvent(HomeEvent.SwitchAccount(chip.id)) },
+                onClick = {
+                    if (chip.id != shell.activeAccountId) {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onEvent(HomeEvent.SwitchAccount(chip.id))
+                    }
+                },
             ),
         )
     }
     if (!shell.isSample) add(GlassMenuItem(stringResource(R.string.action_add_account), leading = { SwitcherIcon(R.drawable.ic_add) }, onClick = onAddAccount))
     if (isNotEmpty()) add(GlassMenuItem.Divider)
     add(GlassMenuItem(stringResource(R.string.action_account_page), leading = { SwitcherIcon(R.drawable.ic_person) }, onClick = onOpenAccount))
+    add(GlassMenuItem(stringResource(R.string.settings_title), leading = { SwitcherIcon(R.drawable.ic_tune) }, onClick = onOpenSettings))
 }
 
 /** An icon in the 28dp leading box the avatars use, so every switcher row's text starts on one line. */

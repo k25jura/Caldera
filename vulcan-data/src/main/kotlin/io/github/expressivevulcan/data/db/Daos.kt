@@ -339,11 +339,20 @@ interface NotifiedDao {
     @Query("SELECT `key` FROM notified WHERE domain = :domain")
     suspend fun keys(domain: String): List<String>
 
+    @Query("SELECT * FROM notified WHERE domain = :domain")
+    suspend fun records(domain: String): List<NotifiedEntity>
+
     @Query("SELECT EXISTS(SELECT 1 FROM notified)")
     suspend fun hasAny(): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(rows: List<NotifiedEntity>)
+
+    @Upsert
+    suspend fun upsert(rows: List<NotifiedEntity>)
+
+    @Query("DELETE FROM notified WHERE domain = :domain AND `key` IN (:keys)")
+    suspend fun deleteKeys(domain: String, keys: List<String>)
 
     @Query("DELETE FROM notified WHERE domain = :domain")
     suspend fun deleteDomain(domain: String)

@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import io.github.expressivevulcan.R
 
 data class GlassMenuItem(
@@ -79,9 +82,8 @@ fun menuPosition(anchor: IntRect, menu: IntSize, page: IntSize, gap: Int, margin
 }
 
 /**
- * The one frosted list, shared by navigation and dropdowns so they cannot drift apart. It stays
- * composed while closed, so it can spring shut before it leaves the overlay. With [fromStart] it grows
- * from the anchor's left edge, for an anchor at the start of the page.
+ * The floating list shared by navigation and dropdowns. It stays composed while it springs shut.
+ * With [fromStart] it grows from the anchor's left edge.
  */
 @Composable
 fun GlassMenu(
@@ -93,53 +95,68 @@ fun GlassMenu(
 ) {
     val progress by animateFloatAsState(if (expanded) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     val hazeState = LocalPageOverlay.current.hazeState
-
     PageOverlaySlot {
         // Registered on opening, so it is the newest handler and beats the page's own.
         if (expanded) BackHandler(onBack = onDismiss)
         if (expanded || progress > 0f) {
-            if (expanded) {
-                Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss))
-            }
-            GlassSurface(
-                state = hazeState,
-                shape = MenuShape,
-                modifier = Modifier
-                    .layout { measurable, constraints ->
-                        val menu = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                        val position = menuPosition(
-                            anchor = anchor.roundToIntRect(),
-                            menu = IntSize(menu.width, menu.height),
-                            page = IntSize(constraints.maxWidth, constraints.maxHeight),
-                            gap = MenuGap.roundToPx(),
-                            margin = ScreenMargin.roundToPx(),
-                            fromStart = fromStart,
-                        )
-                        layout(constraints.maxWidth, constraints.maxHeight) {
-                            menu.placeRelativeWithLayer(position) {
-                                val scale = lerp(CLOSED_SCALE, 1f, progress)
-                                scaleX = scale
-                                scaleY = scale
-                                alpha = progress.coerceIn(0f, 1f)
-                                transformOrigin = TransformOrigin(if (fromStart) 0f else 1f, if (position.y < anchor.top) 1f else 0f)
+            Box(Modifier.fillMaxSize().zIndex(1f)) {
+                if (expanded) {
+                    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss))
+                }
+                GlassSurface(
+                    state = hazeState,
+                    shape = MenuShape,
+                    modifier = Modifier
+                        .layout { measurable, constraints ->
+                            val margin = ScreenMargin.roundToPx()
+                            val menu = measurable.measure(
+                                constraints.copy(
+                                    minWidth = 0,
+                                    minHeight = 0,
+                                    maxWidth = (constraints.maxWidth - 2 * margin).coerceAtLeast(0),
+                                    maxHeight = (constraints.maxHeight - 2 * margin).coerceAtLeast(0),
+                                ),
+                            )
+                            val position = menuPosition(
+                                anchor = anchor.roundToIntRect(),
+                                menu = IntSize(menu.width, menu.height),
+                                page = IntSize(constraints.maxWidth, constraints.maxHeight),
+                                gap = MenuGap.roundToPx(),
+                                margin = margin,
+                                fromStart = fromStart,
+                            )
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                menu.placeWithLayer(position) {
+                                    val scale = lerp(CLOSED_SCALE, 1f, progress)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = progress.coerceIn(0f, 1f)
+                                    transformOrigin = TransformOrigin(if (fromStart) 0f else 1f, if (position.y < anchor.top) 1f else 0f)
+                                }
                             }
                         }
-                    }
-                    .widthIn(min = MenuMinWidth, max = MenuMaxWidth),
-            ) {
-                Column(Modifier.width(IntrinsicSize.Max).padding(6.dp).widthIn(min = MenuMinWidth - 12.dp)) {
-                    items.forEach { item ->
-                        if (item.isDivider) {
-                            HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            return@forEach
+                        .widthIn(min = MenuMinWidth, max = MenuMaxWidth),
+                ) {
+                    Column(
+                        Modifier
+                            .width(IntrinsicSize.Max)
+                            .verticalScroll(rememberScrollState())
+                            .padding(6.dp)
+                            .widthIn(min = MenuMinWidth - 12.dp),
+                    ) {
+                        items.forEach { item ->
+                            if (item.isDivider) {
+                                HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                return@forEach
+                            }
+                            MenuRow(
+                                item = item,
+                                onClick = {
+                                    item.onClick()
+                                    onDismiss()
+                                },
+                            )
                         }
-                        MenuRow(
-                            item = item,
-                            onClick = {
-                                item.onClick()
-                                onDismiss()
-                            },
-                        )
                     }
                 }
             }

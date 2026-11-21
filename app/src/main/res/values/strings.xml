@@ -30,7 +30,7 @@
     <string name="pairing_error_unknown_prefix">That token doesn\'t match any VULCAN server. Check it and try again.</string>
     <string name="pairing_error_unsupported">Your school doesn\'t allow this app. It may have moved to eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Connected, but VULCAN returned no pupils for this login.</string>
-    <string name="pairing_error_already_added">That pupil is already on this phone. The token has been used, so generate a new one to add someone else.</string>
+    <string name="pairing_error_already_added">This account is already on this phone. To add another login, generate a new token from that login.</string>
     <string name="pairing_error_not_added">That pupil couldn\'t be added. Try again, and if it still fails, generate a new token in the web register.</string>
     <string name="pairing_choose_pupil">Choose a pupil</string>
     <string name="add_account_title">Add account</string>
@@ -156,16 +156,20 @@
     <string name="notify_tests">New tests</string>
     <string name="notify_absences">New absences</string>
     <string name="notify_timetable">Timetable changes</string>
-    <string name="notify_watch">Watch VULCAN\'s notifications</string>
-    <string name="notify_watch_desc">Needs notification access, which only you can grant</string>
-    <string name="notify_dismiss">Dismiss VULCAN\'s notification</string>
-    <string name="notify_dismiss_desc">Remove it once this app has shown its own</string>
-    <string name="notify_dismiss_needs_watch">Turn on watching first</string>
-    <string name="notify_vulcan_app">VULCAN app</string>
-    <string name="notify_access_needed">Notification access is needed</string>
-    <string name="notify_access">Notification access</string>
-    <string name="notify_access_granted">Granted. Tap to review it in Android\'s settings</string>
-    <string name="notify_access_missing">Not granted. Tap to open Android\'s settings</string>
+    <string name="notify_quiet_hours">Quiet hours</string>
+    <string name="notify_quiet_start">Quiet hours start</string>
+    <string name="notify_quiet_end">Quiet hours end</string>
+    <string name="notify_quiet_different_times">Choose different start and end times.</string>
+    <string name="notify_behaviour">New behaviour entries</string>
+    <string name="notify_lucky_number">Lucky number</string>
+    <string name="notify_school_info">New school information</string>
+    <string name="notify_grade_edited">Grade updated: %1$s</string>
+    <string name="notify_grade_changes">Grade changes</string>
+    <string name="notify_timetable_withdrawn">Timetable change withdrawn</string>
+    <string name="notify_timetable_edited">Timetable change updated</string>
+    <string name="notify_timetable_edited_status">Timetable change updated (%1$s)</string>
+    <string name="notify_lucky_number_line">Today’s number is %1$s</string>
+    <string name="notify_grade_before_after">%1$s → %2$s</string>
     <string name="notify_line_generic">Open the app to see what is new</string>
     <!-- What happened or when, then the details, in a notification line -->
     <string name="notify_line_part">%1$s: %2$s</string>
@@ -178,7 +182,12 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_unofficial">An unofficial client, not affiliated with VULCAN.</string>
-    <string name="about_licences">Open-source licences</string>
+    <string name="about_source">Source code</string>
+    <string name="about_release_notes">Release notes</string>
+    <string name="about_report_issue">Report an issue</string>
+    <string name="about_qr_privacy">QR scanning privacy</string>
+    <string name="about_qr_privacy_detail">QR codes are scanned on your device. Google ML Kit may send usage and performance metrics to Google.</string>
+    <string name="about_licences">Third-party licences</string>
 
     <string name="grades_empty">No grades this term yet.</string>
     <string name="grades_calculated">Calculated average</string>

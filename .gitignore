@@ -15,3 +15,10 @@ captures/
 .idea/*
 !.idea/runConfigurations/
 __pycache__/
+
+# Local assistant sessions, signing files and packaged Android builds
+.claude/
+*.jks
+*.keystore
+*.apk
+*.aab

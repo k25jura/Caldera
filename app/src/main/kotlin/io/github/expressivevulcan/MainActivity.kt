@@ -132,7 +132,7 @@ class MainActivity : AppCompatActivity() {
             } catch (_: IllegalArgumentException) {
                 return@launch
             }
-            if (request.tab != null) opening.value = request
+            if (request.tab != null || request.schoolInfo) opening.value = request
         }
     }
 

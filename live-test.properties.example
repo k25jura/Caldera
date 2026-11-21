@@ -1,0 +1,4 @@
+# Optional device integration test. Copy to live-test.properties and fill in locally.
+vulcanToken=
+vulcanSymbol=
+vulcanPin=

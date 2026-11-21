@@ -1,28 +1,43 @@
-<img src="assets/logo.svg" width="96" alt="Caldera logo">
+<img src="assets/logo.svg" width="80" alt="Caldera volcano logo">
 
 # Caldera
 
-A lightweight, personal Android client for Dzienniczek VULCAN, built with Kotlin, Jetpack Compose and
-an offline-first Room database. It is unofficial and not affiliated with VULCAN.
+Caldera is an independent Android app for checking your Dzienniczek VULCAN school register. See what changed in today's lessons, check a grade, or look up an absence. Once a sync finishes, the saved register stays readable offline.
 
-## Modules
+[Download the APK from GitHub Releases](https://github.com/k25jura/Caldera/releases/latest) · [Setup and troubleshooting](docs/run-on-phone.md)
 
-| Module | Purpose |
-|---|---|
-| `vulcan-hebe` | Plain Kotlin client for VULCAN's mobile API: routing, registration, request signing |
-| `vulcan-keystore` | RSA-2048 device key held in the Android KeyStore |
-| `vulcan-data` | Room database and offline-first repository for grades, timetable and attendance |
-| `app` | Compose app: Material 3 Expressive design, frosted floating controls, English, Polish and Ukrainian |
+## Getting started
 
-## Development
+Caldera runs on **Android 8.0 or later**. Open the app and choose **Preview with sample data** to explore without an account. To connect your register, generate a fresh token in VULCAN's **Dostęp mobilny** page. Enter the token, school symbol and PIN in Caldera, or scan the pairing QR code and enter the PIN. Availability depends on your school's mobile API.
 
-Requires Android Studio with the API 37 SDK.
+## Inside the app
 
-- [docs/run-on-phone.md](docs/run-on-phone.md) covers building, installing and previewing the app.
-- [docs/hebe-protocol.md](docs/hebe-protocol.md) records how the API works and why.
-- [The design spec](docs/superpowers/specs/2026-10-30-expressive-redesign-design.md) records the design system.
-- `tools/` holds the scripts that build the bundled fonts and fetch the icons.
-- `./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testQaUnitTest` runs the JVM tests.
-- `./gradlew :vulcan-data:connectedDebugAndroidTest :app:connectedQaAndroidTest` runs the device tests on a connected phone. The `qa` build installs beside the real app, so it can't touch a pairing.
+- **Timetable** shows lessons by day, including substitutions, cancellations and room changes.
+- **Grades and attendance** lets you review individual entries, subject averages and attendance summaries. You can also check tests, behaviour notes, school information and the lucky number when your school supplies them.
+- **Notifications** let you choose which changes you hear about and set when quiet hours start and end.
+- **Accounts** keep separate local registers. Hold the avatar to switch between student and parent logins or open Settings. Generate a separate token for each new login.
+- **Appearance** includes light and dark themes, wallpaper colours, optional frosted controls, and English, Polish and Ukrainian text.
 
-Pairing credentials for the live test go in `live-test.properties`, which is git-ignored.
+<img src="assets/sample-timetable.png" width="260" alt="Caldera's Ukrainian timetable in dark mode showing a school day with sample lessons">
+
+## Build and test
+
+Use JDK 21, Android SDK Platform 37 and the Gradle wrapper included in this repository. On Windows, use `.\gradlew.bat` in place of `./gradlew`.
+
+```sh
+./gradlew :app:assembleRelease
+./gradlew :vulcan-hebe:test :vulcan-data:testDebugUnitTest :app:testQaUnitTest
+```
+
+Gradle writes the APK to `app/build/outputs/apk/release/app-release.apk`. Local release builds use the build machine's Android debug keystore. To test your own build alongside a downloaded release, run `./gradlew :app:installQa`. The QA app has its own package and data.
+
+| Module | Responsibility |
+| --- | --- |
+| `app` | Compose screens, account switching, settings and notifications |
+| `vulcan-data` | Per-account Room databases, sync and change detection |
+| `vulcan-hebe` | Mobile API requests, pairing and request signing |
+| `vulcan-keystore` | Device signing keys held in Android KeyStore |
+
+For implementation details, see the [mobile API notes](docs/hebe-protocol.md) and [design notes](docs/superpowers/specs/2026-10-30-expressive-redesign-design.md).
+
+Caldera is maintained independently of VULCAN. Third-party notices are available under **Settings → About**.

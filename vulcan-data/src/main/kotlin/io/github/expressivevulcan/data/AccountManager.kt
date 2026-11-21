@@ -72,7 +72,14 @@ class AccountManager(
         if (dao.all().isEmpty()) seedFromPrimary()
 
         val rows = dao.all()
-        rows.forEach(::open)
+        rows.forEach { row ->
+            val openedAccount = open(row)
+            if (row.isParent == null) {
+                openedAccount.database.accountDao().account()?.let { cached ->
+                    if (isParent(cached.loginRole) != null) keepRegistryCurrent(row, cached)
+                }
+            }
+        }
         deleteOrphanFiles(rows)
 
         val stored = dao.activeId()
@@ -147,7 +154,7 @@ class AccountManager(
         require(offered.isNotEmpty()) { "Pupil $pupilId is not on this login" }
         val rows = dao.all()
         val account = offered.firstOrNull { !rows.hold(it, session.tenantUrl) }
-            ?: return@withLock rows.first { it.pupilId == pupilId && it.tenantUrl == session.tenantUrl }.id
+            ?: return@withLock rows.first { row -> offered.any { row.matches(it, session.tenantUrl) } }.id
         try {
             store(session, account, rows)
         } catch (e: Exception) {
@@ -283,7 +290,7 @@ class AccountManager(
             classDisplay = stored.classDisplay,
             databaseName = PRIMARY_DATABASE,
             keyAlias = AndroidKeyStoreDeviceKey.DEFAULT_ALIAS,
-            isParent = null,
+            isParent = isParent(stored.loginRole),
             picturePath = null,
             position = 0,
         )
@@ -367,7 +374,7 @@ class AccountManager(
                 classDisplay = account.classDisplay,
                 databaseName = databaseName,
                 keyAlias = session.keyAlias,
-                isParent = null,
+                isParent = isParent(account.login?.loginRole),
                 picturePath = null,
                 position = (rows.maxOfOrNull { it.position } ?: -1) + 1,
             )
@@ -390,8 +397,12 @@ class AccountManager(
             row.id
         }
 
-    private fun List<StoredAccount>.hold(account: Account, tenantUrl: String) = any {
-        it.pupilId == account.pupil.id && it.unitId == account.unit.id && it.tenantUrl == tenantUrl
+    private fun List<StoredAccount>.hold(account: Account, tenantUrl: String) =
+        any { it.matches(account, tenantUrl) }
+
+    private fun StoredAccount.matches(account: Account, tenant: String): Boolean {
+        if (tenantUrl != tenant || pupilId != account.pupil.id || unitId != account.unit.id) return false
+        return account.login.matchesLogin(loginId, isParent)
     }
 
     private suspend fun activeLogin(): Pair<StoredAccount, VulcanRemote>? = lock.withLock {

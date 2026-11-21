@@ -12,7 +12,10 @@ import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
 import io.github.expressivevulcan.hebe.RemoteLesson
+import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemotePresenceType
+import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -109,6 +112,23 @@ class ChangeDetectorTest {
         remote.examsAnswer = { listOf(exam(1)) }
 
         assertEquals(listOf(ChangeKind.Tests to listOf("Matematyka")), syncAndCollect().summary())
+    }
+
+    @Test
+    fun newBehaviourLuckyNumberAndSchoolInfoReportOnce() = runBlocking {
+        remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10)) }
+        remote.schoolInfoAnswer = { listOf(RemoteSchoolInfo(id = 1, topic = "Old notice", content = "Details")) }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        remote.notesAnswer = { listOf(RemoteNote(id = 1, points = 10), RemoteNote(id = 2, points = 5)) }
+        remote.luckyNumberAnswer = { RemoteLuckyNumber(it, 8) }
+        remote.schoolInfoAnswer = { listOf(RemoteSchoolInfo(id = 2, topic = "New notice", content = "Details")) }
+        val changes = syncAndCollect().associateBy { it.kind }
+
+        assertEquals(setOf(ChangeKind.Behaviour, ChangeKind.LuckyNumber, ChangeKind.SchoolInfo), changes.keys)
+        assertEquals("8", changes.getValue(ChangeKind.LuckyNumber).items.single().detail)
+        assertEquals(listOf("New notice"), changes.getValue(ChangeKind.SchoolInfo).titles)
+        assertEquals(emptyList<Changes>(), syncAndCollect())
     }
 
     @Test
@@ -224,16 +244,20 @@ class ChangeDetectorTest {
     }
 
     @Test
-    fun aTimetableChangeThatReturnsStaysQuiet() = runBlocking {
+    fun aTimetableChangeCanBeWithdrawnAndReinstated() = runBlocking {
         syncAndCollect()
         remote.timetableAnswer = { _, _ -> listOf(changed(1)) }
         assertEquals(1, syncAndCollect().size)
 
-        remote.timetableAnswer = { _, _ -> emptyList() }
+        remote.timetableAnswer = { _, _ -> listOf(planned(1)) }
+        val withdrawal = syncAndCollect().single().items.single()
+        assertEquals(ChangeRevision.Withdrawn, withdrawal.revision)
+        assertEquals("Matematyka", withdrawal.subject)
+        assertEquals(today, withdrawal.date)
         assertEquals(emptyList<Changes>(), syncAndCollect())
 
         remote.timetableAnswer = { _, _ -> listOf(changed(1)) }
-        assertEquals(emptyList<Changes>(), syncAndCollect())
+        assertEquals(LessonStatus.Substituted, syncAndCollect().single().items.single().lessonStatus)
     }
 
     @Test
@@ -243,6 +267,20 @@ class ChangeDetectorTest {
         remote.gradesAnswer = { listOf(grade(1), grade(2)) }
 
         assertEquals(ChangeItem("Matematyka", detail = "5", note = "K1"), syncAndCollect().single().items.single())
+    }
+
+    @Test
+    fun anAlreadyReadGradeNotifiesWhenItsMarkChanges() = runBlocking {
+        remote.gradesAnswer = { listOf(grade(1)) }
+        syncAndCollect()
+        repository.markGradesRead(listOf(1))
+        remote.gradesAnswer = { listOf(grade(1).copy(content = "4")) }
+
+        val edited = syncAndCollect().single().items.single()
+        assertEquals(ChangeRevision.Edited, edited.revision)
+        assertEquals("5", edited.previousDetail)
+        assertEquals("4", edited.detail)
+        assertEquals(emptyList<Changes>(), syncAndCollect())
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ChangeItem
 import io.github.expressivevulcan.data.ChangeKind
+import io.github.expressivevulcan.data.ChangeRevision
 import io.github.expressivevulcan.data.Changes
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.registry.StoredAccount
@@ -111,6 +112,31 @@ class NotifierTest {
         val text = notifier.build(account, Changes(ChangeKind.Grades, listOf(item)), showPupil = false).text()
 
         assertEquals(context.getString(R.string.notify_line_part, "Matematyka", "5") + " (Sprawdzian)", text)
+    }
+
+    @Test
+    fun anEditedGradeUsesThePreviousAndCurrentMarks() {
+        val item = ChangeItem("Matematyka", detail = "5", revision = ChangeRevision.Edited, previousDetail = "4")
+        val notification = notifier.build(account, Changes(ChangeKind.Grades, listOf(item)), showPupil = false)
+        val marks = context.getString(R.string.notify_grade_before_after, "4", "5")
+        val line = context.getString(R.string.notify_line_part, "Matematyka", marks)
+
+        assertEquals(context.getString(R.string.notify_grade_edited, line), notification.text())
+        assertEquals(context.getString(R.string.notify_grade_changes), notification.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun aWithdrawnChangeKeepsTheLessonAndDate() {
+        val day = LocalDate.of(2026, 11, 13)
+        val item = ChangeItem("Historia", date = day, position = 3, revision = ChangeRevision.Withdrawn)
+        val notification = notifier.build(account, Changes(ChangeKind.Timetable, listOf(item)), showPupil = false)
+        val head = listOf(
+            context.getString(R.string.notify_timetable_withdrawn),
+            shortWeekdayDayMonth(day, context.resources.configuration.locales[0]),
+            context.getString(R.string.notify_lesson, 3),
+        ).joinToString(", ")
+
+        assertEquals(context.getString(R.string.notify_line_part, head, "Historia"), notification.text())
     }
 
     @Test

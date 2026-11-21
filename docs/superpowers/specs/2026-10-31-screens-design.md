@@ -29,7 +29,7 @@ permission.
 | Proposed and final grades read "none" in the official app too | Empty term results are normal for now, and their values are still unseen |
 | VULCAN ticks finished lessons, and not cancelled ones | The app needs a completion rule |
 | Attendance has 192 present and 66 excused rows | Only those two statuses have real rows |
-| `presence_month` month 0 holds the total so far, 74.42% here | It supplies the headline figure and isn't a month row |
+| `presence_month` month 0 holds the term total so far | It supplies the headline figure and isn't a month row |
 | VULCAN's all absences equals excused plus unexcused | The year rows can be added up from `presence_month` |
 | Lessons include 51 cancelled, 16 substituted, 8 moved and 8 moved here | There's real data to test these screens against |
 | VULCAN shows a corrected grade as `5 [3-]` | `replacedContent` already holds the old grade |

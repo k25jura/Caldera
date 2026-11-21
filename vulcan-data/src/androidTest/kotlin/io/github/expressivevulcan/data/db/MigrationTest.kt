@@ -57,7 +57,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .build()
         helper.closeWhenFinished(database)
 
@@ -238,6 +238,21 @@ class MigrationTest {
             assertEquals("5", cursor.getString(0))
             assertEquals("3", cursor.getString(1))
             assertTrue(cursor.isNull(2))
+        }
+    }
+
+    @Test
+    fun notificationSnapshotPreservesLegacyKeys() {
+        helper.createDatabase(NAME, 6).use {
+            it.execSQL("INSERT INTO notified (domain, `key`) VALUES ('Grades', '42')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 7, true, MIGRATION_6_7).use { database ->
+            database.query("SELECT `key`, snapshot FROM notified WHERE domain = 'Grades'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("42", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
         }
     }
 

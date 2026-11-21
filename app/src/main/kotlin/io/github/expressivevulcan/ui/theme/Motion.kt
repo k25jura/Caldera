@@ -49,17 +49,21 @@ object GestureTimeline {
     // keeps that as quick as the back button.
     const val MILLIS = 260
 
-    fun <T> linear(): TweenSpec<T> = tween(MILLIS, easing = LinearEasing)
-
     /** The first [part] of the timeline, then held: what has to be done early in the swipe. */
     fun <T> head(part: Float): TweenSpec<T> = tween((part * MILLIS).toInt(), easing = LinearEasing)
 
-    /**
-     * The whole timeline, slow at first and fast at the end: a page barely moves while the finger
-     * decides, and is thrown off once the swipe lets go.
-     */
-    fun <T> throwOff(): TweenSpec<T> = tween(MILLIS, easing = CubicBezierEasing(0.5f, 0f, 0.9f, 0.6f))
+    /** Tracks the finger across the page, with a soft start and finish. */
+    fun <T> follow(): TweenSpec<T> = tween(MILLIS, easing = CubicBezierEasing(0.25f, 0.1f, 0.7f, 0.9f))
+
+    /** Keep the outgoing page readable until the previous page is visible. */
+    fun <T> fadeAway(): TweenSpec<T> = tween(
+        durationMillis = MILLIS - FADE_DELAY,
+        delayMillis = FADE_DELAY,
+        easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
+    )
 
     /** The whole timeline, fast at first: the page underneath comes most of its way while the finger is down. */
     fun <T> comeIn(): TweenSpec<T> = tween(MILLIS, easing = CubicBezierEasing(0.2f, 0.6f, 0.4f, 1f))
+
+    private const val FADE_DELAY = 145
 }

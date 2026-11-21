@@ -81,6 +81,10 @@ internal val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `grade` ADD COLUMN `percent` TEXT")
 }
 
+internal val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `notified` ADD COLUMN `snapshot` TEXT")
+}
+
 private val STATEMENTS_4_5 = listOf(
     "CREATE TABLE IF NOT EXISTS `teacher` (`id` INTEGER NOT NULL, `name` TEXT, `surname` TEXT, `displayName` TEXT, `description` TEXT, PRIMARY KEY(`id`))",
 )

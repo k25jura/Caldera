@@ -75,104 +75,20 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 `constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
 `unitId`, which iris does not send either.
 
-## Observed on a real account, 2026-10-30
+## Mobile register response details
 
-Recorded on a Pixel 8 Pro with a throwaway test inside the app, because the key belongs to the app's
-process. It logged field names, types and flags, plus values for a short list of non-personal
-fields. All of these endpoints answered status 0.
+These notes describe responses observed during device testing. Available fields and capabilities vary by school.
 
-**Account.** `Periods` listed one term in `mode` 1, 2, 3 and with no mode, so a school may list only
-the current term. `Journal.StartAt` and `EndAt` give the school year. `Unit.DisplayName` can contain
-a doubled "im. im." that `Unit.Name` and `Unit.Patron` do not. `Capabilities` here were `REGULAR`,
-`AVG_ENABLED`, `POINTS_ENABLED`, `LESSONS_VISIBLE`, `PLANNED_VISIBLE`, `LUCKY_NUMBERS`,
-`QUESTIONNAIRES`, `ANNOUNCEMENTS` and `SELF_HOSTED`.
-
-**Grades.** `Column.Color` is an RGB int, and 0 means none was set (21 of 33 here). `Value` is null
-for `nb`, `np` and `+`. `CorrectedGrade` is a whole grade nested inside the original, in the same
-column and created later. It is not a top-level row. Replacing the original with it matches
-`Average` on 14 of 14 subjects, against 13 of 14 without it. `Average` is text in the form `4,50`.
-
-**Term grades.** Summary rows exist for every subject with `Entry_1`, `Entry_2` and `Entry_3` all
-null. wulkanowy/sdk and szkolny-android read `Entry_1` as proposed and `Entry_2` as final. This has
-not been seen with values.
-
-**Behaviour.** VULCAN's Behaviour rows are in `mobile/note/byPupil`, checked against the official app
-on 2026-10-31: the same four rows, points and dates. `mobile/grade/behaviour/byPupil` answers with no
-rows, with or without `unitId`, and 404 without `periodId`. A row has `Id`, `Key`, `IdPupil`,
-`Positive`, `ValidAt`, `ModifiedAt`, `Points`, `Content`, `Category` (`Id`, `Name`, `Type`,
-`DefaultPoints`, `Kind`) and `Creator` (`Id`, `DisplayName`, `Name`, `Surname`). `Positive` was false
-on all four although they award points, so it isn't read. The list isn't per term.
-
-**Timetable.** `Change.Type` is 1 exempted, 2 substituted, 3 moved and 4 class absent. It appears at
-the top level and again under `Substitution.Change`, and the two can differ, so the top level is
-read first.
-
-- `Substitution.Subject`, `Room` and `TeacherPrimary` were null on all 14 rows, because the top-level
-  row already holds the replacement.
-- A moved lesson sets `Substitution.ChangeDateAt` and `Substitution.TimeSlot`, and can arrive with a
-  `DateAt` before the requested range.
-- `Change.Separation` marks a lesson split between groups. It arrives as two rows of one lesson, with
-  the same `Id`, `Substitution`, subject, teacher and room, differing only in `Change.Id` and
-  `Change.Type`. One group's lesson is off (type 1) and the other's is substituted (type 2), and the
-  two groups do not overlap.
-- The timetable carries changes for groups the pupil is not in. Which group is the pupil's shows on
-  the planned rows: `Distribution` named one language group on 132 of 346 rows and the other on none.
-  Attendance is no guide, because a combined lesson there can carry the other group's name.
-- `TeacherAbsenceEffectName` explains the change, for example "Czytelnia" or "Uczniowie przychodzą
-  później".
-- `Event` was null throughout, even on a day taken up by a trip. That day's lessons came as class
-  absences, and the trip itself is in `mobile/trips/byPupil`.
-
-`mobile/schedule/changes/byPupil` is the only source of a change's own subject, teacher, group and
-effect. Its `Id` equals the lesson's `Change.Id`, and `ScheduleId` the lesson's `Id`. On a type 2 row
-the subject and teacher differ from the plan. It also returned a row whose `ScheduleId` was not on
-the pupil's timetable, so it adds detail to `withchanges` rows rather than replacing them.
-
-**Attendance.** `TimeSlot.Position` is the lesson's number. `LessonNumber` never matched it in 29
-rows, so it means something else. Joining attendance to the timetable on date and `Position` matched
-28 of 29. Over a whole term, only `obecność` (`●`) and `nieob. uspraw.` (`u`) appeared. Lateness,
-exemptions and school reasons have not been seen.
-
-**Trips.** Recorded through the app on 2026-11-01, logging key names and booleans only. On a
-timetable row for a trip day (2026-10-30), the trip's name sits in `Substitution.Reason`, and nowhere
-else: it was the only string field containing it. `Event` stayed null. The row has the usual keys
-(`Change`, `Substitution` with `ClassAbsence`, `Change.Type` 4) and nothing trip-specific. Attendance
-had no rows at all for that day: the term's rows ran from 2026-09-01 to 2026-10-29, so the trip day is
-absent from `mobile/lesson/byPupil` and its name cannot come from there.
-
-**Substituted lessons.** For `Change.Type` 2 rows, top-level `Subject.Id` is compared with `Subject.Id`
-on the `schedule/changes` row that has the same `Change.Id`. The two never matched: of 10 rows, 8
-differed (6 finished before 2026-11-01 and 2 upcoming) and 2 finished ones had `Subject` missing on
-one side. So both subjects are available whether the lesson is upcoming or finished, one in the
-`withchanges` row and one in the `changes` row. Which of the two is the plan was not checked, because
-that needs values.
-
-**Monthly attendance.** `perMonth` returns a row with `Month` 0 holding the term total, beside one
-row per real month, so summing the rows counts everything twice. The total's `PresencePercentage`
-equals present lessons over all marked lessons.
-
-**Unavailable here.** `mobile/announcements/byPupil` answers 404. `mobile/lesson/planned/byPupil`
-returned no rows despite `PLANNED_VISIBLE`.
-
-## School information and the class teacher, 2026-11-02
-
-`mobile/school/info` answers with `Id`, `Topic`, `Content`, `DateAt`, `ModifiedAt`, `Availability` and
-`UnitId`. Its rows are school-wide text, so they are logged as counts only. A successful answer with
-no rows replaces the cache with none. `ModifiedAt` carries no zone and is read as Polish wall time.
-
-No field names this pupil's class teacher. `mobile/teacher/byPeriod` returned 149 rows with 25
-distinct `Description` values; 3 contain `wychowawc`, and between them they cover the whole school.
-None of the 7 `EducatorsList` names carries a marker. The app therefore shows no class teacher, only
-the educators from `EducatorsList`.
-
-## Verified through the app, 2026-10-31
-
-A real account upgraded from schema 1 to 2 on a Pixel 8 Pro with its pairing intact, and all nine
-sync domains recorded success. Subject averages from corrected grades matched VULCAN on 14 of 14
-subjects, and term attendance matched its 74.42%. All 9 rows of a day with two split lessons were
-stored with the right subject, teacher and group. Behaviour, term entries and the lucky number had
-no real values to store: there were no behaviour rows, every `Entry_*` was null, and the check ran on
-a Saturday with no number.
+- **Account and terms.** Different account-list modes can all return only the current term. Use `Journal.StartAt` and `EndAt` for the school year. Read the capability list supplied by the server.
+- **Grades.** `Column.Color` is an RGB integer and zero means unset. Non-numeric marks can have a null `Value`. A `CorrectedGrade` is nested in the original grade. Use the correction when calculating averages. The server's `Average` is text and may use a decimal comma.
+- **Term grades.** Summary rows can have null `Entry_1`, `Entry_2` and `Entry_3`. The SDK and szkolny-android interpret the first two as proposed and final grades.
+- **Behaviour.** The official app's notes correspond to `mobile/note/byPupil`. This list spans terms. `Positive` can be false even when a note awards points. Rows include dates, points, content, category and creator.
+- **Timetable.** Top-level `Change.Type` takes precedence over the nested substitution change. Types 1–4 represent an exemption, substitution, move and class absence. Replacement details may be on the top-level lesson. Moved lessons carry `Substitution.ChangeDateAt` and `TimeSlot` and can originate before the requested range. Split groups can share a lesson ID while differing in change ID and type. Use planned-row `Distribution` to identify groups.
+- **Substitution details.** Join `mobile/schedule/changes/byPupil` to a lesson using its change ID. The change can supply another subject, teacher, group or effect. A changes response can contain entries outside the pupil's timetable. `TeacherAbsenceEffectName` can explain the change.
+- **Trips.** A timetable row can report a class absence with the trip name in `Substitution.Reason`, while `Event` is null and attendance has no row that day.
+- **Attendance.** Join on date and `TimeSlot.Position` for the lesson number. A monthly attendance row with `Month` zero holds the term total. Exclude it when summing individual months.
+- **School information.** `mobile/school/info` returns school-wide text with `Id`, `Topic`, `Content`, `DateAt`, `ModifiedAt`, `Availability` and `UnitId`. Read the zone-less modification time as Polish wall time. A successful empty response clears the cache. The teacher list describes staff across the school. The app displays `EducatorsList` because the response does not identify the pupil's class teacher.
+- **Endpoint availability.** A school can return 404 for announcements or an empty planned-lessons response even when it advertises `PLANNED_VISIBLE`.
 
 ## Bugs deliberately not ported
 

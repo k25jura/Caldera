@@ -70,7 +70,7 @@ fun schoolDetails(account: AccountEntity, hasInfo: Boolean): SchoolDetails {
 }
 
 /** One stored account as the switcher shows it. [picturePath] is unused until pictures can be chosen. */
-data class AccountChip(val id: String, val initials: String, val picturePath: String?, val label: String)
+data class AccountChip(val id: String, val initials: String, val picturePath: String?, val label: String, val isParent: Boolean? = null)
 
 // Most urgent first: what the pupil must act on outranks what will pass by itself.
 private val FAILURE_PRIORITY = listOf(
@@ -122,7 +122,7 @@ fun shellUiState(
 
 /** The switcher's accounts, and the role of the active one, which only the registry knows. */
 fun ShellUiState.withAccounts(stored: List<StoredAccount>, activeId: String?) = copy(
-    accounts = stored.map { AccountChip(it.id, initialsOf(it.pupilName), it.picturePath, it.pupilName) },
+    accounts = stored.map { AccountChip(it.id, initialsOf(it.pupilName), it.picturePath, it.pupilName, it.isParent) },
     activeAccountId = activeId,
     isParent = stored.firstOrNull { it.id == activeId }?.isParent,
 )

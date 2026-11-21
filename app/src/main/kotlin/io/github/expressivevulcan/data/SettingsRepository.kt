@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalTime
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -25,11 +26,6 @@ data class AppSettings(
 /** The minutes between background checks that Settings offers. */
 val NOTIFICATION_INTERVALS = listOf(15, 30, 60)
 
-/**
- * Watching VULCAN's notifications is independent of [enabled]: with the master switch off the app
- * syncs and posts nothing, however the rest is set. [dismissVulcan] only means something with
- * [watchVulcan] on.
- */
 data class NotificationSettings(
     val enabled: Boolean = false,
     val intervalMinutes: Int = 60,
@@ -37,8 +33,12 @@ data class NotificationSettings(
     val tests: Boolean = true,
     val absences: Boolean = true,
     val timetable: Boolean = true,
-    val watchVulcan: Boolean = false,
-    val dismissVulcan: Boolean = false,
+    val behaviour: Boolean = true,
+    val luckyNumber: Boolean = true,
+    val schoolInfo: Boolean = true,
+    val quietHours: Boolean = true,
+    val quietStartsAt: LocalTime = LocalTime.of(22, 0),
+    val quietEndsAt: LocalTime = LocalTime.of(6, 0),
 )
 
 /**
@@ -64,8 +64,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[NOTIFY_TESTS] = notifications.tests
             preferences[NOTIFY_ABSENCES] = notifications.absences
             preferences[NOTIFY_TIMETABLE] = notifications.timetable
-            preferences[NOTIFY_WATCH_VULCAN] = notifications.watchVulcan
-            preferences[NOTIFY_DISMISS_VULCAN] = notifications.dismissVulcan
+            preferences[NOTIFY_BEHAVIOUR] = notifications.behaviour
+            preferences[NOTIFY_LUCKY_NUMBER] = notifications.luckyNumber
+            preferences[NOTIFY_SCHOOL_INFO] = notifications.schoolInfo
+            preferences[NOTIFY_QUIET_HOURS] = notifications.quietHours
+            preferences[NOTIFY_QUIET_START] = notifications.quietStartsAt.toSecondOfDay() / 60
+            preferences[NOTIFY_QUIET_END] = notifications.quietEndsAt.toSecondOfDay() / 60
         }
     }
 
@@ -90,10 +94,17 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             tests = this[NOTIFY_TESTS] ?: defaults.tests,
             absences = this[NOTIFY_ABSENCES] ?: defaults.absences,
             timetable = this[NOTIFY_TIMETABLE] ?: defaults.timetable,
-            watchVulcan = this[NOTIFY_WATCH_VULCAN] ?: defaults.watchVulcan,
-            dismissVulcan = this[NOTIFY_DISMISS_VULCAN] ?: defaults.dismissVulcan,
+            behaviour = this[NOTIFY_BEHAVIOUR] ?: defaults.behaviour,
+            luckyNumber = this[NOTIFY_LUCKY_NUMBER] ?: defaults.luckyNumber,
+            schoolInfo = this[NOTIFY_SCHOOL_INFO] ?: defaults.schoolInfo,
+            quietHours = this[NOTIFY_QUIET_HOURS] ?: defaults.quietHours,
+            quietStartsAt = quietTime(NOTIFY_QUIET_START, defaults.quietStartsAt),
+            quietEndsAt = quietTime(NOTIFY_QUIET_END, defaults.quietEndsAt),
         )
     }
+
+    private fun Preferences.quietTime(key: Preferences.Key<Int>, fallback: LocalTime): LocalTime =
+        this[key]?.takeIf { it in 0 until 24 * 60 }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
 
     private companion object {
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -107,7 +118,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val NOTIFY_TESTS = booleanPreferencesKey("notify_tests")
         val NOTIFY_ABSENCES = booleanPreferencesKey("notify_absences")
         val NOTIFY_TIMETABLE = booleanPreferencesKey("notify_timetable")
-        val NOTIFY_WATCH_VULCAN = booleanPreferencesKey("notify_watch_vulcan")
-        val NOTIFY_DISMISS_VULCAN = booleanPreferencesKey("notify_dismiss_vulcan")
+        val NOTIFY_BEHAVIOUR = booleanPreferencesKey("notify_behaviour")
+        val NOTIFY_LUCKY_NUMBER = booleanPreferencesKey("notify_lucky_number")
+        val NOTIFY_SCHOOL_INFO = booleanPreferencesKey("notify_school_info")
+        val NOTIFY_QUIET_HOURS = booleanPreferencesKey("notify_quiet_hours")
+        val NOTIFY_QUIET_START = intPreferencesKey("notify_quiet_start_minute")
+        val NOTIFY_QUIET_END = intPreferencesKey("notify_quiet_end_minute")
     }
 }

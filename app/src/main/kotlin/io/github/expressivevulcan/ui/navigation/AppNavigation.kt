@@ -4,9 +4,12 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +19,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -58,6 +62,7 @@ import io.github.expressivevulcan.ui.settings.SettingsViewModel
 import io.github.expressivevulcan.ui.settings.SyncSettings
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.GestureTimeline
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -66,7 +71,8 @@ import kotlinx.serialization.Serializable
 
 /** How far the page underneath drifts, as a fraction of the width, and how small a swiped page gets. */
 private const val UNDER_SHIFT = 0.25f
-private const val GESTURE_SCALE = 0.9f
+private const val GESTURE_SCALE = 0.965f
+private const val GESTURE_UNDER_SHIFT = 0.35f
 
 @Serializable
 sealed interface Route : NavKey {
@@ -206,8 +212,17 @@ private fun SignedInStack(
     // Held back until its account is showing, or the page about to go would use it up.
     val openTab = openRequest?.takeIf { it.accountId == activeId }?.tab
     val openSubject = openRequest?.takeIf { it.accountId == activeId }?.subject
-    LaunchedEffect(openTab) {
-        if (openTab != null) while (backStack.size > 1) backStack.popIfNotRoot()
+    val openSchoolInfo = openRequest?.let { it.accountId == activeId && it.schoolInfo } == true
+    LaunchedEffect(openTab, openSchoolInfo) {
+        if (openSchoolInfo) {
+            if (backStack.lastOrNull() != Route.SchoolInfo) {
+                while (backStack.size > 1) backStack.popIfNotRoot()
+                backStack.pushIfNew(Route.SchoolInfo)
+            }
+            onOpened()
+        } else if (openTab != null) {
+            while (backStack.size > 1) backStack.popIfNotRoot()
+        }
     }
 
     val stackMotion = remember { StackMotion() }
@@ -217,7 +232,7 @@ private fun SignedInStack(
       BackGate {
         NavDisplay(
             backStack = backStack,
-            modifier = modifier,
+            modifier = modifier.fillMaxSize().clipToBounds().background(LocalAppTokens.current.pageBackground),
             onBack = { backStack.popIfNotRoot() },
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(stackMotion)),
             // Pages are opaque and never fade while they move, so the one on top always covers the one
@@ -232,14 +247,14 @@ private fun SignedInStack(
                 slideInHorizontally(AppSpring.stack()) { -(it * UNDER_SHIFT).toInt() }
                     .togetherWith(slideOutHorizontally(AppSpring.stack()) { it })
             },
-            // Seeked by the finger. The page shrinks into a rounded card first, with the one below showing
-            // dimmed around it, then slides away; letting go throws it off the edge.
+            // Reveal the previous page beside the current one as the edge moves with the swipe.
             predictivePopTransitionSpec = {
                 stackMotion.pop(gesture = true)
-                slideInHorizontally(GestureTimeline.comeIn()) { -(it * UNDER_SHIFT).toInt() }
+                slideInHorizontally(GestureTimeline.comeIn()) { -(it * GESTURE_UNDER_SHIFT).toInt() }
                     .togetherWith(
-                        slideOutHorizontally(GestureTimeline.throwOff()) { it } +
-                            scaleOut(GestureTimeline.head(GESTURE_SHRINK_PART), targetScale = GESTURE_SCALE),
+                        slideOutHorizontally(GestureTimeline.follow()) { it } +
+                            scaleOut(GestureTimeline.head(GESTURE_SHRINK_PART), targetScale = GESTURE_SCALE) +
+                            fadeOut(GestureTimeline.fadeAway()),
                     )
             },
             entryProvider = entryProvider {
@@ -249,6 +264,7 @@ private fun SignedInStack(
                             onEvent = home::onEvent,
                             onOpenAccount = { backStack.pushIfNew(Route.Account) },
                             onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                            onOpenSettings = { backStack.pushIfNew(Route.Settings) },
                             onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
                             onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                             openTab = openTab,
