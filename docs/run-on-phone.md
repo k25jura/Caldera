@@ -1,82 +1,31 @@
-# Run the app on your phone
+# Run Caldera on your phone
 
-## Before you start
+## Try it with sample data
 
-- USB debugging is on and the phone is plugged in. Check with `adb devices`, which should list it as
-  `device`. If it says `unauthorized`, accept the prompt on the phone.
-- If `adb` isn't found, open a new terminal so it picks up the updated `PATH`.
-- Run commands from the project folder.
+Open Caldera and tap **Preview with sample data**. The timetable includes a moved lesson and a cancellation so you can see how changes appear. To leave the preview, open the avatar menu, go to the account page and choose **Leave sample data**.
 
-## Build and install
+## Connect a register
 
-From a terminal:
+1. Sign in to the VULCAN web register with the login you want to add. Open **Dostęp mobilny** and generate a fresh device token.
+2. In Caldera, enter the token, school symbol and PIN. You can also scan the QR code and enter the PIN.
+3. Tap **Connect**. If the login has several pupils, choose one. After the first sync, you can read the cached register offline.
 
-```bash
-./gradlew :app:installRelease
+To add a second login, hold the avatar and choose **Add account**. Each new registration consumes one token. To refresh later, pull down on a tab or tap the refresh button. Signing out removes that account's local cache. You can remove an old device registration separately on the VULCAN website.
+
+| Message | What to do |
+| --- | --- |
+| Token already used | Generate a fresh token from the login you want to pair. |
+| School does not allow this app | The school's server declined this client. Use your school's supported access method. |
+| Offline or VULCAN is busy | Read the cached data and refresh later. |
+| Device is no longer connected | Check the web register's device list and pair again with a fresh token. |
+
+## Run a local build
+
+Enable USB debugging and check that `adb devices` lists the phone as `device`. Accept the debugging prompt on the phone if it says `unauthorized`. From the project root, install the isolated QA build or run its device tests with the phone unlocked.
+
+```sh
+./gradlew :app:installQa
+./gradlew :vulcan-data:connectedDebugAndroidTest :app:connectedQaAndroidTest
 ```
 
-The release build is what to judge speed and animations on. It's shrunk by R8 and compiled ahead of
-time from a startup profile, while a debug build runs Compose unoptimised and stutters, mostly in the
-first seconds and in the open calendar. Both are signed with the same debug key, so either installs
-over the other in place and keeps the pairing. Use `installDebug` only when you need a debugger.
-
-```bash
-adb shell am start -n io.github.expressivevulcan/.MainActivity
-```
-
-Or from Android Studio: open the project, wait for the sync, pick **app** and your Pixel in the
-toolbar, then press **Run**.
-
-The app also appears in your launcher as **Caldera**.
-
-## Preview without a token
-
-1. Open the app.
-2. Tap **Preview with sample data**.
-
-This fills the database with a made-up pupil, so Today, Grades, Timetable and Attendance show real
-screens with no VULCAN account and no network. The timetable includes one changed and one cancelled
-lesson, and a small pill reads "Sample data". To return to the first screen, tap the avatar at the top
-left, then Leave sample data.
-
-Theme, wallpaper colours, frosted glass and language are under avatar, then Settings.
-
-## Preview with your real account
-
-1. In the web register, open **Uczeń**, then **Dostęp mobilny**, and generate a new token. Tokens are
-   single-use, so the one in `live-test.properties` won't work.
-2. In the app, enter the **Token**, **Symbol** and **PIN**, then tap **Connect**.
-3. The app registers, opens your data, and syncs in the background. Your first sync can take a few
-   seconds. Avatar shows when it last updated.
-
-Pull down on any tab, or tap the refresh icon, to sync again. Everything stays readable offline.
-
-Signing out, from the avatar page, deletes the cached data and this device's key, so reconnecting needs
-another new token. It doesn't remove the entry under **Dostęp mobilny**, which you can delete in the
-web register.
-
-## If something goes wrong
-
-| What you see | What it means |
-|---|---|
-| "Your school doesn't allow this app" | The tenant answered `AppUnsupported`. It shouldn't happen for your school. |
-| "That token has already been used" | Generate a new token. |
-| "VULCAN sent something unexpected: ..." | The real data doesn't match what the app expects. Send that text to Claude. It contains field names, not your grades. |
-| "VULCAN is busy" or "Offline" | Saved data stays on screen. Try again later. |
-| "This device is no longer connected" | The entry was removed in the web register. Sign out and connect again. |
-
-Timetable, attendance and behaviour have been checked against a real account, but a new kind of entry can still surprise the parser, so the "something unexpected" message is
-the likeliest thing to see on a first real sync. It affects only the tab involved: the others still update.
-
-## Clean up the live test
-
-`live-test.properties` still holds a spent token, so delete it or empty its values. Otherwise the
-**Device tests** run configuration fails with `UsedToken`.
-
-Device tests need the phone unlocked, and they uninstall the app afterwards, which clears any pairing.
-
-## Device tests
-
-Run them with `./gradlew :app:connectedQaAndroidTest` and the phone unlocked. They use the `qa` build,
-which installs beside the real app as `io.github.expressivevulcan.qa` with its own data, so they
-cannot touch a pairing.
+On Windows use `.\gradlew.bat`. The QA package is `io.github.expressivevulcan.qa` and keeps its own accounts and settings. For the optional real-server test, see the [live test instructions](hebe-protocol.md#live-test).

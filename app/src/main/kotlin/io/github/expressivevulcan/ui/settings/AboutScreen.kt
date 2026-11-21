@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,15 +30,22 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.BuildConfig
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.RowGroup
+import io.github.expressivevulcan.ui.components.RowIcon
+import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.theme.AppFont
 import io.github.expressivevulcan.ui.theme.appFontFamily
 
+private const val PROJECT_URL = "https://github.com/k25jura/Caldera"
+
 @Composable
 fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalContext.current.resources
+    val links = LocalUriHandler.current
     val licences = remember(resources) {
         resources.openRawResource(R.raw.font_license).bufferedReader().use { it.readText() }
     }
@@ -61,6 +69,36 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            item {
+                RowGroup {
+                    GroupRow(
+                        position = RowPosition.First,
+                        title = stringResource(R.string.about_source),
+                        subtitle = "k25jura/Caldera",
+                        leading = { RowIcon(R.drawable.ic_info) },
+                        onClick = { links.openUri(PROJECT_URL) },
+                    )
+                    GroupRow(
+                        position = RowPosition.Middle,
+                        title = stringResource(R.string.about_release_notes),
+                        leading = { RowIcon(R.drawable.ic_assignment) },
+                        onClick = { links.openUri("$PROJECT_URL/releases") },
+                    )
+                    GroupRow(
+                        position = RowPosition.Middle,
+                        title = stringResource(R.string.about_report_issue),
+                        leading = { RowIcon(R.drawable.ic_help) },
+                        onClick = { links.openUri("$PROJECT_URL/issues") },
+                    )
+                    GroupRow(
+                        position = RowPosition.Last,
+                        title = stringResource(R.string.about_qr_privacy),
+                        subtitle = stringResource(R.string.about_qr_privacy_detail),
+                        leading = { RowIcon(R.drawable.ic_smartphone) },
+                        onClick = { links.openUri("https://developers.google.com/ml-kit/terms") },
                     )
                 }
             }

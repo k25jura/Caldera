@@ -28,6 +28,11 @@ internal fun List<PeriodEntity>.current(): PeriodEntity? = firstOrNull { it.isCu
 internal fun attendanceStart(term: PeriodEntity?, today: LocalDate): LocalDate =
     minOf(term?.start ?: today.minusDays(ATTENDANCE_FALLBACK_DAYS), today)
 
+internal fun timetableWindow(day: LocalDate): ClosedRange<LocalDate> {
+    val monday = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    return monday..monday.plusDays(27)
+}
+
 /**
  * Fetches each domain on its own, so one failing leaves the others and its own cached rows alone.
  * The caller holds the repository's sync lock.
@@ -97,9 +102,8 @@ internal class AccountSync(
             }
         }
         syncDomain(SyncDomain.Timetable) {
-            val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            val sunday = monday.plusDays(TIMETABLE_DAYS - 1)
-            lessonDao.replaceBetween(monday, sunday, lessons(account, monday, sunday))
+            val window = timetableWindow(today)
+            lessonDao.replaceBetween(window.start, window.endInclusive, lessons(account, window.start, window.endInclusive))
         }
         syncDomain(SyncDomain.Attendance) {
             val from = attendanceStart(currentPeriod, today)
@@ -175,7 +179,10 @@ internal class AccountSync(
      */
     private suspend fun refreshedAccount(cached: AccountEntity): Account? {
         val fresh = try {
-            retrying { remote.accounts(cached.tenantUrl) }.firstOrNull { it.pupil.id == cached.pupilId }
+            retrying { remote.accounts(cached.tenantUrl) }.firstOrNull {
+                it.pupil.id == cached.pupilId && it.unit.id == cached.unitId &&
+                    it.login.matchesLogin(cached.loginId, isParent(cached.loginRole))
+            }
         } catch (_: IOException) {
             null
         } catch (e: HebeException) {
@@ -261,7 +268,6 @@ internal class AccountSync(
 
     private companion object {
         // Four weeks, so Today can still find the next lesson from inside a two-week break.
-        const val TIMETABLE_DAYS = 28L
         const val YEAR_FALLBACK_MONTHS = 6L
         const val HTTP_SERVER_ERROR = 500
         const val HTTP_TOO_MANY = 429

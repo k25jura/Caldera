@@ -60,10 +60,10 @@ class CheckRunTest {
 
     private fun run(
         vararg targets: CheckTarget,
-        time: LocalTime = LocalTime.NOON,
+        time: () -> LocalTime = { LocalTime.NOON },
         settings: () -> NotificationSettings = { on },
     ) = CheckRun(
-        time = { time },
+        time = time,
         settings = settings,
         targets = { targets.toList() },
         post = { account, changes, showPupil -> posted += Triple(account.id, changes, showPupil) },
@@ -148,18 +148,27 @@ class CheckRunTest {
 
     @Test
     fun `quiet hours skip the sync`() = runTest {
-        val result = run(target("a"), time = LocalTime.of(23, 0)).run()
+        val result = run(target("a"), time = { LocalTime.of(23, 0) }).run()
 
         assertEquals(CheckResult.Done, result)
         assertTrue(calls.isEmpty())
     }
 
     @Test
-    fun `a watch run honours quiet hours too`() = runTest {
-        val watching = NotificationSettings(watchVulcan = true)
-        run(target("a"), time = LocalTime.of(5, 0), settings = { watching }).run()
+    fun `quiet hours can be turned off`() = runTest {
+        run(target("a"), time = { LocalTime.of(5, 0) }, settings = { on.copy(quietHours = false) }).run()
 
-        assertTrue(calls.isEmpty())
+        assertEquals(listOf("sync a", "collect a"), calls)
+        assertEquals(1, posted.size)
+    }
+
+    @Test
+    fun `a sync ending during quiet hours leaves notifications pending`() = runTest {
+        var now = LocalTime.of(21, 59)
+        run(target("a", afterSync = { now = LocalTime.of(22, 0) }), time = { now }).run()
+
+        assertEquals(listOf("sync a"), calls)
+        assertTrue(posted.isEmpty())
     }
 
     @Test
@@ -195,16 +204,7 @@ class CheckRunTest {
     }
 
     @Test
-    fun `master off with watch on syncs and forgets, posting nothing`() = runTest {
-        run(target("a"), settings = { NotificationSettings(watchVulcan = true) }).run()
-
-        assertEquals(listOf("sync a", "collect a"), calls)
-        assertEquals(listOf(emptySet<ChangeKind>()), collected)
-        assertTrue(posted.isEmpty())
-    }
-
-    @Test
-    fun `master off with watch off does nothing`() = runTest {
+    fun `master off does nothing`() = runTest {
         run(target("a"), settings = { NotificationSettings() }).run()
 
         assertTrue(calls.isEmpty())
@@ -212,7 +212,7 @@ class CheckRunTest {
 
     @Test
     fun `a category that is off is left out of the enabled set`() = runTest {
-        run(target("a"), settings = { on.copy(tests = false) }).run()
+        run(target("a"), settings = { on.copy(tests = false, behaviour = false, luckyNumber = false, schoolInfo = false) }).run()
 
         assertEquals(listOf(setOf(ChangeKind.Grades, ChangeKind.Absences, ChangeKind.Timetable)), collected)
     }
@@ -232,13 +232,6 @@ class CheckRunTest {
         run(target("a"), target("b")).run()
 
         assertEquals(listOf(false, true, true), posted.map { it.third })
-    }
-
-    @Test
-    fun `a periodic run retries and a one-time run does not`() {
-        assertTrue(shouldRetry(CheckResult.Retry, setOf("other")))
-        assertFalse(shouldRetry(CheckResult.Retry, setOf(ONE_TIME_TAG)))
-        assertFalse(shouldRetry(CheckResult.Done, emptySet()))
     }
 
     @Test

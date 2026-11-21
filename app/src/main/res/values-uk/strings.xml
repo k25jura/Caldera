@@ -28,7 +28,7 @@
     <string name="pairing_error_unknown_prefix">Цей токен не відповідає жодному серверу VULCAN. Перевірте його та спробуйте ще раз.</string>
     <string name="pairing_error_unsupported">Ваша школа не дозволяє цей застосунок. Можливо, вона перейшла на eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Підключено, але VULCAN не повернув жодного учня для цього входу.</string>
-    <string name="pairing_error_already_added">Цей учень уже є на цьому телефоні. Токен використано, тож щоб додати когось іншого, створіть новий.</string>
+    <string name="pairing_error_already_added">Цей обліковий запис уже є на цьому телефоні. Щоб додати інший, створіть новий токен у тому обліковому записі.</string>
     <string name="pairing_error_not_added">Не вдалося додати цього учня. Спробуйте ще раз, а якщо не допоможе, створіть новий токен в онлайн-щоденнику.</string>
     <string name="pairing_choose_pupil">Виберіть учня</string>
     <string name="add_account_title">Додати обліковий запис</string>
@@ -151,16 +151,20 @@
     <string name="notify_tests">Нові контрольні</string>
     <string name="notify_absences">Нові відсутності</string>
     <string name="notify_timetable">Зміни в розкладі</string>
-    <string name="notify_watch">Стежити за сповіщеннями VULCAN</string>
-    <string name="notify_watch_desc">Потрібен доступ до сповіщень, який може надати лише користувач</string>
-    <string name="notify_dismiss">Прибирати сповіщення VULCAN</string>
-    <string name="notify_dismiss_desc">Прибрати його, щойно цей застосунок покаже власне</string>
-    <string name="notify_dismiss_needs_watch">Спершу ввімкніть стеження</string>
-    <string name="notify_vulcan_app">Застосунок VULCAN</string>
-    <string name="notify_access_needed">Потрібен доступ до сповіщень</string>
-    <string name="notify_access">Доступ до сповіщень</string>
-    <string name="notify_access_granted">Надано. Торкніться, щоб переглянути в налаштуваннях Android</string>
-    <string name="notify_access_missing">Не надано. Торкніться, щоб відкрити налаштування Android</string>
+    <string name="notify_quiet_hours">Тиха ніч</string>
+    <string name="notify_quiet_start">Початок тихої ночі</string>
+    <string name="notify_quiet_end">Кінець тихої ночі</string>
+    <string name="notify_quiet_different_times">Виберіть різний час початку й завершення.</string>
+    <string name="notify_behaviour">Нові записи про поведінку</string>
+    <string name="notify_lucky_number">Щасливе число</string>
+    <string name="notify_school_info">Нові повідомлення від школи</string>
+    <string name="notify_grade_edited">Оцінку змінено: %1$s</string>
+    <string name="notify_grade_changes">Зміни оцінок</string>
+    <string name="notify_timetable_withdrawn">Зміну в розкладі скасовано</string>
+    <string name="notify_timetable_edited">Зміну в розкладі оновлено</string>
+    <string name="notify_timetable_edited_status">Зміну в розкладі оновлено (%1$s)</string>
+    <string name="notify_lucky_number_line">Сьогоднішнє число — %1$s</string>
+    <string name="notify_grade_before_after">%1$s → %2$s</string>
     <string name="notify_line_generic">Відкрийте застосунок, щоб побачити нове</string>
     <!-- What happened or when, then the details, in a notification line -->
     <string name="notify_line_part">%1$s: %2$s</string>
@@ -173,7 +177,12 @@
     <string name="about_title">Про застосунок</string>
     <string name="about_version">Версія %1$s</string>
     <string name="about_unofficial">Неофіційний клієнт, не пов\'язаний з компанією VULCAN.</string>
-    <string name="about_licences">Ліцензії відкритого коду</string>
+    <string name="about_source">Вихідний код</string>
+    <string name="about_release_notes">Примітки до випусків</string>
+    <string name="about_report_issue">Повідомити про проблему</string>
+    <string name="about_qr_privacy">Конфіденційність сканування QR-кодів</string>
+    <string name="about_qr_privacy_detail">QR-коди скануються на пристрої. Google ML Kit може надсилати Google показники використання та швидкодії.</string>
+    <string name="about_licences">Ліцензії сторонніх компонентів</string>
 
     <string name="grades_empty">У цьому семестрі ще немає оцінок.</string>
     <string name="grades_calculated">Обчислене середнє</string>

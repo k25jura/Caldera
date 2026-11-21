@@ -18,8 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -28,15 +26,13 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
 
-private const val FADE_STOPS = 8
-private const val GLOW_CENTRE_X = 0.3f
-private const val GLOW_MID_ALPHA = 0.35f
+private const val FADE_STOPS = 16
+private const val OPAQUE_EDGE = 0.2f
 val ScreenMargin = 14.dp
 private val ClearOfTopControls = 64.dp
 private val ClearOfBottomControls = 92.dp
-internal val GlowHeight = 280.dp
-private val TopFadeBelowStatusBar = 72.dp
-private val BottomFadeAboveNavigationBar = 96.dp
+private val TopFadeBelowStatusBar = 80.dp
+private val BottomFadeAboveNavigationBar = 128.dp
 
 /** Keeps a page's first and last rows clear of the floating controls. */
 @Composable
@@ -48,10 +44,8 @@ fun pageContentPadding(extraTop: Dp = 0.dp) = PaddingValues(
 )
 
 /**
- * The ground of every page: page colour, ambient glow, [content], and edge fades, with [chrome]
- * floating above it all. The glow sits in the blur source so glass has something to pick up on an
- * empty page, and [chrome] sits outside it because a source must never contain its own glass. The
- * [PageOverlay] is drawn above everything.
+ * The page colour and [content] form the blur source. System-bar fades, [chrome] and the
+ * [PageOverlay] sit above it.
  */
 @Composable
 fun PageScaffold(
@@ -61,7 +55,8 @@ fun PageScaffold(
     content: @Composable () -> Unit,
 ) {
     val page = LocalAppTokens.current.pageBackground
-    val glow = LocalAppTokens.current.ambientGlow
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val overlay = remember(hazeState) { PageOverlay(hazeState) }
 
     // Text on this page has no Surface above it to pick up a readable default from.
@@ -70,40 +65,23 @@ fun PageScaffold(
         LocalPageOverlay provides overlay,
     ) {
         Box(modifier.fillMaxSize().background(page)) {
-            Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-                AmbientGlow(glow, Modifier.fillMaxWidth().height(GlowHeight))
+            Box(Modifier.fillMaxSize().hazeSource(hazeState).background(page)) {
                 content()
             }
             EdgeFade(
                 colors = easedFade(page, fadesOutDownwards = true),
-                height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopFadeBelowStatusBar,
+                height = top + TopFadeBelowStatusBar,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             EdgeFade(
                 colors = easedFade(page, fadesOutDownwards = false),
-                height = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomFadeAboveNavigationBar,
+                height = bottom + BottomFadeAboveNavigationBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             chrome()
             with(overlay) { Slots() }
         }
     }
-}
-
-@Composable
-internal fun AmbientGlow(glow: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier.drawBehind {
-            drawRect(
-                // Reaches zero at the box's own bottom edge, so the glow can never show a cut line.
-                Brush.radialGradient(
-                    colors = listOf(glow, glow.copy(alpha = glow.alpha * GLOW_MID_ALPHA), glow.copy(alpha = 0f)),
-                    center = Offset(size.width * GLOW_CENTRE_X, 0f),
-                    radius = size.height,
-                ),
-            )
-        },
-    )
 }
 
 @Composable
@@ -118,7 +96,8 @@ private fun EdgeFade(colors: List<Color>, height: Dp, modifier: Modifier = Modif
  */
 private fun easedFade(page: Color, fadesOutDownwards: Boolean): List<Color> {
     val stops = List(FADE_STOPS) { index ->
-        val t = index / (FADE_STOPS - 1f)
+        val position = index / (FADE_STOPS - 1f)
+        val t = ((position - OPAQUE_EDGE) / (1f - OPAQUE_EDGE)).coerceAtLeast(0f)
         page.copy(alpha = 1f - t * t * (3f - 2f * t))
     }
     return if (fadesOutDownwards) stops else stops.reversed()

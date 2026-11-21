@@ -32,7 +32,6 @@ import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ROW_ICON_TAG
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,24 +46,19 @@ class NotificationSectionTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var settings by mutableStateOf(NotificationSettings())
     private var refused by mutableStateOf(false)
-    private var accessOpened = 0
-    private var accessGranted = true
 
     /** [allowMaster] stands in for Android's permission answer to turning the master switch on. */
     private fun show(
         initial: NotificationSettings = NotificationSettings(),
         allowMaster: Boolean = true,
-        access: Boolean = true,
     ) {
         settings = initial
-        accessGranted = access
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
                     LazyColumn(Modifier.fillMaxSize()) {
                         notificationSection(
                             settings = settings,
-                            accessGranted = accessGranted,
                             permissionRefused = refused,
                             onMasterChange = { on ->
                                 if (on && !allowMaster) {
@@ -75,7 +69,8 @@ class NotificationSectionTest {
                                 }
                             },
                             onChange = { settings = it(settings) },
-                            onOpenAccess = { accessOpened++ },
+                            onEditQuietStart = {},
+                            onEditQuietEnd = {},
                         )
                     }
                 }
@@ -95,7 +90,7 @@ class NotificationSectionTest {
         show()
 
         text(R.string.notify_master).assertIsOff()
-        row(R.string.notify_watch).assertIsOff()
+        text(R.string.notify_quiet_hours).assertIsOn()
         text(R.string.notify_grades).assertIsOn()
         text(R.string.notify_tests).assertIsOn()
         text(R.string.notify_absences).assertIsOn()
@@ -120,30 +115,6 @@ class NotificationSectionTest {
 
         text(R.string.notify_master).assertIsOn()
         text(R.string.notify_permission_refused).assertDoesNotExist()
-    }
-
-    @Test
-    fun dismissNeedsWatch() {
-        show()
-
-        row(R.string.notify_dismiss).assertIsNotEnabled()
-        row(R.string.notify_watch).performClick()
-        row(R.string.notify_dismiss).assertIsEnabled()
-        row(R.string.notify_dismiss).performClick()
-        row(R.string.notify_dismiss).assertIsOn()
-        row(R.string.notify_watch).performClick()
-        row(R.string.notify_dismiss).assertIsNotEnabled()
-        row(R.string.notify_dismiss).assertIsOff()
-    }
-
-    @Test
-    fun watchingIsIndependentOfTheMasterSwitch() {
-        show()
-
-        row(R.string.notify_watch).performClick()
-
-        row(R.string.notify_watch).assertIsOn()
-        text(R.string.notify_master).assertIsOff()
     }
 
     @Test
@@ -185,9 +156,9 @@ class NotificationSectionTest {
 
         fun top(id: Int) = text(id).getUnclippedBoundsInRoot().top
         fun bottom(id: Int) = text(id).getUnclippedBoundsInRoot().bottom
-        val inGroup = top(R.string.notify_tests) - bottom(R.string.notify_grades)
-        assertEquals(inGroup, top(R.string.notify_absences) - bottom(R.string.notify_tests))
-        assertEquals(inGroup, top(R.string.notify_timetable) - bottom(R.string.notify_absences))
+        val inGroup = top(R.string.notify_behaviour) - bottom(R.string.notify_grades)
+        assertEquals(inGroup.value, (top(R.string.notify_absences) - bottom(R.string.notify_tests)).value, 0.01f)
+        assertEquals(inGroup.value, (top(R.string.notify_timetable) - bottom(R.string.notify_absences)).value, 0.01f)
         // The label and the page's spacing push the categories away from the rows above them.
         text(R.string.notify_what).assertIsDisplayed()
         assertTrue(top(R.string.notify_grades) - bottom(R.string.notify_interval) > inGroup)
@@ -196,40 +167,22 @@ class NotificationSectionTest {
     }
 
     @Test
-    fun watchWithoutAccessOpensTheAccessPage() {
-        show(access = false)
+    fun newCategoriesAndQuietHoursCanBeChanged() {
+        show(NotificationSettings(enabled = true))
 
-        row(R.string.notify_watch).performClick()
-
-        assertEquals(1, accessOpened)
-        assertFalse(settings.watchVulcan)
-        row(R.string.notify_watch).assertIsOff()
-        row(R.string.notify_dismiss).assertIsNotEnabled()
-    }
-
-    @Test
-    fun storedWatchingShowsOffWithoutAccess() {
-        show(NotificationSettings(watchVulcan = true), access = false)
-
-        row(R.string.notify_watch).assertIsOff()
-        row(R.string.notify_dismiss).assertIsNotEnabled()
+        listOf(R.string.notify_quiet_hours, R.string.notify_behaviour, R.string.notify_lucky_number, R.string.notify_school_info)
+            .forEach { id ->
+                row(id).assertIsOn().performClick()
+                text(id).assertIsOff()
+            }
     }
 
     @Test
     fun rowsHaveIcons() {
         show()
 
-        // The bell, the clock and the four categories.
-        compose.onAllNodesWithTag(ROW_ICON_TAG, useUnmergedTree = true).assertCountEquals(6)
+        // The master switch, interval, quiet hours, and seven categories.
+        compose.onAllNodesWithTag(ROW_ICON_TAG, useUnmergedTree = true).assertCountEquals(10)
     }
 
-    @Test
-    fun accessRowOpensAndroidsPage() {
-        show(access = false)
-
-        row(R.string.notify_access).performClick()
-
-        assertEquals(1, accessOpened)
-        row(R.string.notify_access_missing).assertIsDisplayed()
-    }
 }

@@ -14,10 +14,12 @@ import io.github.expressivevulcan.MainActivity
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ChangeItem
 import io.github.expressivevulcan.data.ChangeKind
+import io.github.expressivevulcan.data.ChangeRevision
 import io.github.expressivevulcan.data.Changes
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.ui.format.shortWeekdayDayMonth
+import io.github.expressivevulcan.ui.grades.BEHAVIOUR_KEY
 import io.github.expressivevulcan.ui.home.HomeTab
 import io.github.expressivevulcan.ui.settings.needsNotificationPermission
 
@@ -25,19 +27,28 @@ import io.github.expressivevulcan.ui.settings.needsNotificationPermission
  * What a tapped notification asks for. [tab] is null when it can't be read, and then only the account changes.
  * [subject] is a grade's subject to open on the Grades tab.
  */
-data class OpenRequest(val accountId: String, val tab: HomeTab?, val subject: String? = null)
+data class OpenRequest(
+    val accountId: String,
+    val tab: HomeTab?,
+    val subject: String? = null,
+    val schoolInfo: Boolean = false,
+)
+
+private const val SCHOOL_INFO_DESTINATION = "school-info"
 
 fun openRequest(accountId: String?, tab: String?, subject: String? = null): OpenRequest? =
     accountId?.let { id ->
         val home = HomeTab.entries.firstOrNull { it.name == tab }
-        OpenRequest(id, home, subject?.takeIf { home == HomeTab.Grades && it.isNotBlank() })
+        OpenRequest(id, home, subject?.takeIf { home == HomeTab.Grades && it.isNotBlank() }, tab == SCHOOL_INFO_DESTINATION)
     }
 
-internal fun ChangeKind.homeTab(): HomeTab = when (this) {
-    ChangeKind.Grades -> HomeTab.Grades
+internal fun ChangeKind.homeTab(): HomeTab? = when (this) {
+    ChangeKind.Grades, ChangeKind.Behaviour -> HomeTab.Grades
     ChangeKind.Tests -> HomeTab.Tests
     ChangeKind.Absences -> HomeTab.Attendance
     ChangeKind.Timetable -> HomeTab.Timetable
+    ChangeKind.LuckyNumber -> HomeTab.Today
+    ChangeKind.SchoolInfo -> null
 }
 
 /** Titles are per row, so a moved lesson repeats one, and a row with no subject has none. Null when nothing is left. */
@@ -57,13 +68,30 @@ internal fun Context.changeLine(kind: ChangeKind, item: ChangeItem): String? {
     val day = item.date?.let { shortWeekdayDayMonth(it, locale) }
     return when (kind) {
         ChangeKind.Grades -> subject?.let { name ->
-            val mark = item.detail?.let { getString(R.string.notify_line_part, name, it) } ?: name
-            item.note?.let { "$mark ($it)" } ?: mark
+            val detail = item.detail?.let { current ->
+                val previous = item.previousDetail
+                if (item.revision == ChangeRevision.Edited && previous != null && previous != current) {
+                    getString(R.string.notify_grade_before_after, previous, current)
+                } else current
+            }
+            val mark = detail?.let { getString(R.string.notify_line_part, name, it) } ?: name
+            val line = item.note?.let { "$mark ($it)" } ?: mark
+            if (item.revision == ChangeRevision.Edited) getString(R.string.notify_grade_edited, line) else line
         }
-        ChangeKind.Tests -> listOfNotNull(subject, item.detail).joinToString(", ").ifEmpty { null }
-            ?.let { what -> day?.let { getString(R.string.notify_line_part, it, what) } ?: what }
+        ChangeKind.Tests, ChangeKind.Behaviour, ChangeKind.SchoolInfo ->
+            listOfNotNull(subject, item.detail).joinToString(", ").ifBlank { null }
+                ?.let { what -> day?.let { getString(R.string.notify_line_part, it, what) } ?: what }
+        ChangeKind.LuckyNumber -> item.detail?.let { getString(R.string.notify_lucky_number_line, it) }
         ChangeKind.Absences, ChangeKind.Timetable -> {
-            val what = if (kind == ChangeKind.Timetable) item.lessonStatus?.label?.let(::getString) else item.detail
+            val what = if (kind == ChangeKind.Timetable) {
+                val status = item.lessonStatus?.label?.let(::getString)
+                when (item.revision) {
+                    ChangeRevision.Withdrawn -> getString(R.string.notify_timetable_withdrawn)
+                    ChangeRevision.Edited -> status?.let { getString(R.string.notify_timetable_edited_status, it) }
+                        ?: getString(R.string.notify_timetable_edited)
+                    null -> status
+                }
+            } else item.detail
             val head = listOfNotNull(what, day, item.position?.let { getString(R.string.notify_lesson, it) }).joinToString(", ")
             val who = listOfNotNull(subject, item.teacher).joinToString(", ") + (item.room?.let { " ($it)" } ?: "")
             when {
@@ -122,9 +150,17 @@ class Notifier(
 
     internal fun build(account: StoredAccount, changes: Changes, showPupil: Boolean): Notification {
         val kind = changes.kind
+        val title = if (kind == ChangeKind.Grades && changes.items.any { it.revision != null }) {
+            context.getString(R.string.notify_grade_changes)
+        } else context.getString(kind.label)
         val lines = changes.items.mapNotNull { context.changeLine(kind, it) }.distinct()
         // Folded, one change reads in full and several by their subjects; open, each has its line.
         val text = lines.singleOrNull() ?: titlesLine(changes.titles) ?: context.getString(R.string.notify_line_generic)
+        val subject = when (kind) {
+            ChangeKind.Grades -> changes.titles.firstOrNull()
+            ChangeKind.Behaviour -> BEHAVIOUR_KEY
+            else -> null
+        }
         val style = if (lines.size > 1) {
             NotificationCompat.InboxStyle().also { inbox ->
                 lines.take(MAX_LINES).forEach(inbox::addLine)
@@ -133,23 +169,22 @@ class Notifier(
         } else {
             NotificationCompat.BigTextStyle().bigText(text)
         }
-        return base(kind)
+        return base(kind, title)
             .setContentText(text)
             .setStyle(style)
             // Beside the app's name at the top, as VULCAN names whose diary it is.
             .apply { if (showPupil && account.pupilName.isNotBlank()) setSubText(account.pupilName) }
-            // The Grades list opens one subject at a time, so a tap opens the first new grade's.
-            .setContentIntent(tapIntent(account.id, kind, changes.titles.firstOrNull().takeIf { kind == ChangeKind.Grades }))
+            .setContentIntent(tapIntent(account.id, kind, subject))
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(base(kind).build())
+            .setPublicVersion(base(kind, title).build())
             .setGroup(GROUP)
             .build()
     }
 
-    private fun base(kind: ChangeKind) = NotificationCompat.Builder(context, channelId(kind))
+    private fun base(kind: ChangeKind, title: String) = NotificationCompat.Builder(context, channelId(kind))
         .setSmallIcon(R.drawable.ic_stat_volcano)
-        .setContentTitle(context.getString(kind.label))
+        .setContentTitle(title)
 
     /** Public, because it names nobody and no category. */
     private fun summary(kind: ChangeKind): Notification {
@@ -171,7 +206,7 @@ class Notifier(
         Intent(context, MainActivity::class.java)
             .setAction("$ACTION_OPEN.$accountId.${kind.name}")
             .putExtra(EXTRA_ACCOUNT_ID, accountId)
-            .putExtra(EXTRA_TAB, kind.homeTab().name)
+            .putExtra(EXTRA_TAB, kind.homeTab()?.name ?: SCHOOL_INFO_DESTINATION)
             .putExtra(EXTRA_SUBJECT, subject),
     )
 
@@ -197,6 +232,9 @@ class Notifier(
             ChangeKind.Tests -> R.string.notify_tests
             ChangeKind.Absences -> R.string.notify_absences
             ChangeKind.Timetable -> R.string.notify_timetable
+            ChangeKind.Behaviour -> R.string.notify_behaviour
+            ChangeKind.LuckyNumber -> R.string.notify_lucky_number
+            ChangeKind.SchoolInfo -> R.string.notify_school_info
         }
 
     companion object {

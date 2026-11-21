@@ -71,13 +71,4 @@ class CheckSchedulerTest {
         assertTrue(enqueued("checks").isEmpty())
     }
 
-    @Test
-    fun aBurstOfRequestsIsOneRun() {
-        scheduler.runNow()
-        val first = enqueued("check-now").single().id
-        scheduler.runNow()
-
-        assertEquals(first, enqueued("check-now").single().id)
-        assertTrue(ONE_TIME_TAG in enqueued("check-now").single().tags)
-    }
 }

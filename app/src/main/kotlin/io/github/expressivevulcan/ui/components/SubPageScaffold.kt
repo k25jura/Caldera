@@ -7,13 +7,23 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+
+internal val LocalPageHeaderAlpha = compositionLocalOf<(() -> Float)?> { null }
+
+@Composable
+internal fun Modifier.pageHeaderFade(): Modifier {
+    val opacity = LocalPageHeaderAlpha.current ?: return this
+    return graphicsLayer { alpha = opacity() }
+}
 
 /** A pushed page: a frosted back circle and centred title stay put while [content] scrolls beneath. */
 @Composable
@@ -43,7 +53,7 @@ fun SubPageScaffold(
                     hazeState = hazeState,
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
-                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("page_title"))
+                Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.pageHeaderFade().testTag("page_title"))
             }
         },
         content = content,

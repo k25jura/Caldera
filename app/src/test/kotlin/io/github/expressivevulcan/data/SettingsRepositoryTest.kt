@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -93,30 +94,21 @@ class SettingsRepositoryTest {
         assertFalse(notifications.enabled)
         assertEquals(60, notifications.intervalMinutes)
         assertTrue(notifications.grades && notifications.tests && notifications.absences && notifications.timetable)
-        assertFalse(notifications.watchVulcan)
-        assertFalse(notifications.dismissVulcan)
+        assertTrue(notifications.behaviour && notifications.luckyNumber && notifications.schoolInfo)
+        assertTrue(notifications.quietHours)
     }
 
     @Test
     fun `each notification setting persists`() = runBlocking {
         val changed = NotificationSettings(
             enabled = true, intervalMinutes = 15, grades = false, tests = false, absences = false, timetable = false,
-            watchVulcan = true, dismissVulcan = true,
+            behaviour = false, luckyNumber = false, schoolInfo = false, quietHours = false,
+            quietStartsAt = LocalTime.of(23, 40), quietEndsAt = LocalTime.of(7, 15),
         )
 
         repository.update { it.copy(notifications = changed) }
 
         assertEquals(changed, repository.settings.first().notifications)
-    }
-
-    @Test
-    fun `watching VULCAN is stored apart from the master switch`() = runBlocking {
-        repository.update { it.copy(notifications = it.notifications.copy(watchVulcan = true)) }
-
-        val notifications = repository.settings.first().notifications
-
-        assertTrue(notifications.watchVulcan)
-        assertFalse(notifications.enabled)
     }
 
     @Test

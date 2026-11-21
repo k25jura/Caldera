@@ -128,7 +128,7 @@ class AccountManagerAddTest {
         assertEquals(55, row.loginId)
         assertEquals("Jan Testowy", row.pupilName)
         assertEquals("3A", row.classDisplay)
-        assertNull(row.isParent)
+        assertEquals(false, row.isParent)
         assertNull(row.picturePath)
         assertEquals(0, row.position)
         assertEquals(row.id, dao.activeId())
@@ -258,6 +258,38 @@ class AccountManagerAddTest {
         assertEquals(listOf(2, 3), result.choices.map { it.pupilId })
         assertEquals(listOf(first), dao.all())
         assertEquals(0, newRemote.forgetCalls)
+    }
+
+    @Test
+    fun parentAndStudentCanPairForTheSamePupil() = runBlocking {
+        val manager = manager()
+        manager.start()
+        defaultRemote.account = pupil(1, "Ala").copy(login = Login(55, "Uczen"))
+        val student = manager.pair("3S1FIRST", "123456", "powiat") as PairingResult.Added
+        scriptNewRemote = { account = pupil(1, "Ala").copy(login = Login(56, "Opiekun")) }
+        val parent = manager.pair("3S1SECOND", "654321", "powiat") as PairingResult.Added
+
+        assertEquals(listOf(false, true), dao.all().map { it.isParent })
+        assertEquals(2, dao.all().map { it.keyAlias }.distinct().size)
+        assertEquals(56, manager.repository(parent.accountId).account.first()?.loginId)
+        manager.switchTo(student.accountId)
+        assertEquals(55, manager.activeRepository.value.account.first()?.loginId)
+        assertEquals(PairingResult.AlreadyAdded, manager.pair("3S1THIRD", "654321", "powiat"))
+    }
+
+    @Test
+    fun differentRolesWithoutLoginIdsSurviveAnUpgrade() = runBlocking {
+        val manager = manager()
+        manager.start()
+        defaultRemote.account = pupil(1, "Ala").copy(login = Login(loginRole = "Opiekun"))
+        val parent = manager.pair("3S1FIRST", "123456", "powiat") as PairingResult.Added
+        // Version 1.0 stored the role in the account database before it reached the registry.
+        dao.updateDetails(parent.accountId, null, "Ala Testowy", "3A", null)
+        manager.start()
+        scriptNewRemote = { account = pupil(1, "Ala").copy(login = Login(loginRole = "Uczen")) }
+
+        assertTrue(manager.pair("3S1SECOND", "654321", "powiat") is PairingResult.Added)
+        assertEquals(listOf(true, false), dao.all().map { it.isParent })
     }
 
     @Test

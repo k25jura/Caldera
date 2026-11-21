@@ -28,7 +28,7 @@
     <string name="pairing_error_unknown_prefix">Ten token nie pasuje do żadnego serwera VULCAN. Sprawdź go i spróbuj ponownie.</string>
     <string name="pairing_error_unsupported">Twoja szkoła nie zezwala na tę aplikację. Być może przeszła na eduVULCAN.</string>
     <string name="pairing_error_no_accounts">Połączono, ale VULCAN nie zwrócił żadnych uczniów dla tego konta.</string>
-    <string name="pairing_error_already_added">Ten uczeń jest już na tym telefonie. Token został wykorzystany, więc aby dodać kogoś innego, wygeneruj nowy.</string>
+    <string name="pairing_error_already_added">To konto jest już na tym telefonie. Aby dodać inne konto, wygeneruj na nim nowy token.</string>
     <string name="pairing_error_not_added">Nie udało się dodać tego ucznia. Spróbuj ponownie, a jeśli to nie pomoże, wygeneruj nowy token w dzienniku internetowym.</string>
     <string name="pairing_choose_pupil">Wybierz ucznia</string>
     <string name="add_account_title">Dodaj konto</string>
@@ -151,16 +151,20 @@
     <string name="notify_tests">Nowe sprawdziany</string>
     <string name="notify_absences">Nowe nieobecności</string>
     <string name="notify_timetable">Zmiany w planie lekcji</string>
-    <string name="notify_watch">Obserwuj powiadomienia VULCAN-a</string>
-    <string name="notify_watch_desc">Wymaga dostępu do powiadomień, który może nadać tylko użytkownik</string>
-    <string name="notify_dismiss">Odrzucaj powiadomienie VULCAN-a</string>
-    <string name="notify_dismiss_desc">Usuń je, gdy ta aplikacja pokaże własne</string>
-    <string name="notify_dismiss_needs_watch">Najpierw włącz obserwowanie</string>
-    <string name="notify_vulcan_app">Aplikacja VULCAN</string>
-    <string name="notify_access_needed">Potrzebny jest dostęp do powiadomień</string>
-    <string name="notify_access">Dostęp do powiadomień</string>
-    <string name="notify_access_granted">Nadany. Dotknij, aby sprawdzić w ustawieniach Androida</string>
-    <string name="notify_access_missing">Nie nadany. Dotknij, aby otworzyć ustawienia Androida</string>
+    <string name="notify_quiet_hours">Cicha noc</string>
+    <string name="notify_quiet_start">Początek ciszy nocnej</string>
+    <string name="notify_quiet_end">Koniec ciszy nocnej</string>
+    <string name="notify_quiet_different_times">Wybierz różne godziny początku i końca.</string>
+    <string name="notify_behaviour">Nowe uwagi i punkty zachowania</string>
+    <string name="notify_lucky_number">Szczęśliwy numerek</string>
+    <string name="notify_school_info">Nowe informacje szkolne</string>
+    <string name="notify_grade_edited">Zmieniono ocenę: %1$s</string>
+    <string name="notify_grade_changes">Zmiany ocen</string>
+    <string name="notify_timetable_withdrawn">Cofnięto zmianę w planie</string>
+    <string name="notify_timetable_edited">Zaktualizowano zmianę w planie</string>
+    <string name="notify_timetable_edited_status">Zaktualizowano zmianę w planie (%1$s)</string>
+    <string name="notify_lucky_number_line">Dzisiejszy numerek to %1$s</string>
+    <string name="notify_grade_before_after">%1$s → %2$s</string>
     <string name="notify_line_generic">Otwórz aplikację, aby zobaczyć nowości</string>
     <!-- What happened or when, then the details, in a notification line -->
     <string name="notify_line_part">%1$s: %2$s</string>
@@ -173,7 +177,12 @@
     <string name="about_title">O aplikacji</string>
     <string name="about_version">Wersja %1$s</string>
     <string name="about_unofficial">Nieoficjalny klient, niezwiązany z firmą VULCAN.</string>
-    <string name="about_licences">Licencje open source</string>
+    <string name="about_source">Kod źródłowy</string>
+    <string name="about_release_notes">Informacje o wydaniach</string>
+    <string name="about_report_issue">Zgłoś problem</string>
+    <string name="about_qr_privacy">Prywatność skanowania kodów QR</string>
+    <string name="about_qr_privacy_detail">Kody QR są skanowane na urządzeniu. Google ML Kit może przesyłać do Google dane o użyciu i wydajności.</string>
+    <string name="about_licences">Licencje komponentów zewnętrznych</string>
 
     <string name="grades_empty">W tym okresie nie ma jeszcze ocen.</string>
     <string name="grades_calculated">Obliczona średnia</string>

@@ -1,9 +1,12 @@
 package io.github.expressivevulcan.ui.account
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -11,11 +14,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.filters.SdkSuppress
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.attendance.attendanceUiState
+import io.github.expressivevulcan.ui.components.LocalGlassEnabled
 import io.github.expressivevulcan.ui.grades.gradesUiState
 import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeShell
@@ -65,10 +70,12 @@ class AccountSwitcherTest {
         )
     }
 
-    private fun showHome(state: HomeUiState) {
+    private fun showHome(state: HomeUiState, glass: () -> Boolean = { true }) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
-                HomeShell(state, onEvent = { events += it }, onOpenAccount = { accountOpened++ }, onAddAccount = { addOpened++ })
+                CompositionLocalProvider(LocalGlassEnabled provides glass()) {
+                    HomeShell(state, onEvent = { events += it }, onOpenAccount = { accountOpened++ }, onAddAccount = { addOpened++ })
+                }
             }
         }
     }
@@ -94,6 +101,31 @@ class AccountSwitcherTest {
         compose.onNodeWithText(context.getString(R.string.action_account_page)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.action_add_account)).assertIsDisplayed()
         assertEquals(0, accountOpened)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun openFlyoutFollowsTheGlassSetting() {
+        var glass by mutableStateOf(false)
+        showHome(state(listOf(jan, anna)), glass = { glass })
+        longPressAvatar()
+        fun menuBackground() = compose.onNodeWithText(anna.label).captureToImage().toPixelMap().let {
+            it[it.width - 4, it.height / 2]
+        }
+
+        val solid = menuBackground()
+        compose.runOnIdle { glass = true }
+        org.junit.Assert.assertNotEquals(solid, menuBackground())
+    }
+
+    @Test
+    fun flyoutDistinguishesParentAndStudentForTheSamePupil() {
+        showHome(state(listOf(jan, jan.copy(id = "parent", isParent = true))))
+        longPressAvatar()
+
+        compose.onNodeWithText(jan.label).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.account_role_parent_of, jan.label)).performClick()
+        assertEquals(HomeEvent.SwitchAccount("parent"), events.last())
     }
 
     @Test

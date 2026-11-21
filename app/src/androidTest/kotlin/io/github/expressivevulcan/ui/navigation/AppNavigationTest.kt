@@ -8,12 +8,14 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.os.LocaleListCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -106,6 +108,19 @@ class AppNavigationTest {
         assertTitle(R.string.account_title)
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
         assertTitle(R.string.tab_grades)
+    }
+
+    @Test
+    fun accountMenuOpensSettingsAndReturnsToTheCurrentTab() {
+        compose.onNodeWithContentDescription(text(R.string.tab_timetable)).performClick()
+        assertTitle(R.string.tab_timetable)
+
+        compose.onNodeWithTag("avatar_button").performTouchInput { longClick() }
+        compose.onNodeWithText(text(R.string.settings_title)).performClick()
+        assertTitle(R.string.settings_title)
+
+        Espresso.pressBack()
+        assertTitle(R.string.tab_timetable)
     }
 
     @Test

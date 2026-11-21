@@ -146,7 +146,7 @@ class CheckWorkerTest {
         it.remote.grades = listOf(grade(1))
     }
 
-    private fun work(vararg pupils: Pupil, tags: List<String> = emptyList()): ListenableWorker.Result {
+    private fun work(vararg pupils: Pupil): ListenableWorker.Result {
         val run = CheckRun(
             time = { time },
             settings = { settings },
@@ -157,7 +157,7 @@ class CheckWorkerTest {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
                 CheckWorker(appContext, workerParameters, run)
         }
-        val worker = TestListenableWorkerBuilder.from(context, CheckWorker::class.java).setWorkerFactory(factory).setTags(tags).build()
+        val worker = TestListenableWorkerBuilder.from(context, CheckWorker::class.java).setWorkerFactory(factory).build()
         return worker.startWork().get()
     }
 
@@ -198,13 +198,6 @@ class CheckWorkerTest {
     }
 
     @Test
-    fun oneTimeRunDoesNotRetry() {
-        val failing = pupil("a", 1).apply { remote.failure = IOException("down") }
-
-        assertEquals(ListenableWorker.Result.success(), work(failing, tags = listOf(ONE_TIME_TAG)))
-    }
-
-    @Test
     fun unpairedAccountStaysQuiet() {
         val unpaired = pupil("a", 1).apply { remote.failure = certificateNotFound() }
         val working = pupil("b", 2)
@@ -242,24 +235,13 @@ class CheckWorkerTest {
     }
 
     @Test
-    fun oneTimeRunAlsoHonoursQuietHours() {
+    fun masterOffDoesNotSyncOrPost() {
         val pupil = pupil("a", 1)
         val before = pupil.remote.accountCalls
-        settings = NotificationSettings(watchVulcan = true)
-        time = LocalTime.of(5, 59)
+        settings = NotificationSettings()
 
         assertEquals(ListenableWorker.Result.success(), work(pupil))
         assertEquals(before, pupil.remote.accountCalls)
-    }
-
-    @Test
-    fun masterOffSyncsAndPostsNothing() {
-        val pupil = pupil("a", 1)
-        val before = pupil.remote.accountCalls
-        settings = NotificationSettings(watchVulcan = true)
-
-        assertEquals(ListenableWorker.Result.success(), work(pupil))
-        assertTrue(pupil.remote.accountCalls > before)
         assertTrue(posted.isEmpty())
     }
 

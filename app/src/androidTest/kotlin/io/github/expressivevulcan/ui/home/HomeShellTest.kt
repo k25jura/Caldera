@@ -97,6 +97,17 @@ class HomeShellTest {
     }
 
     @Test
+    fun titleStaysCentredAboveTheStatusPill() {
+        show(emptyList())
+        compose.onNodeWithContentDescription(context.getString(R.string.tab_timetable)).performClick()
+        compose.onNodeWithText(context.getString(R.string.sample_banner)).assertIsDisplayed()
+        val title = compose.onNodeWithTag("page_title").getBoundsInRoot()
+        val avatar = compose.onNodeWithTag("avatar_button").getBoundsInRoot()
+
+        assertEquals(((avatar.top + avatar.bottom) / 2).value, ((title.top + title.bottom) / 2).value, 0.5f)
+    }
+
+    @Test
     fun pullingDownFromTheHeroRefreshes() {
         show(emptyList())
 

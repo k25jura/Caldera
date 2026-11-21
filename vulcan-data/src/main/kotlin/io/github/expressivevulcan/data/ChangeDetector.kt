@@ -1,16 +1,22 @@
 package io.github.expressivevulcan.data
 
 import androidx.room.withTransaction
+import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.NotifiedEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.db.isAbsence
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 import java.time.Clock
 import java.time.LocalDate
 
-enum class ChangeKind { Grades, Tests, Absences, Timetable }
+// Append categories to preserve the notification IDs of already posted alerts.
+enum class ChangeKind { Grades, Tests, Absences, Timetable, Behaviour, LuckyNumber, SchoolInfo }
+
+enum class ChangeRevision { Edited, Withdrawn }
 
 internal val ChangeKind.domain: SyncDomain
     get() = when (this) {
@@ -18,6 +24,9 @@ internal val ChangeKind.domain: SyncDomain
         ChangeKind.Tests -> SyncDomain.Exams
         ChangeKind.Absences -> SyncDomain.Attendance
         ChangeKind.Timetable -> SyncDomain.Timetable
+        ChangeKind.Behaviour -> SyncDomain.Behaviour
+        ChangeKind.LuckyNumber -> SyncDomain.LuckyNumber
+        ChangeKind.SchoolInfo -> SyncDomain.SchoolInfo
     }
 
 /**
@@ -36,6 +45,8 @@ data class ChangeItem(
     val lessonStatus: LessonStatus? = null,
     val teacher: String? = null,
     val room: String? = null,
+    val revision: ChangeRevision? = null,
+    val previousDetail: String? = null,
 )
 
 /**
@@ -59,11 +70,19 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private val examDao = database.examDao()
     private val attendanceDao = database.attendanceDao()
     private val lessonDao = database.lessonDao()
+    private val behaviourDao = database.behaviourGradeDao()
+    private val luckyNumberDao = database.luckyNumberDao()
+    private val schoolInfoDao = database.schoolInfoDao()
     private val syncStatusDao = database.syncStatusDao()
     private val notifiedDao = database.notifiedDao()
 
     /** A row that a kind watches. A [quiet] one is stored without being reported. */
-    private class Row(val key: String, val item: ChangeItem, val quiet: Boolean = false)
+    private class Row(
+        val key: String,
+        val item: ChangeItem,
+        val quiet: Boolean = false,
+        val snapshot: String? = null,
+    )
 
     suspend fun run(enabled: Set<ChangeKind>): List<Changes> {
         // Every start with notifications off comes here, and nothing has been stored in that state.
@@ -83,33 +102,57 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private suspend fun detect(kind: ChangeKind): Changes? {
         // After a failure the rows are older than the sync, and the next good one will judge them.
         val status = syncStatusDao.get(kind.domain)
-        if (status?.lastSuccessAt == null || status.failure != null) return null
-        val known = notifiedDao.keys(kind.name).toSet()
-        val new = rows(kind).filter { it.key !in known }
-        notifiedDao.insert((new.map { it.key } + FIRST_RUN_DONE).map { NotifiedEntity(kind.name, it) })
-        val reported = new.filterNot { it.quiet }
-        return if (known.isEmpty() || reported.isEmpty()) null else Changes(kind, reported.map { it.item })
+        val syncedAt = status?.lastSuccessAt ?: return null
+        if (status.failure != null) return null
+        val known = notifiedDao.records(kind.name).associateBy { it.key }
+        val today = LocalDate.now(clock)
+        val current = rows(kind, today)
+        val changed = current.filter { row -> row.key !in known || row.snapshot != known[row.key]?.snapshot }
+        val updates = changed.map { NotifiedEntity(kind.name, it.key, it.snapshot) }
+        if (known.isEmpty()) {
+            notifiedDao.upsert(updates + NotifiedEntity(kind.name, FIRST_RUN_DONE))
+            return null
+        }
+        if (updates.isNotEmpty()) notifiedDao.upsert(updates)
+        val reported = changed.mapNotNull { row ->
+            val before = known[row.key]
+            when {
+                before == null -> row.item.takeUnless { row.quiet }
+                before.snapshot == null || row.snapshot == null -> null
+                kind == ChangeKind.Grades -> row.item.copy(
+                    revision = ChangeRevision.Edited,
+                    previousDetail = JSONArray(before.snapshot).getString(0),
+                )
+                else -> row.item.copy(revision = ChangeRevision.Edited)
+            }
+        }
+        val withdrawals = if (kind == ChangeKind.Timetable) {
+            val window = timetableWindow(LocalDate.ofInstant(syncedAt, clock.zone))
+            timetableWithdrawals(known.values, current, maxOf(today, window.start)..window.endInclusive)
+        } else emptyList()
+        return (reported + withdrawals).takeIf { it.isNotEmpty() }?.let { Changes(kind, it) }
     }
 
-    private suspend fun rows(kind: ChangeKind): List<Row> {
-        val today = LocalDate.now(clock)
-        val term = accountDao.periods().current()
+    private suspend fun rows(kind: ChangeKind, today: LocalDate): List<Row> {
         return when (kind) {
-            ChangeKind.Grades -> grades(term)
+            ChangeKind.Grades -> grades(accountDao.periods().current())
             ChangeKind.Tests -> examDao.all().map {
                 Row(it.id.toString(), ChangeItem(it.subjectName, date = it.deadline, detail = it.type.ifBlank { null }))
             }
-            ChangeKind.Absences -> absences(term, today)
-            ChangeKind.Timetable -> lessonDao.from(today).filter { it.status != LessonStatus.Planned }.map {
-                val item = ChangeItem(
-                    it.subjectName,
-                    date = it.date,
-                    position = it.position.takeIf { position -> position > 0 },
-                    lessonStatus = it.status,
-                    teacher = it.teacherName,
-                    room = it.room,
-                )
-                Row("${it.id}|${it.date}|${it.position}|${it.changeId}", item)
+            ChangeKind.Absences -> absences(accountDao.periods().current(), today)
+            ChangeKind.Timetable -> lessonDao.from(today).filter { it.status != LessonStatus.Planned }.map(::timetableRow)
+            ChangeKind.Behaviour -> {
+                val term = accountDao.periods().current() ?: return emptyList()
+                behaviourDao.observeForPeriod(term.id).first().map {
+                    val title = it.columnName?.ifBlank { null } ?: it.comment?.ifBlank { null }
+                    Row(it.id.toString(), ChangeItem(title, date = it.createdAt, detail = it.content.ifBlank { null }))
+                }
+            }
+            ChangeKind.LuckyNumber -> listOfNotNull(luckyNumberDao.observe(today).first()?.let { number ->
+                Row(today.toString(), ChangeItem(subject = null, detail = number.toString()))
+            })
+            ChangeKind.SchoolInfo -> schoolInfoDao.observeAll().first().map {
+                Row(it.id.toString(), ChangeItem(it.topic, date = it.date))
             }
         }
     }
@@ -119,9 +162,60 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
         val read = gradeReadDao.ids().toSet()
         return gradeDao.all().map {
             val item = ChangeItem(it.subjectName, detail = it.content, note = it.columnName.ifBlank { null })
-            Row(it.id.toString(), item, quiet = it.id in read || it.periodId != term?.id)
+            val currentTerm = it.periodId == term?.id
+            val snapshot = if (currentTerm) JSONArray(listOf(it.content, it.percent, it.columnName, it.weight, it.comment)).toString() else null
+            Row(it.id.toString(), item, quiet = it.id in read || !currentTerm, snapshot = snapshot)
         }
     }
+
+    private fun timetableRow(lesson: LessonEntity): Row {
+        val item = ChangeItem(
+            lesson.subjectName,
+            date = lesson.date,
+            position = lesson.position.takeIf { it > 0 },
+            lessonStatus = lesson.status,
+            teacher = lesson.teacherName,
+            room = lesson.room,
+        )
+        val snapshot = JSONArray(listOf(
+            item.subject, item.teacher, item.room, item.lessonStatus?.name,
+            lesson.startTime?.toString(), lesson.endTime?.toString(), lesson.changeGroup, lesson.movedTo?.toString(), lesson.movedFrom?.toString(),
+        )).toString()
+        return Row("${lesson.id}|${lesson.date}|${lesson.position}|${lesson.changeId}", item, snapshot = snapshot)
+    }
+
+    private suspend fun timetableWithdrawals(
+        known: Collection<NotifiedEntity>,
+        current: List<Row>,
+        covered: ClosedRange<LocalDate>,
+    ): List<ChangeItem> {
+        val keys = current.mapTo(mutableSetOf()) { it.key }
+        val activeSlots = current.mapTo(mutableSetOf()) { it.key.substringBeforeLast('|') }
+        val withdrawn = mutableListOf<ChangeItem>()
+        val missing = known.filter { it.key != FIRST_RUN_DONE && it.key !in keys }
+        val resetKeys = missing.mapNotNull { row ->
+            val parts = row.key.split('|', limit = 4)
+            val date = parts.getOrNull(1)?.let(LocalDate::parse) ?: return@mapNotNull null
+            // A lesson can disappear from the fetch window without the school withdrawing its change.
+            if (date !in covered) return@mapNotNull null
+            if (row.snapshot != null && row.key.substringBeforeLast('|') !in activeSlots) {
+                val snapshot = JSONArray(row.snapshot)
+                withdrawn += ChangeItem(
+                    subject = snapshot.stringOrNull(0),
+                    date = date,
+                    position = parts.getOrNull(2)?.toIntOrNull()?.takeIf { it > 0 },
+                    teacher = snapshot.stringOrNull(1),
+                    room = snapshot.stringOrNull(2),
+                    revision = ChangeRevision.Withdrawn,
+                )
+            }
+            row.key
+        }
+        resetKeys.chunked(400).forEach { notifiedDao.deleteKeys(ChangeKind.Timetable.name, it) }
+        return withdrawn
+    }
+
+    private fun JSONArray.stringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
 
     // Keyed without the status, so excusing an absence does not announce it again. The calendar loads
     // months from before the term outside a sync, and those rows are old news.
