@@ -18,11 +18,11 @@ internal data class AppRelease(
     val digest: String?,
 )
 
-private val stableVersion = Regex("""v?([0-9]+)\.([0-9]+)\.([0-9]+)""")
+private val stableVersion = Regex("""v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?""")
 
 private fun numericVersion(version: String): List<Int>? {
     val numbers = stableVersion.matchEntire(version)?.groupValues?.drop(1) ?: return null
-    return numbers.map { it.toIntOrNull() ?: return null }
+    return numbers.map { it.ifEmpty { "0" }.toIntOrNull() ?: return null }
 }
 
 internal fun isNewerRelease(candidate: String, current: String): Boolean {

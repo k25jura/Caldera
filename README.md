@@ -1,16 +1,31 @@
-<img src="assets/logo.svg" width="80" alt="Caldera volcano logo">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/caldera-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/caldera-dark.png">
+    <img src="assets/caldera-dark.png" width="420" alt="Caldera">
+  </picture>
+</p>
 
-# Caldera
+<p align="center">An independent Android app for the Dzienniczek VULCAN school register.</p>
 
-Caldera is an independent Android app for checking your Dzienniczek VULCAN school register. See what changed in today's lessons, check a grade, or look up an absence. Once a sync finishes, the saved register stays readable offline.
+---
 
-[Download the APK from GitHub Releases](https://github.com/k25jura/Caldera/releases/latest) · [Setup and troubleshooting](docs/run-on-phone.md)
+<p align="center">
+  <img src="assets/readme-preview.png" width="900" alt="Caldera on three phones showing Home, Grades, and Timetable with sample data">
+</p>
+
+<p align="center">
+  <a href="https://github.com/k25jura/Caldera/releases/latest"><b>Download the latest APK</b></a> ·
+  <a href="docs/run-on-phone.md">Setup and troubleshooting</a>
+</p>
 
 ## Getting started
 
 Caldera runs on **Android 8.0 or later**. Open the app and choose **Preview with sample data** to explore without an account. To connect your register, generate a fresh token in VULCAN's **Dostęp mobilny** page. Enter the token, school symbol and PIN in Caldera, or scan the pairing QR code and enter the PIN. Availability depends on your school's mobile API.
 
 Starting with 1.0.2, **Account → Updates** checks for new releases. You can review the release notes, download the APK, and confirm the update in Android's installer.
+
+If you are on 1.0.2, install 1.0.2.1 from GitHub Releases. The in-app updater in 1.0.2 only recognises three-part version numbers. Install the APK over the existing app to keep your data.
 
 ## Inside the app
 
@@ -20,7 +35,21 @@ Starting with 1.0.2, **Account → Updates** checks for new releases. You can re
 - **Accounts** keep separate local registers. Hold the avatar to switch between student and parent logins or open Settings. Generate a separate token for each new login.
 - **Appearance** includes light and dark themes, wallpaper colours, optional frosted controls, and English, Polish and Ukrainian text.
 
-<img src="assets/sample-timetable.png" width="260" alt="Caldera's Ukrainian timetable in dark mode showing a school day with sample lessons">
+## How Caldera works
+
+Caldera pairs with VULCAN's mobile API and keeps Android KeyStore signing keys on the device. It saves each account's register in a separate Room database, so you can still check the last synced timetable, grades and attendance offline.
+
+| Module | Responsibility |
+| --- | --- |
+| `app` | Compose screens, account switching, settings and notifications |
+| `vulcan-data` | Per-account Room databases, sync and change detection |
+| `vulcan-hebe` | Mobile API requests, pairing and request signing |
+| `vulcan-keystore` | Device signing keys held in Android KeyStore |
+
+- [Hebe protocol notes](docs/hebe-protocol.md) document pairing, signing and discoveries about the mobile API.
+- [Data layer design](docs/superpowers/specs/2026-10-31-data-layer-expansion-design.md) covers the stored data, sync flow and migrations.
+- [Material 3 Expressive design](docs/superpowers/specs/2026-10-30-expressive-redesign-design.md) records the app's visual and interaction design decisions.
+- [Account and settings design](docs/superpowers/specs/2026-11-02-accounts-personalisation-design.md) covers account switching and personalisation.
 
 ## Build and test
 
@@ -35,13 +64,8 @@ Gradle writes the APK to `app/build/outputs/apk/release/app-release.apk`. Local 
 
 In-app updates need a publicly readable GitHub Releases repository. The default is `k25jura/Caldera`. Set `-PcalderaReleaseRepository=owner/public-repo` at build time to use a separate release repository. Publish stable, versioned tags with an APK such as `Caldera-1.0.3.apk`. Use the same package and signing certificate as the installed app and increase the APK's version code.
 
-| Module | Responsibility |
-| --- | --- |
-| `app` | Compose screens, account switching, settings and notifications |
-| `vulcan-data` | Per-account Room databases, sync and change detection |
-| `vulcan-hebe` | Mobile API requests, pairing and request signing |
-| `vulcan-keystore` | Device signing keys held in Android KeyStore |
+## Issues and maintenance
 
-For implementation details, see the [mobile API notes](docs/hebe-protocol.md) and [design notes](docs/superpowers/specs/2026-10-30-expressive-redesign-design.md).
+You can [report a bug or suggest an improvement](https://github.com/k25jura/Caldera/issues/new/choose). Code changes are handled by Yurii Krasivskyi and invited collaborators. See the [contribution policy](CONTRIBUTING.md) and [license](LICENSE).
 
-Caldera is maintained independently of VULCAN. Third-party notices are available under **Settings → About**.
+Caldera is maintained independently of VULCAN. Third-party notices are available under **Settings → About** and [in the source tree](app/src/main/res/raw/font_license.txt).

@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a problem in Caldera.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GitHub issues are public. Use sample data when possible. Remove school and student details, pairing tokens, PINs, QR codes, and other private information from reports, screenshots, and logs.
+  - type: input
+    id: version
+    attributes:
+      label: Caldera version
+      description: Open Settings → About to see your version.
+      placeholder: 1.0.2.1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Android version and device model
+      placeholder: Android 16, Pixel 8
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the screen and actions. Say whether it also happens with sample data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

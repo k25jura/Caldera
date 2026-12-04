@@ -12,4 +12,13 @@ class UpdateVersionTest {
         assertFalse(isNewerRelease("v1.0.2", "1.0.2"))
         assertFalse(isNewerRelease("v2.0.0-beta.1", "1.0.2"))
     }
+
+    @Test
+    fun recognizesFourPartPatchReleases() {
+        assertTrue(isNewerRelease("v1.0.2.1", "1.0.2"))
+        assertTrue(isNewerRelease("v1.0.2.10", "1.0.2.2"))
+        assertFalse(isNewerRelease("v1.0.2", "1.0.2.1"))
+        assertFalse(isNewerRelease("v1.0.2.0", "1.0.2"))
+        assertTrue(isNewerRelease("v1.0.3", "1.0.2.1"))
+    }
 }
