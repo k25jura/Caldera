@@ -172,6 +172,12 @@
     <string name="notify_lesson">lekcja %1$d</string>
     <!-- Under a notification's list, how many changes it leaves out -->
     <string name="notify_more">+%1$d więcej</string>
+    <string name="notify_folded_more">%1$s · +%2$d więcej</string>
+    <string name="unread_update">Nieprzeczytana aktualizacja</string>
+    <string name="mark_as_read">Oznacz jako przeczytane</string>
+    <string name="settings_toolbar_read">Oznacz wszystko jako przeczytane z paska</string>
+    <string name="settings_toolbar_read_desc">Zastępuje przycisk odświeżania. Przeciągnij w dół, aby odświeżyć.</string>
+    <string name="account_switched">Przełączono na %1$s</string>
     <string name="notify_summary">Nowości w dzienniczku</string>
 
     <string name="about_title">O aplikacji</string>

@@ -3,25 +3,50 @@ package io.github.expressivevulcan.ui.navigation
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -46,6 +72,7 @@ import io.github.expressivevulcan.ui.account.CropScreen
 import io.github.expressivevulcan.ui.account.SchoolInfoScreen
 import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeShell
+import io.github.expressivevulcan.ui.home.HomeUiState
 import io.github.expressivevulcan.ui.home.HomeViewModel
 import io.github.expressivevulcan.ui.teachers.TeachersScreen
 import io.github.expressivevulcan.ui.pairing.PairingEvent
@@ -63,6 +90,8 @@ import io.github.expressivevulcan.ui.settings.SyncSettings
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.GestureTimeline
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
+import io.github.expressivevulcan.updates.UpdateAnnouncement
+import io.github.expressivevulcan.updates.UpdatesScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
@@ -77,10 +106,16 @@ private const val GESTURE_UNDER_SHIFT = 0.35f
 @Serializable
 sealed interface Route : NavKey {
     @Serializable
+    data object Pairing : Route
+
+    @Serializable
     data object Home : Route
 
     @Serializable
     data object Account : Route
+
+    @Serializable
+    data object Updates : Route
 
     @Serializable
     data object Settings : Route
@@ -125,6 +160,9 @@ fun AppNavigation(
     onReady: () -> Unit = {},
     openRequest: OpenRequest? = null,
     onOpened: () -> Unit = {},
+    openUpdates: Boolean = false,
+    onUpdatesOpened: () -> Unit = {},
+    markAllReadInToolbar: Boolean = false,
 ) {
     val appViewModel: AppViewModel = viewModel(
         factory = viewModelFactory { initializer { AppViewModel(container.accounts, container.accountsReady) } },
@@ -132,14 +170,47 @@ fun AppNavigation(
     val destination by appViewModel.destination.collectAsStateWithLifecycle()
     val activeId by appViewModel.activeAccountId.collectAsStateWithLifecycle()
 
-    when (destination) {
-        AppDestination.Loading -> Unit
-        AppDestination.Pairing -> {
-            LaunchedEffect(Unit) { onReady() }
-            // Keyed so nothing typed into a form survives a sign-out and a later visit.
-            PairingPage(container, key = "pairing-${appViewModel.pairingVisits}", adding = false, modifier)
+    AnimatedContent(
+        targetState = destination,
+        modifier = Modifier.fillMaxSize().background(LocalAppTokens.current.pageBackground),
+        transitionSpec = { sequentialPageFade() },
+        label = "signed-in destination",
+    ) { shown ->
+        when (shown) {
+            AppDestination.Loading -> Unit
+            AppDestination.Pairing -> {
+                LaunchedEffect(Unit) { onReady() }
+                PairingStack(container, appViewModel.pairingVisits, modifier, openUpdates && destination == shown, onUpdatesOpened)
+            }
+            AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, activeId, onReady, openRequest, onOpened,
+                modifier, openUpdates && destination == shown, onUpdatesOpened, markAllReadInToolbar)
         }
-        AppDestination.Home -> SignedInStack(container, appViewModel.homeVisits, activeId, onReady, openRequest, onOpened, modifier)
+    }
+}
+
+private fun androidx.compose.animation.AnimatedContentTransitionScope<*>.sequentialPageFade() =
+    (fadeIn(tween(160, delayMillis = 130)) togetherWith fadeOut(tween(130))).using(SizeTransform(clip = false))
+
+@Composable
+private fun PairingStack(container: AppContainer, visit: Int, modifier: Modifier, openUpdates: Boolean, onUpdatesOpened: () -> Unit) {
+    val backStack = rememberNavBackStack(Route.Pairing)
+    UpdateRoute(container, backStack, openUpdates, onUpdatesOpened)
+    PageStack(backStack, modifier, entryProvider {
+        entry<Route.Pairing> { PairingPage(container, key = "pairing-$visit", adding = false) }
+        entry<Route.Updates> { UpdatesScreen(container, onBack = { backStack.popIfNotRoot() }) }
+    })
+}
+
+@Composable
+private fun UpdateRoute(container: AppContainer, backStack: MutableList<NavKey>, requested: Boolean, handled: () -> Unit) {
+    LaunchedEffect(requested) {
+        if (requested) {
+            backStack.pushIfNew(Route.Updates)
+            handled()
+        }
+    }
+    UpdateAnnouncement(container, suppressed = requested || backStack.lastOrNull() == Route.Updates) {
+        backStack.pushIfNew(Route.Updates)
     }
 }
 
@@ -181,17 +252,39 @@ private fun SignedInStack(
     openRequest: OpenRequest?,
     onOpened: () -> Unit,
     modifier: Modifier = Modifier,
+    openUpdates: Boolean,
+    onUpdatesOpened: () -> Unit,
+    markAllReadInToolbar: Boolean,
 ) {
+    val snapshot = container.accounts.activeAccount
     val home: HomeViewModel = viewModel(
-        key = "home-$visit-$activeId",
+        key = "home-$visit-${snapshot.id}",
         factory = viewModelFactory {
             initializer {
-                HomeViewModel(container, activeId?.let(container.accounts::repository) ?: container.accounts.activeRepository.value)
+                HomeViewModel(container, snapshot.repository)
             }
         },
     )
     val state by home.state.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(Route.Home)
+    UpdateRoute(container, backStack, openUpdates, onUpdatesOpened)
+    var lastState by remember { mutableStateOf<HomeUiState?>(null) }
+    val loaded = state?.takeIf { it.shell.activeAccountId == activeId }
+    val shown = loaded ?: lastState
+    SideEffect { if (loaded != null) lastState = loaded }
+    val snackbar = remember { SnackbarHostState() }
+    var previousAccount by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    LaunchedEffect(loaded?.shell?.activeAccountId) {
+        val account = loaded?.shell ?: return@LaunchedEffect
+        val previous = previousAccount
+        previousAccount = account.activeAccountId
+        if (previous != null && previous != account.activeAccountId && backStack.lastOrNull() != Route.Account) {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(context.getString(R.string.account_switched, account.pupilName))
+        }
+    }
 
     LaunchedEffect(state != null) {
         if (state != null) onReady()
@@ -225,11 +318,115 @@ private fun SignedInStack(
         }
     }
 
-    val stackMotion = remember { StackMotion() }
+    Box(Modifier.fillMaxSize()) {
+        PageStack(backStack, modifier, entryProvider {
+            entry<Route.Home> {
+                AnimatedContent(
+                    targetState = shown,
+                    contentKey = { it?.shell?.activeAccountId ?: if (it == null) "loading" else "sample" },
+                    transitionSpec = { sequentialPageFade() },
+                    label = "active account",
+                ) { frame ->
+                  frame?.let { HomeShell(
+                        state = it,
+                        onEvent = { event ->
+                            if (it.shell.activeAccountId == container.accounts.activeAccount.id) home.onEvent(event)
+                        },
+                        onOpenAccount = { backStack.pushIfNew(Route.Account) },
+                        onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                        onOpenSettings = { backStack.pushIfNew(Route.Settings) },
+                        onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
+                        onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
+                        openTab = openTab.takeIf { frame.shell.activeAccountId == activeId },
+                        openSubjectRequest = openSubject,
+                        onTabOpened = onOpened,
+                        markAllReadInToolbar = markAllReadInToolbar,
+                        reviewVisibleItems = backStack.lastOrNull() == Route.Home && frame.shell.activeAccountId == activeId,
+                    ) }
+                }
+            }
+            entry<Route.Account> {
+                shown?.let {
+                    AccountScreen(
+                        state = it,
+                        deviceModel = Build.MODEL,
+                        onEvent = { event ->
+                            if (it.shell.activeAccountId == container.accounts.activeAccount.id) home.onEvent(event)
+                        },
+                        onOpenSettings = { backStack.pushIfNew(Route.Settings) },
+                        onOpenAbout = { backStack.pushIfNew(Route.About) },
+                        onOpenUpdates = { backStack.pushIfNew(Route.Updates) },
+                        onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
+                        onBack = { backStack.popIfNotRoot() },
+                        pictureFailures = home.pictureFailures,
+                        onCropPicture = { id, uri -> backStack.pushIfNew(Route.CropPicture(id, uri)) },
+                    )
+                }
+            }
+            entry<Route.Settings> {
+                val (settingsState, _) = settingsViewModel(container)
+                SettingsHome(settingsState, onOpen = { backStack.pushIfNew(it) }, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.SettingsAppearance> {
+                val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                AppearanceSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.SettingsNotifications> {
+                val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                NotificationsSettings(
+                    settingsState,
+                    onSettingsEvent,
+                    onBack = { backStack.popIfNotRoot() },
+                    accounts = container.accounts.accounts.collectAsStateWithLifecycle(emptyList()).value,
+                    activeAccountId = activeId,
+                )
+            }
+            entry<Route.SettingsSync> {
+                val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                SyncSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.SettingsLanguage> {
+                val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                LanguageSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.About> {
+                AboutScreen(onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.Updates> {
+                UpdatesScreen(container, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.SchoolInfo> {
+                state?.let {
+                    SchoolInfoScreen(it.schoolInfo, onBack = { backStack.popIfNotRoot() }, unread = it.updates.schoolInfo,
+                        onReview = { key -> home.onEvent(HomeEvent.MarkUpdatesRead(listOf(key))) })
+                }
+            }
+            entry<Route.Teachers> {
+                TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() })
+            }
+            entry<Route.CropPicture> { route ->
+                CropPage(
+                    container,
+                    route,
+                    // Removing the route answers once, so a second tap while the page leaves does nothing.
+                    onSave = { frame -> if (backStack.remove(route)) home.onEvent(route.saved(frame)) },
+                    onCancel = { backStack.remove(route) },
+                )
+            }
+            entry<Route.AddAccount> {
+                PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })
+            }
+        })
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 82.dp)) {
+            AccountSwitchNotice(it.visuals.message)
+        }
+    }
+}
 
-    // Everything on screen starts again for the new account. The stack sits outside, so the page stays.
-    key(activeId) {
-      BackGate {
+@Composable
+private fun PageStack(backStack: MutableList<NavKey>, modifier: Modifier, entries: (NavKey) -> NavEntry<NavKey>) {
+    val stackMotion = remember { StackMotion() }
+    BackGate {
         NavDisplay(
             backStack = backStack,
             modifier = modifier.fillMaxSize().clipToBounds().background(LocalAppTokens.current.pageBackground),
@@ -257,80 +454,30 @@ private fun SignedInStack(
                             fadeOut(GestureTimeline.fadeAway()),
                     )
             },
-            entryProvider = entryProvider {
-                entry<Route.Home> {
-                    state?.let { HomeShell(
-                            state = it,
-                            onEvent = home::onEvent,
-                            onOpenAccount = { backStack.pushIfNew(Route.Account) },
-                            onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
-                            onOpenSettings = { backStack.pushIfNew(Route.Settings) },
-                            onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
-                            onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
-                            openTab = openTab,
-                            openSubjectRequest = openSubject,
-                            onTabOpened = onOpened,
-                        ) }
-                }
-                entry<Route.Account> {
-                    state?.let {
-                        AccountScreen(
-                            state = it,
-                            deviceModel = Build.MODEL,
-                            onEvent = home::onEvent,
-                            onOpenSettings = { backStack.pushIfNew(Route.Settings) },
-                            onOpenAbout = { backStack.pushIfNew(Route.About) },
-                            onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
-                            onBack = { backStack.popIfNotRoot() },
-                            pictureFailures = home.pictureFailures,
-                            onCropPicture = { id, uri -> backStack.pushIfNew(Route.CropPicture(id, uri)) },
-                        )
-                    }
-                }
-                entry<Route.Settings> {
-                    val (settingsState, _) = settingsViewModel(container)
-                    SettingsHome(settingsState, onOpen = { backStack.pushIfNew(it) }, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.SettingsAppearance> {
-                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                    AppearanceSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.SettingsNotifications> {
-                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                    NotificationsSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.SettingsSync> {
-                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                    SyncSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.SettingsLanguage> {
-                    val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                    LanguageSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.About> {
-                    AboutScreen(onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.SchoolInfo> {
-                    state?.let { SchoolInfoScreen(it.schoolInfo, onBack = { backStack.popIfNotRoot() }) }
-                }
-                entry<Route.Teachers> {
-                    TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() })
-                }
-                entry<Route.CropPicture> { route ->
-                    CropPage(
-                        container,
-                        route,
-                        // Removing the route answers once, so a second tap while the page leaves does nothing.
-                        onSave = { frame -> if (backStack.remove(route)) home.onEvent(route.saved(frame)) },
-                        onCancel = { backStack.remove(route) },
-                    )
-                }
-                entry<Route.AddAccount> {
-                    PairingPage(container, key = "add-account", adding = true, onBack = { backStack.popIfNotRoot() })
-                }
-            },
+            entryProvider = entries,
         )
-      }
+    }
+}
+
+@Composable
+private fun AccountSwitchNotice(message: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp,
+        modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, modifier = Modifier.size(22.dp))
+            Text(message, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

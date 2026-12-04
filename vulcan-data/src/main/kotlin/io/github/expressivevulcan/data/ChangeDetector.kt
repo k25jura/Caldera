@@ -137,7 +137,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
         return when (kind) {
             ChangeKind.Grades -> grades(accountDao.periods().current())
             ChangeKind.Tests -> examDao.all().map {
-                Row(it.id.toString(), ChangeItem(it.subjectName, date = it.deadline, detail = it.type.ifBlank { null }))
+                Row(it.id.toString(), ChangeItem(it.subjectName, date = it.deadline, detail = it.type.ifBlank { null }, note = it.description.ifBlank { null }))
             }
             ChangeKind.Absences -> absences(accountDao.periods().current(), today)
             ChangeKind.Timetable -> lessonDao.from(today).filter { it.status != LessonStatus.Planned }.map(::timetableRow)
@@ -152,7 +152,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
                 Row(today.toString(), ChangeItem(subject = null, detail = number.toString()))
             })
             ChangeKind.SchoolInfo -> schoolInfoDao.observeAll().first().map {
-                Row(it.id.toString(), ChangeItem(it.topic, date = it.date))
+                Row(it.id.toString(), ChangeItem(it.topic, date = it.date, detail = it.content.ifBlank { null }))
             }
         }
     }

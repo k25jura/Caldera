@@ -27,6 +27,7 @@ data class DayMarks(
     val dayOff: DayOffRange? = null,
     /** The day's worst status, or null when nothing needs colouring. */
     val attendance: AttendanceStatus? = null,
+    val hasUnread: Boolean = false,
 )
 
 /** A named day off, or a break of several days, from [start] to [end] inclusive. */

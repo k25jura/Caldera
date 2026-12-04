@@ -1,5 +1,10 @@
 package io.github.expressivevulcan.ui.account
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -78,6 +83,7 @@ fun AccountScreen(
     onAddAccount: () -> Unit = {},
     pictureFailures: Flow<Unit> = emptyFlow(),
     onCropPicture: (accountId: String, uri: String) -> Unit = { _, _ -> },
+    onOpenUpdates: (() -> Unit)? = null,
 ) {
     val shell = state.shell
     // Keyed on the account so a dialog for one never answers for another, whatever restores the state.
@@ -108,11 +114,19 @@ fun AccountScreen(
                     onRemovePicture = { onEvent(HomeEvent.RemovePicture) },
                 )
             }
-            item { SchoolSection(shell.school, state.term, shell.pupilNumber) }
+            item {
+                AccountDetails(state, { it.shell.activeAccountId }) { shown ->
+                    SchoolSection(shown.shell.school, shown.term, shown.shell.pupilNumber)
+                }
+            }
             // Sample data has nothing to sync and no paired device.
             if (!shell.isSample) {
                 item { SectionLabel(stringResource(R.string.account_device)) }
-                item { DeviceGroup(shell, deviceModel, onSync = { onEvent(HomeEvent.Refresh) }) }
+                item {
+                    AccountDetails(shell, { it.activeAccountId }) { shown ->
+                        DeviceGroup(shown, deviceModel, onSync = { onEvent(HomeEvent.Refresh) })
+                    }
+                }
             }
             item { SectionLabel(stringResource(R.string.account_app)) }
             item {
@@ -123,6 +137,14 @@ fun AccountScreen(
                         title = stringResource(R.string.settings_title),
                         leading = { RowIcon(R.drawable.ic_tune) },
                     )
+                    if (onOpenUpdates != null) {
+                        GroupRow(
+                            position = RowPosition.Middle,
+                            onClick = onOpenUpdates,
+                            title = stringResource(R.string.update_title),
+                            leading = { RowIcon(R.drawable.ic_sync) },
+                        )
+                    }
                     GroupRow(
                         position = RowPosition.Last,
                         onClick = onOpenAbout,
@@ -174,10 +196,6 @@ private fun PupilHeader(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalContext.current.resources
-    val roleLine = shell.roleLine(
-        pupil = stringResource(R.string.account_role_pupil),
-        parentOf = { resources.getString(R.string.account_role_parent_of, it) },
-    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -197,11 +215,30 @@ private fun PupilHeader(
             onChoosePicture = onChoosePicture,
             onRemovePicture = onRemovePicture,
         )
-        Text(shell.pupilName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        (roleLine ?: shell.subtitle)?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AccountDetails(shell, { it.activeAccountId }) { shown ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                val roleLine = shown.roleLine(
+                    pupil = stringResource(R.string.account_role_pupil),
+                    parentOf = { resources.getString(R.string.account_role_parent_of, it) },
+                )
+                Text(shown.pupilName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                (roleLine ?: shown.subtitle)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun <T> AccountDetails(state: T, accountId: (T) -> String?, content: @Composable (T) -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        targetState = state,
+        contentKey = accountId,
+        transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+        label = "account details",
+    ) { content(it) }
 }
 
 @Composable

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalTime
@@ -21,7 +22,23 @@ data class AppSettings(
     val frostedGlass: Boolean = true,
     val syncOnOpen: Boolean = true,
     val notifications: NotificationSettings = NotificationSettings(),
-)
+    val accountNotifications: Map<String, Set<String>> = emptyMap(),
+    val markAllReadInToolbar: Boolean = false,
+) {
+    fun notificationsFor(accountId: String?): NotificationSettings {
+        val flags = accountNotifications[accountId] ?: return notifications
+        return notifications.copy(
+            enabled = "enabled" in flags,
+            grades = "grades" in flags,
+            tests = "tests" in flags,
+            absences = "absences" in flags,
+            timetable = "timetable" in flags,
+            behaviour = "behaviour" in flags,
+            luckyNumber = "lucky_number" in flags,
+            schoolInfo = "school_info" in flags,
+        )
+    }
+}
 
 /** The minutes between background checks that Settings offers. */
 val NOTIFICATION_INTERVALS = listOf(15, 30, 60)
@@ -49,6 +66,35 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val settings: Flow<AppSettings> = dataStore.data.map { it.toSettings() }
 
+    suspend fun updateAccountNotifications(accountId: String, transform: (NotificationSettings) -> NotificationSettings) {
+        dataStore.edit { preferences ->
+            val settings = transform(preferences.toSettings().notificationsFor(accountId))
+            preferences[stringSetPreferencesKey(ACCOUNT_PREFIX + accountId)] = settings.accountFlags()
+        }
+    }
+
+    suspend fun inheritAccountNotifications(accountIds: List<String>) {
+        if (accountIds.isEmpty()) return
+        dataStore.edit { preferences ->
+            val defaults = preferences.notificationSettings().accountFlags()
+            accountIds.forEach { id ->
+                val key = stringSetPreferencesKey(ACCOUNT_PREFIX + id)
+                if (preferences[key] == null) preferences[key] = defaults
+            }
+        }
+    }
+
+    private fun NotificationSettings.accountFlags() = buildSet {
+        if (enabled) add("enabled")
+        if (grades) add("grades")
+        if (tests) add("tests")
+        if (absences) add("absences")
+        if (timetable) add("timetable")
+        if (behaviour) add("behaviour")
+        if (luckyNumber) add("lucky_number")
+        if (schoolInfo) add("school_info")
+    }
+
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         dataStore.edit { preferences ->
             val updated = transform(preferences.toSettings())
@@ -57,6 +103,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[ACCENT_COLOR] = updated.accentColor.name
             preferences[FROSTED_GLASS] = updated.frostedGlass
             preferences[SYNC_ON_OPEN] = updated.syncOnOpen
+            preferences[MARK_ALL_READ_IN_TOOLBAR] = updated.markAllReadInToolbar
             val notifications = updated.notifications
             preferences[NOTIFY_ENABLED] = notifications.enabled
             preferences[NOTIFY_INTERVAL] = notifications.intervalMinutes
@@ -81,7 +128,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             accentColor = AccentColor.entries.firstOrNull { it.name == this[ACCENT_COLOR] } ?: defaults.accentColor,
             frostedGlass = this[FROSTED_GLASS] ?: defaults.frostedGlass,
             syncOnOpen = this[SYNC_ON_OPEN] ?: defaults.syncOnOpen,
+            markAllReadInToolbar = this[MARK_ALL_READ_IN_TOOLBAR] ?: defaults.markAllReadInToolbar,
             notifications = notificationSettings(),
+            accountNotifications = asMap().keys
+                .filter { it.name.startsWith(ACCOUNT_PREFIX) }
+                .associate { key -> key.name.removePrefix(ACCOUNT_PREFIX) to this[stringSetPreferencesKey(key.name)].orEmpty() },
         )
     }
 
@@ -107,11 +158,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         this[key]?.takeIf { it in 0 until 24 * 60 }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
 
     private companion object {
+        const val ACCOUNT_PREFIX = "notify_account_"
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FROSTED_GLASS = booleanPreferencesKey("frosted_glass")
         val SYNC_ON_OPEN = booleanPreferencesKey("sync_on_open")
+        val MARK_ALL_READ_IN_TOOLBAR = booleanPreferencesKey("mark_all_read_in_toolbar")
         val NOTIFY_ENABLED = booleanPreferencesKey("notify_enabled")
         val NOTIFY_INTERVAL = intPreferencesKey("notify_interval")
         val NOTIFY_GRADES = booleanPreferencesKey("notify_grades")

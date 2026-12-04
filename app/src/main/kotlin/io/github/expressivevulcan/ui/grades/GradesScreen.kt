@@ -52,6 +52,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.expressivevulcan.R
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.ui.calendar.PageMessage
@@ -94,6 +97,7 @@ fun GradesScreen(
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
     revealRequest: Int = 0,
+    autoReviewPreviews: Boolean = false,
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     // A request is answered once, so coming back to this tab later keeps the view the pupil left it on.
@@ -122,7 +126,7 @@ fun GradesScreen(
         // The gap goes above the views' clip, not into the lists, or a scrolled list would touch the switch.
         ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f).padding(top = ViewSwitchGap)) { shown ->
             if (shown == 0) {
-                SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent, revealRequest)
+                SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent, revealRequest, autoReviewPreviews = autoReviewPreviews && shown == view)
             } else {
                 TermResults(state.results, listPadding)
             }
@@ -170,6 +174,7 @@ private fun SubjectList(
     padding: PaddingValues,
     onEvent: (HomeEvent) -> Unit,
     revealRequest: Int,
+    autoReviewPreviews: Boolean,
 ) {
     Arrival(state.subjects.isEmpty() && state.behaviour == null, kind = { it }) { empty ->
         if (empty) {
@@ -177,6 +182,15 @@ private fun SubjectList(
             return@Arrival
         }
         val listState = rememberLazyListState()
+        val visibleSubjects by remember(listState) {
+            derivedStateOf {
+                if (listState.isScrollInProgress) emptySet()
+                else listState.layoutInfo.run {
+                    visibleItemsInfo.filter { it.offset >= viewportStartOffset && it.offset + it.size <= viewportEndOffset }
+                        .map { it.key }.toSet()
+                }
+            }
+        }
         val openIndex = when {
             openSubject == null -> -1
             openSubject == BEHAVIOUR_KEY -> if (state.behaviour != null) state.subjects.size else -1
@@ -216,11 +230,16 @@ private fun SubjectList(
                     onHold = { held = (held + it).distinct() },
                     onToggle = { toggle(subject.name) },
                     onEvent = onEvent,
+                    reviewPreview = autoReviewPreviews && subject.name in visibleSubjects,
                 )
             }
             state.behaviour?.let { behaviour ->
                 item(key = BEHAVIOUR_KEY) {
-                    BehaviourItem(behaviour, open = openSubject == BEHAVIOUR_KEY, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp))
+                    val open = openSubject == BEHAVIOUR_KEY
+                    LaunchedEffect(open, state.unreadBehaviour) {
+                        if (open && state.unreadBehaviour.isNotEmpty()) onEvent(HomeEvent.MarkUpdatesRead(state.unreadBehaviour))
+                    }
+                    BehaviourItem(behaviour, open, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp), unread = state.unreadBehaviour.isNotEmpty())
                 }
             }
         }
@@ -315,6 +334,7 @@ private fun SubjectItem(
     onHold: (Set<Int>) -> Unit,
     onToggle: () -> Unit,
     onEvent: (HomeEvent) -> Unit,
+    reviewPreview: Boolean,
 ) {
     // Opening marks these read and the state then stops reporting them, so the dots hold until it closes.
     // Grades that arrive while it stays open, as on a term switch, are marked and held the same way.
@@ -328,7 +348,11 @@ private fun SubjectItem(
     ExpandingCard(
         position = position,
         open = open,
-        header = { SubjectRow(subject, open, unread, onToggle) },
+        header = {
+            SubjectRow(subject, open, unread, onToggle, onPreviewRead = if (reviewPreview && !open) {
+                { ids -> onEvent(HomeEvent.MarkGradesRead(ids)) }
+            } else null)
+        },
     ) {
         if (subject.average != null || subject.yearAverage != null) {
             AveragesLine(subject.average, subject.yearAverage)
@@ -341,7 +365,7 @@ private fun SubjectItem(
 }
 
 @Composable
-private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, unread: Boolean = false) {
     ExpandingCard(
         position = RowPosition.Only,
         open = open,
@@ -351,6 +375,7 @@ private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: 
                 position = RowPosition.Only,
                 onClick = onToggle,
                 title = stringResource(R.string.grades_behaviour_total, behaviour.total),
+                unread = unread,
                 indicator = RowIndicator.Expand(open),
                 containerColor = Color.Transparent,
             )
@@ -364,7 +389,13 @@ private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: 
 }
 
 @Composable
-private fun SubjectRow(subject: SubjectGrades, open: Boolean, unread: Set<Int>, onClick: () -> Unit) {
+private fun SubjectRow(
+    subject: SubjectGrades,
+    open: Boolean,
+    unread: Set<Int>,
+    onClick: () -> Unit,
+    onPreviewRead: ((Set<Int>) -> Unit)?,
+) {
     // The preview repeats what the open list shows, so it steps aside.
     val preview by animateFloatAsState(if (open) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -374,7 +405,9 @@ private fun SubjectRow(subject: SubjectGrades, open: Boolean, unread: Set<Int>, 
             position = RowPosition.Only,
             onClick = onClick,
             title = subject.name,
-            trailing = { ChipRow(subject.grades, unread, Modifier.widthIn(max = chipBudget).graphicsLayer { alpha = preview }) },
+            trailing = {
+                ChipRow(subject.grades, unread, Modifier.widthIn(max = chipBudget).graphicsLayer { alpha = preview }, onPreviewRead)
+            },
             indicator = RowIndicator.Expand(open),
             containerColor = Color.Transparent,
         )
@@ -383,7 +416,7 @@ private fun SubjectRow(subject: SubjectGrades, open: Boolean, unread: Set<Int>, 
 
 /** Shows as many chips as fit its width and counts the rest, in a count that can no longer be squeezed out. */
 @Composable
-private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modifier = Modifier) {
+private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modifier = Modifier, onPreviewRead: ((Set<Int>) -> Unit)?) {
     val preview = chipPreview(grades)
     SubcomposeLayout(modifier) { constraints ->
         val gap = ChipGap.roundToPx()
@@ -403,6 +436,12 @@ private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modif
         val widestCount = subcompose("widest count") { MoreCount(grades.size) }.first().measure(free)
 
         val count = visibleChipCount(chips.map { it.width }, gap, widestCount.width, constraints.maxWidth, grades.size)
+        subcompose("review") {
+            if (onPreviewRead != null) {
+                val visibleUnread = preview.shown.take(count).map { it.id }.filter { it in unread }.toSet()
+                ReviewWhenVisible(visibleUnread, enabled = true, onReview = onPreviewRead)
+            }
+        }
         val hidden = grades.size - count
         val more = if (hidden > 0) subcompose("count") { MoreCount(hidden) }.first().measure(free) else null
 

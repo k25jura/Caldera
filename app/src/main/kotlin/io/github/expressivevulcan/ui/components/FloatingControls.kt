@@ -58,6 +58,7 @@ data class NavPillItem(
     @DrawableRes val icon: Int,
     @DrawableRes val selectedIcon: Int,
     val label: String,
+    val unread: Boolean = false,
 )
 
 private const val SELECTED_WIDTH_FACTOR = 2.6f
@@ -150,12 +151,15 @@ private fun NavPillTab(item: NavPillItem, selected: Boolean, onClick: () -> Unit
             .clipToBounds()
             .clickable(role = Role.Tab, onClick = onClick),
     ) {
-        Icon(
-            painterResource(if (selected) item.selectedIcon else item.icon),
-            contentDescription = if (selected) null else item.label,
-            tint = color,
-            modifier = Modifier.size(24.dp),
-        )
+        Box {
+            Icon(
+                painterResource(if (selected) item.selectedIcon else item.icon),
+                contentDescription = if (selected) null else item.label,
+                tint = color,
+                modifier = Modifier.size(24.dp),
+            )
+            if (item.unread) UnreadDot(Modifier.align(Alignment.TopEnd), if (selected) scheme.onPrimary else scheme.error)
+        }
         AnimatedVisibility(
             visible = selected,
             enter = fadeIn(motion.defaultEffectsSpec()) + expandHorizontally(AppSpring.nav()),
@@ -180,6 +184,7 @@ fun MoreNavButton(
     onClick: (Rect) -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    unread: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
@@ -204,6 +209,7 @@ fun MoreNavButton(
                 Modifier.size(24.dp),
                 if (selected != null) scheme.onPrimary else scheme.onSurfaceVariant,
             )
+            if (unread) UnreadDot(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
         }
     }
 }

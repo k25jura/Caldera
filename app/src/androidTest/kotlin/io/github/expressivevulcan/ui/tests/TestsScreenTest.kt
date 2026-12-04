@@ -18,8 +18,10 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
@@ -46,7 +48,7 @@ class TestsScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(vararg exams: ExamEntity) {
+    private fun show(vararg exams: ExamEntity, onReviewDay: ((Set<String>) -> Unit)? = null) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 PageScaffold(rememberHazeState()) {
@@ -54,10 +56,28 @@ class TestsScreenTest {
                         testsUiState(exams.toList(), emptyMap(), year, monday),
                         PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
                         onMonthShown = {},
+                        unread = if (onReviewDay == null) emptySet() else exams.map { it.reviewKey() }.toSet(),
+                        autoReviewDay = onReviewDay != null,
+                        onReviewDay = onReviewDay ?: {},
                     )
                 }
             }
         }
+    }
+
+    @Test
+    fun onlyTheSelectedDayIsMarkedRead() {
+        val first = exam(1, monday, "Fizyka")
+        val later = exam(2, monday.plusDays(3), "Chemia")
+        val reviewed = java.util.concurrent.CopyOnWriteArrayList<Set<String>>()
+        show(first, later, onReviewDay = { reviewed += it })
+
+        compose.waitUntil(5_000) { reviewed.isNotEmpty() }
+        assertEquals(listOf(setOf(first.reviewKey())), reviewed.toList())
+
+        compose.onNodeWithTag("calendar_day_${later.deadline}").performClick()
+        compose.waitUntil(5_000) { reviewed.size == 2 }
+        assertEquals(setOf(later.reviewKey()), reviewed.last())
     }
 
     @Test

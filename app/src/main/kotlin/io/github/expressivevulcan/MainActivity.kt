@@ -24,6 +24,7 @@ import io.github.expressivevulcan.notifications.openRequest
 import io.github.expressivevulcan.ui.components.LocalGlassEnabled
 import io.github.expressivevulcan.ui.navigation.AppNavigation
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.updates.AppUpdates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -38,6 +39,12 @@ class MainActivity : AppCompatActivity() {
     private var contentReady = false
 
     private val opening = MutableStateFlow<OpenRequest?>(null)
+    private var updatesRequested by mutableStateOf(false)
+
+    override fun onStart() {
+        super.onStart()
+        container.applicationScope.launch { container.updates.check() }
+    }
 
     // Removing the splash re-applies the XML theme's bar icons, so the theme sets them again after.
     private var splashRemoved by mutableStateOf(false)
@@ -82,6 +89,9 @@ class MainActivity : AppCompatActivity() {
                             onReady = { contentReady = true },
                             openRequest = openRequest,
                             onOpened = { opening.value = null },
+                            openUpdates = updatesRequested,
+                            onUpdatesOpened = { updatesRequested = false },
+                            markAllReadInToolbar = loaded.markAllReadInToolbar,
                         )
                     }
                 }
@@ -119,6 +129,10 @@ class MainActivity : AppCompatActivity() {
     private fun openFromNotification(intent: Intent) {
         // Recents replays the intent that first opened the task, which may be an old tap.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == AppUpdates.ACTION_OPEN_UPDATES) {
+            updatesRequested = true
+            return
+        }
         val request = openRequest(
             intent.getStringExtra(Notifier.EXTRA_ACCOUNT_ID),
             intent.getStringExtra(Notifier.EXTRA_TAB),

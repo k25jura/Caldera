@@ -79,7 +79,7 @@ internal fun Context.changeLine(kind: ChangeKind, item: ChangeItem): String? {
             if (item.revision == ChangeRevision.Edited) getString(R.string.notify_grade_edited, line) else line
         }
         ChangeKind.Tests, ChangeKind.Behaviour, ChangeKind.SchoolInfo ->
-            listOfNotNull(subject, item.detail).joinToString(", ").ifBlank { null }
+            listOfNotNull(subject, item.detail?.notificationExcerpt(), item.note?.notificationExcerpt()).joinToString(", ").ifBlank { null }
                 ?.let { what -> day?.let { getString(R.string.notify_line_part, it, what) } ?: what }
         ChangeKind.LuckyNumber -> item.detail?.let { getString(R.string.notify_lucky_number_line, it) }
         ChangeKind.Absences, ChangeKind.Timetable -> {
@@ -102,6 +102,11 @@ internal fun Context.changeLine(kind: ChangeKind, item: ChangeItem): String? {
         }
     }
 }
+
+private fun String.notificationExcerpt(): String =
+    lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.let { line ->
+        if (line.length > 120) line.take(119) + "…" else line
+    }.orEmpty()
 
 private val LessonStatus.label: Int?
     get() = when (this) {
@@ -154,8 +159,10 @@ class Notifier(
             context.getString(R.string.notify_grade_changes)
         } else context.getString(kind.label)
         val lines = changes.items.mapNotNull { context.changeLine(kind, it) }.distinct()
-        // Folded, one change reads in full and several by their subjects; open, each has its line.
-        val text = lines.singleOrNull() ?: titlesLine(changes.titles) ?: context.getString(R.string.notify_line_generic)
+        val preview = lines.firstOrNull() ?: titlesLine(changes.titles) ?: context.getString(R.string.notify_line_generic)
+        val text = if (changes.items.size > 1) {
+            context.getString(R.string.notify_folded_more, preview, changes.items.size - 1)
+        } else preview
         val subject = when (kind) {
             ChangeKind.Grades -> changes.titles.firstOrNull()
             ChangeKind.Behaviour -> BEHAVIOUR_KEY

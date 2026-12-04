@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
@@ -45,6 +47,10 @@ fun TestsScreen(
     contentPadding: PaddingValues,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    unread: Set<String> = emptySet(),
+    onReview: (String) -> Unit = {},
+    autoReviewDay: Boolean = false,
+    onReviewDay: (Set<String>) -> Unit = {},
 ) {
     val calendar = rememberCalendarState(state.initialDate)
     var open by remember { mutableStateOf<OpenTest?>(null) }
@@ -59,14 +65,21 @@ fun TestsScreen(
         contentPadding = contentPadding,
         onMonthShown = onMonthShown,
         modifier = modifier,
-        pickDays = false,
+        visibleDay = { date ->
+            val exams = state.weeks[weekOf(date).first()]?.firstOrNull { it.date == date }?.exams.orEmpty()
+            ReviewWhenVisible(exams.map { it.reviewKey() }.filter { it in unread }.toSet(), autoReviewDay, onReviewDay)
+        },
     ) { monday, padding ->
         WeekPage(
             monday = monday,
             days = state.weeks[monday].orEmpty(),
             selected = calendar.selected,
             padding = padding,
-            onOpen = { exam, anchor -> open = OpenTest(exam, anchor) },
+            unread = unread,
+            onOpen = { exam, anchor ->
+                open = OpenTest(exam, anchor)
+                if (exam.reviewKey() in unread) onReview(exam.reviewKey())
+            },
         )
     }
     open?.let { TestSheet(it.exam, it.anchor, onDismiss = { open = null }) }
@@ -78,6 +91,7 @@ private fun WeekPage(
     days: List<TestsDay>,
     selected: LocalDate,
     padding: PaddingValues,
+    unread: Set<String>,
     onOpen: (ExamEntity, Rect) -> Unit,
 ) {
     Arrival(days.isEmpty(), kind = { it }) { empty ->
@@ -101,7 +115,7 @@ private fun WeekPage(
                     SectionLabel(dayDescription(day.date, locale))
                     RowGroup {
                         day.exams.forEachIndexed { index, exam ->
-                            TestRow(exam, index, day.exams.size, onOpen)
+                            TestRow(exam, index, day.exams.size, exam.reviewKey() in unread, onOpen)
                         }
                     }
                 }
@@ -111,13 +125,14 @@ private fun WeekPage(
 }
 
 @Composable
-private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (ExamEntity, Rect) -> Unit) {
+private fun TestRow(exam: ExamEntity, index: Int, count: Int, unread: Boolean, onOpen: (ExamEntity, Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(exam, bounds.value) },
         title = exam.subjectName,
         titleColor = testTypeColor(exam.type),
+        unread = unread,
         subtitle = exam.description.ifBlank { null },
         modifier = Modifier.trackBounds(bounds),
     )

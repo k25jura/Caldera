@@ -33,6 +33,7 @@ fun LessonRow(
     onOpen: (Rect) -> Unit,
     modifier: Modifier = Modifier,
     showCheck: Boolean = false,
+    unread: Boolean = false,
 ) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val tint = lessonTint(lesson, isFinished)
@@ -47,6 +48,7 @@ fun LessonRow(
         containerColor = colors.container,
         titleColor = colors.title,
         statusColor = colors.status,
+        unread = unread,
         leading = { LessonGlyph(lesson, tint) },
         trailing = if (showCheck) {
             {

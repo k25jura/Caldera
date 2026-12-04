@@ -75,7 +75,7 @@ class NotifierTest {
 
     @Test
     fun repeatedTitlesShowOnce() {
-        assertEquals("Matematyka", build(listOf("Matematyka", "Matematyka")).text())
+        assertEquals(context.getString(R.string.notify_folded_more, "Matematyka", 1), build(listOf("Matematyka", "Matematyka")).text())
     }
 
     @Test
@@ -145,7 +145,8 @@ class NotifierTest {
 
         val notification = notifier.build(account, Changes(ChangeKind.Grades, items), showPupil = false)
 
-        assertEquals("Matematyka, Historia", notification.text())
+        val firstLine = context.getString(R.string.notify_line_part, "Matematyka", "5")
+        assertEquals(context.getString(R.string.notify_folded_more, firstLine, 1), notification.text())
         assertEquals(2, notification.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.size)
     }
 

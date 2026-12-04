@@ -31,8 +31,7 @@ private const val OPAQUE_EDGE = 0.2f
 val ScreenMargin = 14.dp
 private val ClearOfTopControls = 64.dp
 private val ClearOfBottomControls = 92.dp
-private val TopFadeBelowStatusBar = 80.dp
-private val BottomFadeAboveNavigationBar = 128.dp
+private val EdgeFadeBeyondSystemBar = 80.dp
 
 /** Keeps a page's first and last rows clear of the floating controls. */
 @Composable
@@ -70,12 +69,12 @@ fun PageScaffold(
             }
             EdgeFade(
                 colors = easedFade(page, fadesOutDownwards = true),
-                height = top + TopFadeBelowStatusBar,
+                height = top + EdgeFadeBeyondSystemBar,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             EdgeFade(
                 colors = easedFade(page, fadesOutDownwards = false),
-                height = bottom + BottomFadeAboveNavigationBar,
+                height = bottom + EdgeFadeBeyondSystemBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             chrome()

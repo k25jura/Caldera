@@ -46,6 +46,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.data.NOTIFICATION_INTERVALS
 import io.github.expressivevulcan.data.NotificationSettings
 import io.github.expressivevulcan.ui.components.DropdownOption
@@ -94,8 +95,19 @@ fun NotificationsSettings(
     onEvent: (SettingsEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    accounts: List<StoredAccount> = emptyList(),
+    activeAccountId: String? = null,
 ) {
     val settings = state.settings
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = accounts.firstOrNull { it.id == selectedId }
+        ?: accounts.firstOrNull { it.id == activeAccountId }
+        ?: accounts.firstOrNull()
+    val notifications = settings.notificationsFor(selected?.id)
+    var permissionAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun changeAccount(id: String?, transform: (NotificationSettings) -> NotificationSettings) {
+        onEvent(if (id == null) SettingsEvent.SetNotifications(transform) else SettingsEvent.SetAccountNotifications(id, transform))
+    }
     val context = LocalContext.current
     val permissionMissing = rememberNotificationPermissionMissing()
     var permissionRefused by rememberSaveable { mutableStateOf(false) }
@@ -108,7 +120,7 @@ fun NotificationsSettings(
     val permissionContract = remember { ActivityResultContracts.RequestPermission() }
     val permissionLauncher = rememberLauncherForActivityResult(permissionContract) { granted ->
         permissionRefused = !granted
-        if (granted) onEvent(SettingsEvent.SetNotifications { it.copy(enabled = true) })
+        if (granted) changeAccount(permissionAccountId) { it.copy(enabled = true) }
     }
     SubPageScaffold(stringResource(R.string.settings_notifications), onBack, modifier) {
         LazyColumn(
@@ -116,22 +128,42 @@ fun NotificationsSettings(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (selected != null) {
+                item {
+                    DropdownRow(
+                        title = stringResource(R.string.account_title),
+                        selected = selected.id,
+                        options = accounts.map { account ->
+                            val name = if (account.isParent == true) {
+                                stringResource(R.string.account_role_parent_of, account.pupilName)
+                            } else account.pupilName
+                            DropdownOption(account.id, listOfNotNull(name, account.classDisplay).joinToString(" · "))
+                        },
+                        onSelect = { selectedId = it },
+                        position = RowPosition.Only,
+                        enabled = accounts.size > 1,
+                    )
+                }
+            }
             notificationSection(
-                settings = settings.notifications.copy(
-                    enabled = effectiveNotificationsEnabled(settings.notifications.enabled, permissionMissing),
+                settings = notifications.copy(
+                    enabled = effectiveNotificationsEnabled(notifications.enabled, permissionMissing),
                 ),
-                permissionRefused = permissionRefused || (settings.notifications.enabled && permissionMissing),
+                permissionRefused = permissionRefused || (notifications.enabled && permissionMissing),
                 onMasterChange = { on ->
                     permissionRefused = false
                     if (on && context.needsNotificationPermission()) {
+                        permissionAccountId = selected?.id
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        onEvent(SettingsEvent.SetNotifications { it.copy(enabled = on) })
+                        changeAccount(selected?.id) { it.copy(enabled = on) }
                     }
                 },
-                onChange = { transform -> onEvent(SettingsEvent.SetNotifications(transform)) },
+                onChange = { transform -> changeAccount(selected?.id, transform) },
                 onEditQuietStart = { editingTime = QuietTime.Start },
                 onEditQuietEnd = { editingTime = QuietTime.End },
+                onGlobalChange = { onEvent(SettingsEvent.SetNotifications(it)) },
+                globalEnabled = selected != null || notifications.enabled && !permissionMissing,
             )
         }
     }
@@ -164,6 +196,8 @@ fun LazyListScope.notificationSection(
     onChange: ((NotificationSettings) -> NotificationSettings) -> Unit,
     onEditQuietStart: () -> Unit,
     onEditQuietEnd: () -> Unit,
+    onGlobalChange: ((NotificationSettings) -> NotificationSettings) -> Unit = onChange,
+    globalEnabled: Boolean = settings.enabled,
 ) {
     val enabled = settings.enabled
     item {
@@ -173,21 +207,21 @@ fun LazyListScope.notificationSection(
                 title = stringResource(R.string.notify_interval),
                 selected = settings.intervalMinutes,
                 options = NOTIFICATION_INTERVALS.map { DropdownOption(it, stringResource(R.string.notify_interval_minutes, it)) },
-                onSelect = { minutes -> onChange { it.copy(intervalMinutes = minutes) } },
+                onSelect = { minutes -> onGlobalChange { it.copy(intervalMinutes = minutes) } },
                 position = rowPosition(1, 2),
                 icon = R.drawable.ic_schedule,
-                enabled = enabled,
-                modifier = Modifier.dimmed(enabled),
+                enabled = globalEnabled,
+                modifier = Modifier.dimmed(globalEnabled),
             )
         }
     }
     item {
         RowGroup {
-            NotificationSwitchRow(R.string.notify_quiet_hours, null, settings.quietHours, RowPosition.First, enabled, R.drawable.ic_do_not_disturb_on) { on ->
-                onChange { it.copy(quietHours = on) }
+            NotificationSwitchRow(R.string.notify_quiet_hours, null, settings.quietHours, RowPosition.First, globalEnabled, R.drawable.ic_do_not_disturb_on) { on ->
+                onGlobalChange { it.copy(quietHours = on) }
             }
-            QuietTimeRow(R.string.notify_quiet_start, settings.quietStartsAt, RowPosition.Middle, enabled && settings.quietHours, onEditQuietStart)
-            QuietTimeRow(R.string.notify_quiet_end, settings.quietEndsAt, RowPosition.Last, enabled && settings.quietHours, onEditQuietEnd)
+            QuietTimeRow(R.string.notify_quiet_start, settings.quietStartsAt, RowPosition.Middle, globalEnabled && settings.quietHours, onEditQuietStart)
+            QuietTimeRow(R.string.notify_quiet_end, settings.quietEndsAt, RowPosition.Last, globalEnabled && settings.quietHours, onEditQuietEnd)
         }
     }
     if (permissionRefused) {

@@ -132,6 +132,9 @@ interface AttendanceDao {
     @Query("SELECT * FROM attendance ORDER BY date, position")
     suspend fun all(): List<AttendanceEntity>
 
+    @Query("SELECT * FROM attendance WHERE date BETWEEN :from AND :to")
+    suspend fun between(from: LocalDate, to: LocalDate): List<AttendanceEntity>
+
     @Upsert
     suspend fun upsert(rows: List<AttendanceEntity>)
 
@@ -142,9 +145,25 @@ interface AttendanceDao {
     suspend fun deleteAll()
 
     @Transaction
-    suspend fun replaceBetween(from: LocalDate, to: LocalDate, rows: List<AttendanceEntity>) {
+    suspend fun replaceBetween(
+        from: LocalDate,
+        to: LocalDate,
+        rows: List<AttendanceEntity>,
+        observedOn: LocalDate? = null,
+        markNewRows: Boolean = false,
+    ) {
+        val previous = between(from, to).associateBy { it.id to it.date }
+        val updated = rows.map { row ->
+            val before = previous[row.id to row.date]
+            val changedOn = when {
+                before?.copy(observedChangeOn = null) == row -> before.observedChangeOn
+                before != null || markNewRows -> observedOn
+                else -> null
+            }
+            row.copy(observedChangeOn = changedOn)
+        }
         deleteBetween(from, to)
-        upsert(rows)
+        upsert(updated)
     }
 }
 
@@ -335,6 +354,9 @@ interface TeacherDao {
 
 @Dao
 interface NotifiedDao {
+
+    @Query("SELECT `key` FROM notified WHERE domain = :domain")
+    fun observeKeys(domain: String): Flow<List<String>>
 
     @Query("SELECT `key` FROM notified WHERE domain = :domain")
     suspend fun keys(domain: String): List<String>

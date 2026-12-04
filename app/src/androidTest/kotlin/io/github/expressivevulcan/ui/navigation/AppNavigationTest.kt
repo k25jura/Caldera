@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -95,6 +96,14 @@ class AppNavigationTest {
         assertTitle(R.string.tab_timetable)
         compose.onNodeWithContentDescription(text(R.string.tab_attendance)).performClick()
         assertTitle(R.string.tab_attendance)
+    }
+
+    @Test
+    fun swipingTabBarMovesToTheAdjacentTab() {
+        compose.onNodeWithTag("tab_bar").performTouchInput { swipeLeft() }
+        assertTitle(R.string.tab_grades)
+        compose.onNodeWithTag("tab_bar").performTouchInput { swipeLeft() }
+        assertTitle(R.string.tab_timetable)
     }
 
     @Test
@@ -209,6 +218,15 @@ class AppNavigationTest {
         compose.onNodeWithContentDescription(text(R.string.tab_grades)).performClick()
 
         assertTitle(R.string.tab_grades)
+    }
+
+    @Test
+    fun openingUpdatesFromAccountKeepsAccountOnBack() {
+        openAccountPage()
+        compose.onNodeWithText(text(R.string.update_title)).performClick()
+        assertTitle(R.string.update_title)
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        assertTitle(R.string.account_title)
     }
 
     @Test

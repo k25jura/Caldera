@@ -756,6 +756,7 @@ private fun Day(
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
     val fill = marks.attendance?.let { attendanceStyle(it).color }
     val attendance = marks.attendance?.let { attendanceLabel(it) }
+    val unread = stringResource(R.string.unread_update)
     val base = when {
         fill != null -> onAttendanceFill(fill)
         marks.holiday != null -> scheme.error
@@ -787,6 +788,7 @@ private fun Day(
                     attendance,
                     words.change.takeIf { marks.hasChange },
                     words.test.takeIf { marks.hasTest },
+                    unread.takeIf { marks.hasUnread },
                 ).joinToString(", ")
                 selected = isSelected
             },
@@ -804,6 +806,11 @@ private fun Day(
             ) {
                 if (marks.hasChange) Dot(scheme.primary)
                 if (marks.hasTest) Dot(scheme.tertiary)
+            }
+        }
+        if (marks.hasUnread) {
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 5.dp)) {
+                Dot(if (isSelected) scheme.onPrimary else scheme.error)
             }
         }
     }

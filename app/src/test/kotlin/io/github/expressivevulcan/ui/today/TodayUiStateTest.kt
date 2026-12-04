@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.today
 
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
@@ -234,6 +235,19 @@ class TodayUiStateTest {
         )
 
         assertEquals(listOf(3), state(attendance = rows).attendance.map { it.id })
+    }
+
+    @Test
+    fun `attendance shows new corrections and drops reviewed or stale entries`() {
+        val reviewed = presence(1, AttendanceStatus.Absent)
+        val stale = presence(2, AttendanceStatus.Late, TODAY.minusDays(1))
+        val corrected = presence(3, AttendanceStatus.Absent, TODAY.minusDays(3)).copy(observedChangeOn = TODAY)
+        val today = presence(4, AttendanceStatus.Late)
+        val state = todayUiState(
+            emptyList(), emptyList(), emptyList(), listOf(stale, corrected, today, reviewed),
+            emptyList(), null, TODAY.atTime(12, 0), emptySet(), reviewedUpdates = setOf(reviewed.reviewKey()),
+        )
+        assertEquals(listOf(4, 3), state.attendanceDays.flatMap { it.items }.map { it.id })
     }
 
     @Test

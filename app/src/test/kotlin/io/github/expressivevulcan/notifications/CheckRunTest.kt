@@ -62,12 +62,29 @@ class CheckRunTest {
         vararg targets: CheckTarget,
         time: () -> LocalTime = { LocalTime.NOON },
         settings: () -> NotificationSettings = { on },
+        accountSettings: (suspend (String) -> NotificationSettings)? = null,
     ) = CheckRun(
         time = time,
         settings = settings,
         targets = { targets.toList() },
         post = { account, changes, showPupil -> posted += Triple(account.id, changes, showPupil) },
+        accountSettings = accountSettings,
     )
+
+    @Test
+    fun `each account uses its own category settings`() = runTest {
+        val timetable = Changes(ChangeKind.Timetable, listOf(ChangeItem("History")))
+        val onlyTimetable = NotificationSettings(
+            enabled = true, grades = false, tests = false, absences = false,
+            behaviour = false, luckyNumber = false, schoolInfo = false,
+        )
+        run(target("a"), target("b", changes = listOf(timetable)), accountSettings = { id ->
+            if (id == "a") on else onlyTimetable
+        }).run()
+
+        assertEquals(listOf(ChangeKind.entries.toSet(), setOf(ChangeKind.Timetable)), collected)
+        assertEquals(listOf("a" to ChangeKind.Grades, "b" to ChangeKind.Timetable), posted.map { it.first to it.second.kind })
+    }
 
     @Test
     fun `one failure does not stop the next`() = runTest {

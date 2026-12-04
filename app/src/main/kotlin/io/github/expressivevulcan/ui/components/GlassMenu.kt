@@ -50,6 +50,7 @@ data class GlassMenuItem(
     /** Replaces [icon], for a picture such as an account's avatar. */
     val leading: (@Composable () -> Unit)? = null,
     val isDivider: Boolean = false,
+    val unread: Boolean = false,
     val onClick: () -> Unit,
 ) {
     companion object {
@@ -190,6 +191,7 @@ private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (item.unread) UnreadDot()
         if (item.selected) {
             Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), scheme.primary)
         }

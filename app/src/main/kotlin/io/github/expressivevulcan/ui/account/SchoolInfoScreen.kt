@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.data.db.SchoolInfoEntity
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.RowGroup
@@ -28,7 +29,13 @@ fun schoolInfoByDate(rows: List<SchoolInfoEntity>): List<Pair<LocalDate?, List<S
 }
 
 @Composable
-fun SchoolInfoScreen(rows: List<SchoolInfoEntity>, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SchoolInfoScreen(
+    rows: List<SchoolInfoEntity>,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    unread: Set<String> = emptySet(),
+    onReview: (String) -> Unit = {},
+) {
     val days = remember(rows) { schoolInfoByDate(rows) }
     SubPageScaffold(stringResource(R.string.account_school_info), onBack, modifier) {
         LazyColumn(
@@ -41,11 +48,15 @@ fun SchoolInfoScreen(rows: List<SchoolInfoEntity>, onBack: () -> Unit, modifier:
                 item {
                     RowGroup {
                         day.forEachIndexed { index, row ->
+                            val key = row.reviewKey()
+                            val isUnread = key in unread
                             GroupRow(
                                 position = rowPosition(index, day.size),
-                                onClick = null,
+                                onClick = if (isUnread) ({ onReview(key) }) else null,
+                                unread = isUnread,
                                 title = row.topic,
                                 subtitle = row.content,
+                                statusLine = if (isUnread) stringResource(R.string.mark_as_read) else null,
                                 titleMaxLines = 3,
                                 indicator = RowIndicator.None,
                             )

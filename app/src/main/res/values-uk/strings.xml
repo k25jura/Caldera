@@ -172,6 +172,12 @@
     <string name="notify_lesson">урок %1$d</string>
     <!-- Under a notification's list, how many changes it leaves out -->
     <string name="notify_more">ще %1$d</string>
+    <string name="notify_folded_more">%1$s · ще %2$d</string>
+    <string name="unread_update">Непрочитане оновлення</string>
+    <string name="mark_as_read">Позначити як прочитане</string>
+    <string name="settings_toolbar_read">Позначати все прочитаним із панелі</string>
+    <string name="settings_toolbar_read_desc">Замінює кнопку оновлення. Потягніть униз, щоб оновити.</string>
+    <string name="account_switched">Вибрано обліковий запис %1$s</string>
     <string name="notify_summary">Нове в щоденнику</string>
 
     <string name="about_title">Про застосунок</string>

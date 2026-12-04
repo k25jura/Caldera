@@ -33,6 +33,7 @@ data class GradesUiState(
     val selectedTermId: Int? = null,
     val results: List<TermResult> = emptyList(),
     val behaviour: BehaviourSummary? = null,
+    val unreadBehaviour: Set<String> = emptySet(),
 )
 
 data class ChipPreview(val shown: List<GradeEntity>, val hiddenCount: Int)

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Оновлення</string>
+    <string name="update_alerts">Сповіщення про оновлення застосунку</string>
+    <string name="update_available">Доступне оновлення Caldera</string>
+    <string name="update_version_label">Caldera %1$s доступна</string>
+    <string name="update_view">Переглянути оновлення</string>
+    <string name="update_later">Пізніше</string>
+    <string name="update_installed">Установлена версія %1$s</string>
+    <string name="update_last_checked">Остання перевірка %1$s</string>
+    <string name="update_checking">Перевірка оновлень…</string>
+    <string name="update_percent">Завантаження · %1$d%%</string>
+    <string name="update_downloading">Завантаження…</string>
+    <string name="update_verifying">Перевірка оновлення…</string>
+    <string name="update_ready">Готово до встановлення</string>
+    <string name="update_check_failed">Не вдалося перевірити оновлення</string>
+    <string name="update_download_failed">Завантаження перервано</string>
+    <string name="update_invalid">Не вдалося підтвердити сумісність оновлення</string>
+    <string name="update_install_unavailable">Не вдалося відкрити інсталятор Android</string>
+    <string name="update_up_to_date">Caldera оновлено до останньої версії</string>
+    <string name="update_not_checked">Можна перевірити наявність оновлень</string>
+    <string name="update_install">Установити оновлення</string>
+    <string name="update_download">Завантажити оновлення</string>
+    <string name="update_check_now">Перевірити зараз</string>
+    <string name="update_notes">Що нового</string>
+</resources>

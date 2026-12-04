@@ -74,6 +74,7 @@ fun CalendarPage(
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
     pickDays: Boolean = true,
+    visibleDay: @Composable (LocalDate) -> Unit = {},
     page: @Composable (date: LocalDate, padding: PaddingValues) -> Unit,
 ) {
     val unit = if (paging == CalendarPaging.Day) ChronoUnit.DAYS else ChronoUnit.WEEKS
@@ -103,6 +104,12 @@ fun CalendarPage(
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
     fun position() = pager.currentPage + pager.currentPageOffsetFraction
     fun fingerOwned() = (pager.isScrollInProgress || holds > 0) && jumps == 0
+
+    if (!pager.isScrollInProgress && jumps == 0 && holds == 0 && standIns.isEmpty() &&
+        !calendar.isOpen && pageOf(calendar.selected) == pager.settledPage
+    ) {
+        visibleDay(calendar.selected)
+    }
 
     // Waits for every scroll to end, because a finger can stop a jump on the page it started from.
     LaunchedEffect(pager, first) {

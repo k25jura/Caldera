@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -89,6 +92,22 @@ class AccountSwitcherTest {
     }
 
     private fun longPressAvatar() = compose.onNodeWithTag("avatar_button").performTouchInput { longClick() }
+
+    @Test
+    fun swipingAvatarUpAndDownCyclesAccounts() {
+        val third = AccountChip("c", "KS", null, "Kasia")
+        showHome(state(listOf(jan, anna, third)))
+
+        val avatar = compose.onNodeWithTag("avatar_button")
+        avatar.performTouchInput { swipeLeft() }
+        avatar.performTouchInput { swipeUp(startY = bottom - 2f, endY = top + 2f) }
+        avatar.performTouchInput { swipeDown(startY = top + 2f, endY = bottom - 2f) }
+
+        compose.runOnIdle {
+            assertEquals(listOf(HomeEvent.SwitchAccount(anna.id), HomeEvent.SwitchAccount(third.id)), events)
+            assertEquals(0, accountOpened)
+        }
+    }
 
     @Test
     fun longPressListsAccounts() {

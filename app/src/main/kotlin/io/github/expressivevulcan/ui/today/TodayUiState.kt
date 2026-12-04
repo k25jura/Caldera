@@ -9,6 +9,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.grades.isUnread
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.timetable.isOver
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -40,6 +41,8 @@ data class TodayUiState(
     /** The name of a day off covering today, for the top bar. */
     val holiday: String? = null,
     val pupilNumber: Int? = null,
+    val unreadTests: Set<String> = emptySet(),
+    val unreadChanges: Set<String> = emptySet(),
 ) {
     /** Whether today's lucky number is this pupil's own. */
     val isLucky: Boolean
@@ -63,14 +66,14 @@ data class TodayUiState(
     val gradeDays: List<DayGroup<GradeEntity>> = groupByDay(newGrades, { it.createdAt }, NEWEST_FIRST).asReversed()
 
     val changeDays: List<DayGroup<LessonEntity>> = groupByDay(changes, { it.date }, compareBy { it.position })
+    val attendanceDays: List<DayGroup<AttendanceEntity>> =
+        groupByDay(attendance, { it.date }, compareBy(nullsLast()) { it.position }).asReversed()
 
     fun lessonFor(row: AttendanceEntity): LessonEntity? = row.position?.let { lessonIndex[row.date to it] }
 }
 
 private val NEWEST_FIRST = compareByDescending<GradeEntity> { it.createdAt }.thenByDescending { it.id }
 
-// Attendance has no read state, so it stays recent rather than unread.
-private const val RECENT_DAYS = 7L
 
 /** Today to this Sunday, or the coming Monday to Sunday over a weekend, so past tests stay out. */
 fun todayWindow(today: LocalDate): ClosedRange<LocalDate> {
@@ -88,11 +91,11 @@ fun todayUiState(
     now: LocalDateTime,
     read: Set<Int>,
     pupilNumber: Int? = null,
+    reviewedUpdates: Set<String> = emptySet(),
 ): TodayUiState {
     val today = now.toLocalDate()
     val upcoming = lessons.filterNot { it.isOver(now) }.sortedWith(compareBy({ it.date }, { it.position }))
     val hero = hero(lessons, upcoming, daysOff, now)
-    val oldestRecent = today.minusDays(RECENT_DAYS)
     val window = todayWindow(today)
 
     return TodayUiState(
@@ -106,8 +109,10 @@ fun todayUiState(
             .filter { it.isUnread(read, today) }
             .sortedWith(NEWEST_FIRST),
         attendance = attendance
-            .filter { it.date >= oldestRecent && it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked }
-            .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy { it.position }),
+            .filter { (it.date == today || it.date < today && it.observedChangeOn == today) &&
+                it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked &&
+                it.reviewKey() !in reviewedUpdates }
+            .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy(nullsLast()) { it.position }),
         // Yesterday too, so a change running past midnight stays until it ends, under yesterday's header.
         changes = upcomingChanges(
             lessons.filter { (it.date in window || it.date == today.minusDays(1)) && it.status != LessonStatus.Planned },

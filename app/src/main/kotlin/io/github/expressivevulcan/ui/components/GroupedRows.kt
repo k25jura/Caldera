@@ -108,6 +108,7 @@ fun GroupRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     statusColor: Color = MaterialTheme.colorScheme.error,
+    unread: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
     val shape = rowShape(position)
@@ -151,6 +152,7 @@ fun GroupRow(
             }
         }
         trailing?.invoke()
+        if (unread) UnreadDot()
         when (indicator) {
             RowIndicator.Auto -> if (onClick != null) IndicatorArrow(0f)
             RowIndicator.None -> Unit

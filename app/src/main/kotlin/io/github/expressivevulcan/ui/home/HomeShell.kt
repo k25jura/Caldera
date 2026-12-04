@@ -58,6 +58,8 @@ import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import androidx.compose.foundation.gestures.Orientation
+import io.github.expressivevulcan.ui.components.swipeStep
 import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
@@ -114,6 +116,8 @@ fun HomeShell(
     openTab: HomeTab? = null,
     openSubjectRequest: String? = null,
     onTabOpened: () -> Unit = {},
+    markAllReadInToolbar: Boolean = false,
+    reviewVisibleItems: Boolean = true,
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     val haptics = LocalHapticFeedback.current
@@ -164,7 +168,18 @@ fun HomeShell(
                     switcherAnchor = bounds
                     switcherOpen = true
                 },
-                onRefresh = { onEvent(HomeEvent.Refresh) },
+                markAllReadInToolbar = markAllReadInToolbar,
+                onToolbarAction = {
+                    if (markAllReadInToolbar) onEvent(HomeEvent.MarkAllRead(state.updates))
+                    else onEvent(HomeEvent.Refresh)
+                },
+                onSwipeAccount = { step ->
+                    val accounts = state.shell.accounts
+                    val current = accounts.indexOfFirst { it.id == state.shell.activeAccountId }
+                    if (current >= 0 && accounts.size > 1) {
+                        onEvent(HomeEvent.SwitchAccount(accounts[(current + step + accounts.size) % accounts.size].id))
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             Row(
@@ -176,20 +191,25 @@ fun HomeShell(
                     .padding(horizontal = ScreenMargin, vertical = 12.dp),
             ) {
                 FloatingNavPill(
-                    items = pillTabs.map { it.navItem() },
+                    items = pillTabs.map { it.navItem(state) },
                     selectedIndex = pillTabs.indexOf(tab).takeIf { it >= 0 },
                     onSelect = { selectTab(pillTabs[it]) },
                     hazeState = hazeState,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("tab_bar").swipeStep(Orientation.Horizontal) {
+                        val current = pillTabs.indexOf(tab)
+                        val target = if (current != -1) current + it else if (it > 0) 0 else pillTabs.lastIndex
+                        pillTabs.getOrNull(target)?.let(selectTab)
+                    },
                 )
                 MoreNavButton(
-                    selected = tab.takeIf { it.isExtra }?.navItem(),
+                    selected = tab.takeIf { it.isExtra }?.navItem(state),
                     contentDescription = stringResource(R.string.action_more_pages),
                     onClick = { bounds ->
                         moreAnchor = bounds
                         moreOpen = true
                     },
                     hazeState = hazeState,
+                    unread = state.updates.tests.isNotEmpty() || state.updates.schoolInfo.isNotEmpty(),
                 )
             }
             GlassMenu(
@@ -206,12 +226,12 @@ fun HomeShell(
                 onDismiss = { moreOpen = false },
                 items = buildList {
                     extraTabs.forEach { page ->
-                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, onClick = { selectTab(page) }))
+                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, unread = page.hasUnread(state), onClick = { selectTab(page) }))
                     }
                     add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
                     // With no rows the page would only be empty.
                     if (state.shell.school.hasInfo) {
-                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, onClick = onOpenSchoolInfo))
+                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, unread = state.updates.schoolInfo.isNotEmpty(), onClick = onOpenSchoolInfo))
                     }
                 },
             )
@@ -276,11 +296,22 @@ fun HomeShell(
                                 },
                                 onMarkAllRead = { onEvent(HomeEvent.MarkGradesRead(state.today.newGrades.map { it.id })) },
                                 contentPadding = padding,
+                                onReview = { onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) },
                             )
-                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent, revealRequest = revealRequest)
-                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) })
-                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) }, onYearShown = { onEvent(HomeEvent.ShowYear(it)) })
-                            HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) })
+                            HomeTab.Grades -> GradesScreen(state.grades, openSubject, { openSubject = it }, padding, onEvent,
+                                revealRequest = revealRequest, autoReviewPreviews = reviewVisibleItems && shown == tab)
+                            HomeTab.Timetable -> TimetableScreen(state.timetable, padding, { onEvent(HomeEvent.ShowMonth(it)) },
+                                unread = state.updates.timetable, unreadAttendance = state.updates.attendance,
+                                onReview = { onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) },
+                                autoReviewDay = reviewVisibleItems && shown == tab,
+                                onReviewDay = { onEvent(HomeEvent.MarkUpdatesRead(it)) })
+                            HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) },
+                                onYearShown = { onEvent(HomeEvent.ShowYear(it)) }, unread = state.updates.attendance,
+                                onReview = { onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) })
+                            HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) },
+                                unread = state.updates.tests, onReview = { onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) },
+                                autoReviewDay = reviewVisibleItems && shown == tab,
+                                onReviewDay = { onEvent(HomeEvent.MarkUpdatesRead(it)) })
                         }
                         }
                     }
@@ -291,7 +322,17 @@ fun HomeShell(
 }
 
 @Composable
-private fun HomeTab.navItem() = NavPillItem(icon, selectedIcon, stringResource(title))
+private fun HomeTab.navItem(state: HomeUiState) = NavPillItem(icon, selectedIcon, stringResource(title), hasUnread(state))
+
+private fun HomeTab.hasUnread(state: HomeUiState) = when (this) {
+    HomeTab.Today -> state.today.newGrades.isNotEmpty() || state.today.attendance.isNotEmpty() ||
+        state.today.tests.any { it.reviewKey() in state.updates.tests } ||
+        state.today.changes.any { it.reviewKey() in state.updates.timetable }
+    HomeTab.Grades -> state.updates.grades.isNotEmpty() || state.updates.behaviour.isNotEmpty()
+    HomeTab.Attendance -> state.updates.attendance.isNotEmpty()
+    HomeTab.Timetable -> state.updates.timetable.isNotEmpty()
+    HomeTab.Tests -> state.updates.tests.isNotEmpty()
+}
 
 @Composable
 private fun HomeTopBar(
@@ -302,7 +343,9 @@ private fun HomeTopBar(
     hazeState: HazeState,
     onOpenAccount: () -> Unit,
     onOpenSwitcher: (Rect) -> Unit,
-    onRefresh: () -> Unit,
+    markAllReadInToolbar: Boolean,
+    onToolbarAction: () -> Unit,
+    onSwipeAccount: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -320,7 +363,9 @@ private fun HomeTopBar(
                 onClick = onOpenAccount,
                 onLongClick = { onOpenSwitcher(avatarBounds) },
                 longClickLabel = stringResource(R.string.action_switch_account),
-                modifier = Modifier.testTag("avatar_button").onGloballyPositioned { avatarBounds = it.boundsInRoot() },
+                modifier = Modifier.testTag("avatar_button")
+                    .swipeStep(Orientation.Vertical, enabled = shell.accounts.size > 1, onStep = onSwipeAccount)
+                    .onGloballyPositioned { avatarBounds = it.boundsInRoot() },
             )
             Box(
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp).heightIn(min = 48.dp),
@@ -357,9 +402,9 @@ private fun HomeTopBar(
                 }
             }
             GlassCircleButton(
-                icon = R.drawable.ic_refresh,
-                contentDescription = stringResource(R.string.action_refresh),
-                onClick = onRefresh,
+                icon = if (markAllReadInToolbar) R.drawable.ic_task_alt else R.drawable.ic_refresh,
+                contentDescription = stringResource(if (markAllReadInToolbar) R.string.today_mark_all_read else R.string.action_refresh),
+                onClick = onToolbarAction,
                 hazeState = hazeState,
             )
         }
