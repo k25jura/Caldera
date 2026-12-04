@@ -88,6 +88,15 @@ fun AppearanceSettings(
                     ) { onEvent(SettingsEvent.SetAccent(it)) }
                 }
             }
+            item {
+                SwitchRow(
+                    icon = R.drawable.ic_task_alt,
+                    title = R.string.settings_toolbar_read,
+                    subtitle = R.string.settings_toolbar_read_desc,
+                    checked = settings.markAllReadInToolbar,
+                    position = RowPosition.Only,
+                ) { onEvent(SettingsEvent.SetMarkAllReadInToolbar(it)) }
+            }
         }
     }
 }

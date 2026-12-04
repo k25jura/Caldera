@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ fun SubPageScaffold(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val hazeState = rememberHazeState()
@@ -54,6 +56,9 @@ fun SubPageScaffold(
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.pageHeaderFade().testTag("page_title"))
+            }
+            if (bottomBar != null) {
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().fillMaxWidth()) { bottomBar() }
             }
         },
         content = content,

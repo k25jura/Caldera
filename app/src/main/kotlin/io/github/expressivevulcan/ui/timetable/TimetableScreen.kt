@@ -21,6 +21,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
@@ -42,6 +44,11 @@ fun TimetableScreen(
     contentPadding: PaddingValues,
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
+    unread: Set<String> = emptySet(),
+    unreadAttendance: Set<String> = emptySet(),
+    onReview: (String) -> Unit = {},
+    autoReviewDay: Boolean = false,
+    onReviewDay: (Set<String>) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
@@ -75,14 +82,22 @@ fun TimetableScreen(
                 bottom = contentPadding.calculateBottomPadding(),
             ),
             onMonthShown = onMonthShown,
+            visibleDay = { date ->
+                val changed = (state.changesFor(date) as? TimetablePage.Lessons)?.lessons.orEmpty()
+                ReviewWhenVisible(changed.map { it.reviewKey() }.filter { it in unread }.toSet(), autoReviewDay, onReviewDay)
+            },
         ) { date, pagePadding ->
             ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
                 DayPage(
                     state = state,
                     content = if (shown == 0) state.pageFor(date) else state.changesFor(date),
                     padding = pagePadding,
+                    unread = unread,
                     onOpen = { lesson, anchor ->
-                        open = OpenLesson(lessonDetails(lesson, state.attendanceFor(lesson)), anchor)
+                        val attendance = state.attendanceFor(lesson)
+                        open = OpenLesson(lessonDetails(lesson, attendance), anchor)
+                        if (lesson.reviewKey() in unread) onReview(lesson.reviewKey())
+                        if (attendance != null && attendance.reviewKey() in unreadAttendance) onReview(attendance.reviewKey())
                     },
                 )
             }
@@ -96,6 +111,7 @@ private fun DayPage(
     state: TimetableUiState,
     content: TimetablePage,
     padding: PaddingValues,
+    unread: Set<String>,
     onOpen: (LessonEntity, Rect) -> Unit,
 ) {
     // A day still loading gives way to its lessons gently, rather than the spinner snapping to rows.
@@ -113,6 +129,7 @@ private fun DayPage(
                                 count = page.lessons.size,
                                 onOpen = { anchor -> onOpen(lesson, anchor) },
                                 showCheck = lesson.isComplete(attendance),
+                                unread = lesson.reviewKey() in unread,
                             )
                         }
                     }

@@ -14,8 +14,10 @@ import io.github.expressivevulcan.data.registry.AccountsDatabase
 import io.github.expressivevulcan.notifications.CheckScheduler
 import io.github.expressivevulcan.notifications.Notifier
 import io.github.expressivevulcan.notifications.checkTargets
+import io.github.expressivevulcan.notifications.contained
 import io.github.expressivevulcan.notifications.forgetAll
 import io.github.expressivevulcan.notifications.keepScheduled
+import io.github.expressivevulcan.updates.AppUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Clock
 
@@ -58,6 +60,7 @@ class AppContainer(application: Application) {
     )
 
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    internal val updates = AppUpdates(application)
 
     private val notifier = Notifier(application)
 
@@ -75,7 +78,8 @@ class AppContainer(application: Application) {
         },
     )
 
-    val checks = CheckScheduler(WorkManager.getInstance(application))
+    private val workManager = WorkManager.getInstance(application)
+    val checks = CheckScheduler(workManager)
 
     private val ready = MutableStateFlow(false)
 
@@ -83,11 +87,15 @@ class AppContainer(application: Application) {
     val accountsReady: StateFlow<Boolean> = ready.asStateFlow()
 
     fun start() {
+        AppUpdates.schedule(workManager)
         applicationScope.launch(Dispatchers.IO) {
             accounts.start()
+            contained { settings.inheritAccountNotifications(accounts.accounts.first().map { it.id }) }
             ready.value = true
             keepScheduled(
-                state = combine(settings.settings.map { it.notifications }, accounts.accounts.map { it.isNotEmpty() }, ::Pair),
+                state = combine(settings.settings, accounts.accounts) { preferences, stored ->
+                    preferences.notifications.copy(enabled = stored.any { preferences.notificationsFor(it.id).enabled }) to stored.isNotEmpty()
+                },
                 forget = { forgetAll(::checkTargets) },
                 apply = checks::apply,
             )

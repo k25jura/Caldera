@@ -67,7 +67,7 @@ class HomeShellTest {
     private var teachersOpened = 0
     private var infoOpened = 0
 
-    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList()) {
+    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList(), markAllReadInToolbar: Boolean = false) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 HomeShell(
@@ -76,8 +76,19 @@ class HomeShellTest {
                     onOpenAccount = {},
                     onOpenTeachers = { teachersOpened++ },
                     onOpenSchoolInfo = { infoOpened++ },
+                    markAllReadInToolbar = markAllReadInToolbar,
                 )
             }
+        }
+    }
+
+    @Test
+    fun theToolbarCanMarkTheAccountReadInsteadOfRefreshing() {
+        show(emptyList(), markAllReadInToolbar = true)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.today_mark_all_read)).performClick()
+        compose.runOnIdle {
+            org.junit.Assert.assertEquals(listOf(HomeEvent.MarkAllRead(DiaryUpdates())), events)
         }
     }
 

@@ -9,6 +9,7 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.GradeReadEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.NotifiedEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
 import io.github.expressivevulcan.data.db.SchoolInfoEntity
@@ -108,6 +109,7 @@ class VulcanRepository(
     val grades: Flow<List<GradeEntity>> = gradeDao.observeCurrentPeriod()
     val allGrades: Flow<List<GradeEntity>> = gradeDao.observeAll()
     val readGrades: Flow<Set<Int>> = gradeReadDao.observeAll().map { it.toSet() }
+    val readUpdates: Flow<Set<String>> = notifiedDao.observeKeys(REVIEWED_UPDATES).map { it.toSet() }
     val attendance: Flow<List<AttendanceEntity>> = attendanceDao.observeAll()
     val syncStatus: Flow<List<SyncStatusEntity>> = syncStatusDao.observeAll()
     val periods: Flow<List<PeriodEntity>> = accountDao.observePeriods()
@@ -216,6 +218,19 @@ class VulcanRepository(
      * forgets what it knew. No check runs while notifications are off, so whoever turns them off must
      * call this with nothing enabled for every account, or turning them on again would flood.
      */
+    suspend fun markUpdatesRead(keys: Collection<String>) = syncLock.withLock {
+        if (!closed && keys.isNotEmpty()) notifiedDao.insert(keys.map { NotifiedEntity(REVIEWED_UPDATES, it) })
+    }
+
+    suspend fun markDiaryRead(gradeIds: Set<Int>, keys: Set<String>) = syncLock.withLock {
+        if (!closed && (gradeIds.isNotEmpty() || keys.isNotEmpty())) {
+            database.withTransaction {
+                if (gradeIds.isNotEmpty()) gradeReadDao.insert(gradeIds.map(::GradeReadEntity))
+                if (keys.isNotEmpty()) notifiedDao.insert(keys.map { NotifiedEntity(REVIEWED_UPDATES, it) })
+            }
+        }
+    }
+
     suspend fun collectChanges(enabled: Set<ChangeKind>): List<Changes> = syncLock.withLock {
         if (closed) emptyList() else changeDetector.run(enabled)
     }
@@ -256,3 +271,5 @@ class VulcanRepository(
         notifiedDao.deleteAll()
     }
 }
+
+private const val REVIEWED_UPDATES = "reviewed_updates"

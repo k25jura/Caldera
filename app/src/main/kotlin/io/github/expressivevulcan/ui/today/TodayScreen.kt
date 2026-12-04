@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.UnreadDot
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
@@ -74,7 +76,6 @@ import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.TestSheet
 import io.github.expressivevulcan.ui.details.lessonDetails
 import io.github.expressivevulcan.ui.format.attendanceLabel
-import io.github.expressivevulcan.ui.format.dayMonth
 import io.github.expressivevulcan.ui.format.lessonStatusLine
 import io.github.expressivevulcan.ui.format.lessonTimeRoom
 import io.github.expressivevulcan.ui.format.rememberLocale
@@ -100,6 +101,7 @@ fun TodayScreen(
     onMarkAllRead: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onReview: (String) -> Unit = {},
 ) {
     var savedChip by rememberSaveable { mutableStateOf<TodayChip?>(null) }
     // The chip a tap is sliding to, which leads the pager until it arrives.
@@ -169,7 +171,10 @@ fun TodayScreen(
                         })
                     }
                     TodayChip.Tests -> days(state.testDays, state.date) { exam, index, count ->
-                        TestRow(exam, index, count) { anchor -> openTest = OpenTest(exam, anchor) }
+                        TestRow(exam, index, count, unread = exam.reviewKey() in state.unreadTests) { anchor ->
+                            openTest = OpenTest(exam, anchor)
+                            onReview(exam.reviewKey())
+                        }
                     }
                     TodayChip.NewGrades -> {
                         item {
@@ -181,16 +186,22 @@ fun TodayScreen(
                             GradeRow(grade, index, count, onClick = { onOpenGrade(grade) })
                         }
                     }
-                    TodayChip.Attendance -> itemsIndexed(state.attendance) { index, row ->
-                        AttendanceRow(row, index, state.attendance.size) { anchor ->
+                    TodayChip.Attendance -> days(state.attendanceDays, state.date) { row, index, count ->
+                        AttendanceRow(row, index, count) { anchor ->
                             val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
                             openLesson = OpenLesson(details, anchor)
+                            onReview(row.reviewKey())
                         }
                     }
                     TodayChip.Changes -> days(state.changeDays, state.date) { lesson, index, count ->
-                        LessonRow(lesson, lesson.isFinished(state.now), index, count, onOpen = { anchor ->
-                            openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
-                        })
+                        LessonRow(
+                            lesson, lesson.isFinished(state.now), index, count,
+                            unread = lesson.reviewKey() in state.unreadChanges,
+                            onOpen = { anchor ->
+                                openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
+                                onReview(lesson.reviewKey())
+                            },
+                        )
                     }
                     null -> Unit
                 }
@@ -338,10 +349,9 @@ private fun ChipRow(
             val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
             val content by animateColorAsState(if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant, spec)
             val fill by animateColorAsState(if (isSelected) scheme.primary else scheme.surfaceContainerHigh, spec)
-            Text(
-                text = stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)),
-                style = MaterialTheme.typography.labelLarge,
-                color = content,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .animateItem()
                     .testTag("today_chip_${chip.name}")
@@ -349,7 +359,16 @@ private fun ChipRow(
                     .drawBehind { drawRect(fill) }
                     .selectable(selected = isSelected, role = Role.Tab) { onSelect(chip) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
-            )
+            ) {
+                Text(stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)), style = MaterialTheme.typography.labelLarge, color = content)
+                val unread = when (chip) {
+                    TodayChip.Lessons -> false
+                    TodayChip.NewGrades, TodayChip.Attendance -> true
+                    TodayChip.Tests -> state.tests.any { it.reviewKey() in state.unreadTests }
+                    TodayChip.Changes -> state.changes.any { it.reviewKey() in state.unreadChanges }
+                }
+                if (unread) UnreadDot(color = if (isSelected) scheme.onPrimary else scheme.error)
+            }
         }
     }
 }
@@ -363,13 +382,14 @@ private fun TodayChip.label(): Int = when (this) {
 }
 
 @Composable
-private fun TestRow(exam: ExamEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
+private fun TestRow(exam: ExamEntity, index: Int, count: Int, unread: Boolean, onOpen: (Rect) -> Unit) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = exam.subjectName,
         titleColor = testTypeColor(exam.type),
+        unread = unread,
         subtitle = exam.description.ifBlank { null },
         modifier = Modifier.trackBounds(bounds),
     )
@@ -394,7 +414,7 @@ private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, onOpen:
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         title = row.subjectName.orEmpty(),
-        subtitle = dayMonth(row.date),
+        unread = true,
         leading = { Icon(painterResource(style.icon), attendanceLabel(row.status), Modifier.size(28.dp), style.color) },
         modifier = Modifier.trackBounds(bounds),
     )

@@ -20,6 +20,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +43,7 @@ class LeavingPageTest {
     private fun setPages() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
+          ExpressiveVulcanTheme(ThemeMode.System, wallpaperColors = false, languageTag = "en") {
             val motion = remember { StackMotion() }
             NavDisplay(
                 backStack = backStack,
@@ -53,6 +56,7 @@ class LeavingPageTest {
                     NavEntry(key) { Box(Modifier.fillMaxSize().clickable { taps[key] = taps.getValue(key) + 1 }) }
                 },
             )
+          }
         }
         compose.mainClock.advanceTimeBy(SETTLED_MILLIS)
     }

@@ -10,6 +10,8 @@ Caldera is an independent Android app for checking your Dzienniczek VULCAN schoo
 
 Caldera runs on **Android 8.0 or later**. Open the app and choose **Preview with sample data** to explore without an account. To connect your register, generate a fresh token in VULCAN's **Dostęp mobilny** page. Enter the token, school symbol and PIN in Caldera, or scan the pairing QR code and enter the PIN. Availability depends on your school's mobile API.
 
+Starting with 1.0.2, **Account → Updates** checks for new releases. You can review the release notes, download the APK, and confirm the update in Android's installer.
+
 ## Inside the app
 
 - **Timetable** shows lessons by day, including substitutions, cancellations and room changes.
@@ -30,6 +32,8 @@ Use JDK 21, Android SDK Platform 37 and the Gradle wrapper included in this repo
 ```
 
 Gradle writes the APK to `app/build/outputs/apk/release/app-release.apk`. Local release builds use the build machine's Android debug keystore. To test your own build alongside a downloaded release, run `./gradlew :app:installQa`. The QA app has its own package and data.
+
+In-app updates need a publicly readable GitHub Releases repository. The default is `k25jura/Caldera`. Set `-PcalderaReleaseRepository=owner/public-repo` at build time to use a separate release repository. Publish stable, versioned tags with an APK such as `Caldera-1.0.3.apk`. Use the same package and signing certificate as the installed app and increase the APK's version code.
 
 | Module | Responsibility |
 | --- | --- |

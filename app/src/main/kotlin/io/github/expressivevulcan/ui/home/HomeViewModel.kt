@@ -12,6 +12,7 @@ import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
+import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.db.PresenceMonthEntity
@@ -26,6 +27,7 @@ import io.github.expressivevulcan.ui.calendar.schoolYear
 import io.github.expressivevulcan.ui.calendar.termsOfYear
 import io.github.expressivevulcan.ui.grades.GradesUiState
 import io.github.expressivevulcan.ui.grades.gradesUiState
+import io.github.expressivevulcan.ui.grades.isUnread
 import io.github.expressivevulcan.ui.shell.ShellUiState
 import io.github.expressivevulcan.ui.shell.shellUiState
 import io.github.expressivevulcan.ui.shell.withAccounts
@@ -37,6 +39,7 @@ import io.github.expressivevulcan.ui.timetable.TimetableUiState
 import io.github.expressivevulcan.ui.timetable.timetableUiState
 import io.github.expressivevulcan.ui.today.TodayUiState
 import io.github.expressivevulcan.ui.today.todayUiState
+import io.github.expressivevulcan.ui.today.upcomingChanges
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +70,7 @@ data class HomeUiState(
     val attendance: AttendanceUiState,
     val tests: TestsUiState,
     val schoolInfo: List<SchoolInfoEntity> = emptyList(),
+    val updates: DiaryUpdates = DiaryUpdates(),
 )
 
 sealed interface HomeEvent {
@@ -78,6 +82,8 @@ sealed interface HomeEvent {
     data class ShowYear(val months: List<YearMonth>) : HomeEvent
     data class SelectTerm(val periodId: Int) : HomeEvent
     data class MarkGradesRead(val ids: Collection<Int>) : HomeEvent
+    data class MarkUpdatesRead(val keys: Collection<String>) : HomeEvent
+    data class MarkAllRead(val updates: DiaryUpdates) : HomeEvent
     /** For [accountId], the account the crop page was opened for. [frame] is the circle chosen there; null keeps the centre. */
     data class ChoosePicture(val accountId: String, val uri: Uri, val frame: CropFrame? = null) : HomeEvent
     data object RemovePicture : HomeEvent
@@ -138,12 +144,12 @@ class HomeViewModel(private val container: AppContainer, private val repository:
         }
     }
 
-    private val live = combine(repository.isSyncing, repository.readGrades, ::Pair)
+    private val live = combine(repository.isSyncing, repository.readGrades, repository.readUpdates, ::Triple)
 
     private val months = MonthLoader(viewModelScope, Dispatchers.Main.immediate, repository::ensureMonth)
 
     private val currentState =
-        combine(rows, live, now, months.loads, termRows) { rows, (isSyncing, read), now, loads, term ->
+        combine(rows, live, now, months.loads, termRows) { rows, (isSyncing, read, reviewed), now, loads, term ->
             rows.account?.let { account ->
                 val date = now.toLocalDate()
                 val timetable = timetableUiState(
@@ -159,10 +165,34 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 )
                 val yearTerms = termsOfYear(rows.terms, timetable.range)
                 val yearTermIds = yearTerms.map { it.id }.toSet()
+                val today = todayUiState(
+                    rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff,
+                    rows.lucky, now, read, account.pupilNumber, reviewed,
+                )
+                val recent = date.minusDays(6)..date
+                val newTests = rows.exams.filter {
+                    it.deadline >= date && (it.modifiedAt ?: it.createdAt)?.let { day -> day in recent } == true && it.reviewKey() !in reviewed
+                }
+                val newLessons = upcomingChanges(rows.lessons.filter { it.status != LessonStatus.Planned }, now)
+                    .filter { it.reviewKey() !in reviewed }
+                val newBehaviour = term.behaviour.filter { it.createdAt?.let { day -> day in recent } == true && it.reviewKey() !in reviewed }
+                val newSchoolInfo = rows.schoolInfo.filter {
+                    val changed = it.modifiedAt?.let { time -> LocalDate.ofInstant(time, container.clock.zone) } ?: it.date
+                    changed?.let { it in recent } == true && it.reviewKey() !in reviewed
+                }
+                val updates = DiaryUpdates(
+                    tests = newTests.map { it.reviewKey() }.toSet(),
+                    timetable = newLessons.map { it.reviewKey() }.toSet(),
+                    attendance = today.attendance.map { it.reviewKey() }.toSet(),
+                    behaviour = newBehaviour.map { it.reviewKey() }.toSet(),
+                    schoolInfo = newSchoolInfo.map { it.reviewKey() }.toSet(),
+                    grades = rows.allGrades.filter { it.periodId in yearTermIds && it.isUnread(read, date) }.map { it.id }.toSet(),
+                )
+                val testDates = newTests.map { it.deadline }.toSet()
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing, hasSchoolInfo = rows.schoolInfo.isNotEmpty()),
                     term = rows.term,
-                    today = todayUiState(rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff, rows.lucky, now, read, account.pupilNumber),
+                    today = today.copy(unreadTests = updates.tests, unreadChanges = updates.timetable),
                     grades = gradesUiState(
                         grades = term.grades,
                         terms = yearTerms,
@@ -173,8 +203,8 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                         lessons = rows.lessons,
                         read = read,
                         today = date,
-                    ),
-                    timetable = timetable,
+                    ).copy(unreadBehaviour = updates.behaviour),
+                    timetable = timetable.copy(marks = timetable.marks.withUnread(testDates + newLessons.map { it.date })),
                     attendance = attendanceUiState(
                         rows = rows.attendance,
                         lessons = rows.lessons,
@@ -191,9 +221,10 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                             range = timetable.range,
                             loaded = loads.loaded,
                         ),
-                    ),
-                    tests = testsUiState(rows.exams, timetable.marks, timetable.range, date),
+                    ).let { it.copy(marks = it.marks.withUnread(today.attendance.map { row -> row.date }.toSet())) },
+                    tests = testsUiState(rows.exams, timetable.marks.withUnread(testDates), timetable.range, date),
                     schoolInfo = rows.schoolInfo,
+                    updates = updates,
                 )
             }
         }
@@ -222,7 +253,9 @@ class HomeViewModel(private val container: AppContainer, private val repository:
     // Built off the main thread: every month that loads rebuilds all five tabs, and on the main thread that
     // landed in the middle of the calendar's slide as a frozen frame.
     private val accountsAware = combine(currentState, container.accounts.accounts, container.accounts.activeAccountId) { state, stored, activeId ->
-        state?.copy(shell = state.shell.withAccounts(stored, activeId))
+        val current = container.accounts.activeAccount
+        state?.takeIf { current.repository === repository && current.id == activeId }
+            ?.copy(shell = state.shell.withAccounts(stored, activeId))
     }.flowOn(Dispatchers.Default)
 
     /** Null only before the first read from Room, just after signing out, or once another account is active. */
@@ -265,6 +298,10 @@ class HomeViewModel(private val container: AppContainer, private val repository:
             is HomeEvent.ShowYear -> months.showAll(event.months)
             is HomeEvent.SelectTerm -> selectedTermId.value = event.periodId
             is HomeEvent.MarkGradesRead -> viewModelScope.launch { repository.markGradesRead(event.ids) }
+            is HomeEvent.MarkUpdatesRead -> viewModelScope.launch { repository.markUpdatesRead(event.keys) }
+            is HomeEvent.MarkAllRead -> viewModelScope.launch {
+                repository.markDiaryRead(event.updates.grades, event.updates.keys)
+            }
             is HomeEvent.ChoosePicture -> choosePicture(event.accountId, event.uri, event.frame)
             HomeEvent.RemovePicture -> removePicture()
         }

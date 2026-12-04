@@ -57,7 +57,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .build()
         helper.closeWhenFinished(database)
 
@@ -251,6 +251,21 @@ class MigrationTest {
             database.query("SELECT `key`, snapshot FROM notified WHERE domain = 'Grades'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("42", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+        }
+    }
+
+    @Test
+    fun existingAttendanceSurvivesWithoutALateArrivalDate() {
+        helper.createDatabase(NAME, 7).use {
+            it.execSQL("INSERT INTO attendance (id, date, status) VALUES (42, '2026-11-25', 'Late')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 8, true, MIGRATION_7_8).use { database ->
+            database.query("SELECT status, observedChangeOn FROM attendance WHERE id = 42").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Late", cursor.getString(0))
                 assertTrue(cursor.isNull(1))
             }
         }

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
@@ -65,6 +66,8 @@ fun AttendanceScreen(
     onMonthShown: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
     onYearShown: (List<YearMonth>) -> Unit = {},
+    unread: Set<String> = emptySet(),
+    onReview: (String) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
@@ -113,9 +116,11 @@ fun AttendanceScreen(
                                     item {
                                         RowGroup {
                                             page.rows.forEachIndexed { index, row ->
-                                                AttendanceRow(row, index, page.rows.size) { anchor ->
+                                                val key = row.reviewKey()
+                                                AttendanceRow(row, index, page.rows.size, key in unread) { anchor ->
                                                     val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
                                                     open = OpenLesson(details, anchor)
+                                                    if (key in unread) onReview(key)
                                                 }
                                             }
                                         }
@@ -163,13 +168,14 @@ private fun Legend(statuses: List<AttendanceStatus>, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, onOpen: (Rect) -> Unit) {
+private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread: Boolean, onOpen: (Rect) -> Unit) {
     val style = attendanceStyle(row.status)
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val time = lessonTime(row.startTime, row.endTime)
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
+        unread = unread,
         title = row.subjectName.orEmpty(),
         subtitle = when {
             row.position != null && time != null -> stringResource(R.string.lesson_number_time, row.position!!, time)

@@ -162,6 +162,7 @@ data class AttendanceEntity(
     val startTime: LocalTime? = null,
     val endTime: LocalTime? = null,
     val groupName: String? = null,
+    val observedChangeOn: LocalDate? = null,
 )
 
 /** A subject's result for a term, joined from VULCAN's summary and average endpoints. */

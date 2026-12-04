@@ -32,6 +32,27 @@ class SettingsRepositoryTest {
     private val repository = SettingsRepository(dataStore)
 
     @Test
+    fun `mark all read toolbar preference survives reload`() = runBlocking {
+        assertFalse(repository.settings.first().markAllReadInToolbar)
+        repository.update { it.copy(markAllReadInToolbar = true) }
+        assertTrue(SettingsRepository(dataStore).settings.first().markAllReadInToolbar)
+    }
+
+    @Test
+    fun `existing settings are inherited and editing one account leaves the other alone`() = runBlocking {
+        repository.update { it.copy(notifications = it.notifications.copy(enabled = true, grades = false)) }
+        repository.updateAccountNotifications("first") { it.copy(enabled = false, grades = true) }
+        repository.update { it.copy(notifications = it.notifications.copy(intervalMinutes = 15)) }
+
+        val settings = repository.settings.first()
+        assertFalse(settings.notificationsFor("first").enabled)
+        assertTrue(settings.notificationsFor("first").grades)
+        assertTrue(settings.notificationsFor("second").enabled)
+        assertFalse(settings.notificationsFor("second").grades)
+        assertEquals(15, settings.notificationsFor("first").intervalMinutes)
+    }
+
+    @Test
     fun `defaults match the spec`() = runBlocking {
         assertEquals(
             AppSettings(ThemeMode.System, wallpaperColors = true, frostedGlass = true, syncOnOpen = true),

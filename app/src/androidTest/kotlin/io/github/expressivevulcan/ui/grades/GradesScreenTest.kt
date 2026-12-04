@@ -110,7 +110,7 @@ class GradesScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(state: GradesUiState, open: String? = null) {
+    private fun show(state: GradesUiState, open: String? = null, autoReviewPreviews: Boolean = false) {
         current = state
         openKey = open
         compose.setContent {
@@ -121,6 +121,7 @@ class GradesScreenTest {
                         openSubject = openKey,
                         onOpenSubject = { openKey = it },
                         revealRequest = reveal,
+                        autoReviewPreviews = autoReviewPreviews,
                         contentPadding = PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
                         onEvent = {
                             events = events + it
@@ -185,6 +186,15 @@ class GradesScreenTest {
 
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zadanie 1").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Zadanie 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun readingThePreviewMarksItsGradesWithoutOpeningTheSubject() {
+        allGrades = listOf(dated(1, "Fizyka"), dated(2, "Fizyka"))
+        show(withRead(emptySet()), autoReviewPreviews = true)
+
+        compose.waitUntil(5_000) { markedRead == setOf(1, 2) }
+        compose.onNodeWithText("Zadanie 1").assertDoesNotExist()
     }
 
     @Test

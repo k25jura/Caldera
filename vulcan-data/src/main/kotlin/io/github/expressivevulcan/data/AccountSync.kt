@@ -108,7 +108,10 @@ internal class AccountSync(
         syncDomain(SyncDomain.Attendance) {
             val from = attendanceStart(currentPeriod, today)
             val rows = remote.attendance(account, from, today).toAttendanceEntities()
-            attendanceDao.replaceBetween(from, today, rows)
+            attendanceDao.replaceBetween(
+                from, today, rows, observedOn = today,
+                markNewRows = syncStatusDao.get(SyncDomain.Attendance)?.lastSuccessAt != null,
+            )
         }
         syncTerms(
             SyncDomain.AttendanceStats,
@@ -152,7 +155,12 @@ internal class AccountSync(
             retrying { lessonDao.replaceBetween(first, last, lessons(account, first, last)) }
         }
         keepingCacheOnFailure {
-            retrying { attendanceDao.replaceBetween(first, last, remote.attendance(account, first, last).toAttendanceEntities()) }
+            retrying {
+                attendanceDao.replaceBetween(
+                    first, last, remote.attendance(account, first, last).toAttendanceEntities(),
+                    observedOn = LocalDate.now(clock),
+                )
+            }
         }
         return lessonsLoaded
     }

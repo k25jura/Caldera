@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val updateRepository = providers.gradleProperty("calderaReleaseRepository").orElse("k25jura/Caldera").get()
+require(updateRepository.matches(Regex("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"))) {
+    "calderaReleaseRepository must be a GitHub owner/repository"
+}
+
 android {
     namespace = "io.github.expressivevulcan"
     compileSdk = 37
@@ -12,8 +17,9 @@ android {
         applicationId = "io.github.expressivevulcan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 102
+        versionName = "1.0.2"
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,6 +55,16 @@ android {
 
 composeCompiler {
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
+// Lets the connected-device suite make a same-package, same-signer update fixture.
+if (providers.gradleProperty("calderaQaNext").orNull == "true") {
+    androidComponents.onVariants(androidComponents.selector().withBuildType("qa")) { variant ->
+        variant.outputs.forEach {
+            it.versionCode.set(103)
+            it.versionName.set("1.0.3")
+        }
+    }
 }
 
 kotlin {

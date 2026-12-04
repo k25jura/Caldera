@@ -177,6 +177,12 @@
     <string name="notify_lesson">lesson %1$d</string>
     <!-- Under a notification's list, how many changes it leaves out -->
     <string name="notify_more">+%1$d more</string>
+    <string name="notify_folded_more">%1$s · +%2$d more</string>
+    <string name="unread_update">Unread update</string>
+    <string name="mark_as_read">Mark as read</string>
+    <string name="settings_toolbar_read">Mark all as read in the toolbar</string>
+    <string name="settings_toolbar_read_desc">Replaces the refresh button. Pull down to refresh.</string>
+    <string name="account_switched">Switched to %1$s</string>
     <string name="notify_summary">New in the diary</string>
 
     <string name="about_title">About</string>

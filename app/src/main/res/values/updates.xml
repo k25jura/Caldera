@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Updates</string>
+    <string name="update_alerts">App update notifications</string>
+    <string name="update_available">Caldera update available</string>
+    <string name="update_version_label">Caldera %1$s is available</string>
+    <string name="update_view">View update</string>
+    <string name="update_later">Later</string>
+    <string name="update_installed">Installed version %1$s</string>
+    <string name="update_last_checked">Last checked %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_percent">Downloading · %1$d%%</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_verifying">Verifying the update…</string>
+    <string name="update_ready">Ready to install</string>
+    <string name="update_check_failed">Couldn’t check for updates</string>
+    <string name="update_download_failed">Download interrupted</string>
+    <string name="update_invalid">This update couldn’t be verified</string>
+    <string name="update_install_unavailable">Couldn’t open the Android installer</string>
+    <string name="update_up_to_date">Caldera is up to date</string>
+    <string name="update_not_checked">Ready to check for updates</string>
+    <string name="update_install">Install update</string>
+    <string name="update_download">Download update</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_notes">What’s new</string>
+</resources>

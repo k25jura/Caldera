@@ -47,6 +47,7 @@ internal class CheckRun(
     private val settings: suspend () -> NotificationSettings,
     private val targets: suspend () -> List<CheckTarget>,
     private val post: (StoredAccount, Changes, Boolean) -> Unit,
+    private val accountSettings: (suspend (String) -> NotificationSettings)? = null,
 ) {
 
     suspend fun run(): CheckResult {
@@ -59,12 +60,13 @@ internal class CheckRun(
     }
 
     private suspend fun check(target: CheckTarget, showPupil: Boolean): SyncOutcome = try {
-        val outcome = target.sync()
+        val outcome = if (accountSettings?.invoke(target.account.id)?.enabled == false) {
+            target.collect(emptySet())
+            SyncOutcome.Skipped
+        } else target.sync()
         if (outcome != SyncOutcome.Skipped) {
-            // Read after the sync, which can take minutes, so a switch turned off meanwhile counts.
-            // After a dropped sync this waits for the running one, whose results are as good as ours.
-            val current = settings()
-            // Leave changes pending if this sync finished after quiet hours began.
+            // Read again because the account's switches or quiet hours may change during sync.
+            val current = accountSettings?.invoke(target.account.id) ?: settings()
             if (!current.isQuiet(time())) {
                 target.collect(current.enabledKinds()).forEach { post(target.account, it, showPupil) }
             }
@@ -122,9 +124,13 @@ class CheckWorker internal constructor(
         val notifier = Notifier(applicationContext)
         return CheckRun(
             time = { LocalTime.now(container.clock) },
-            settings = { container.settings.settings.first().notifications },
+            settings = {
+                val settings = container.settings.settings.first()
+                settings.notifications.copy(enabled = container.accounts.accounts.first().any { settings.notificationsFor(it.id).enabled })
+            },
             targets = container::checkTargets,
             post = notifier::post,
+            accountSettings = { id -> container.settings.settings.first().notificationsFor(id) },
         )
     }
 }
