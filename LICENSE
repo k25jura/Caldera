@@ -1,0 +1,16 @@
+Copyright © 2026 Yurii Krasivskyi. All rights reserved.
+
+You may build and run the unmodified source for personal use, and install and
+use unmodified APKs obtained from the official GitHub Releases page. GitHub's
+Terms of Service apply to viewing and forking the repository on GitHub.
+
+Except as expressly permitted above, by applicable law, or with written
+permission from the copyright holder, no permission is granted to use, modify,
+or redistribute Caldera source code, unofficial builds, or project artwork.
+
+Third-party components are governed by their own license terms. See
+app/src/main/res/raw/font_license.txt for the notices included with the app.
+The upstream signing test fixture has a separate notice in
+vulcan-hebe/src/test/resources/upstream-signer-LICENSE.txt.
+
+Caldera is provided as is, without warranties, to the extent permitted by law.

@@ -194,6 +194,7 @@
     <string name="about_qr_privacy">QR scanning privacy</string>
     <string name="about_qr_privacy_detail">QR codes are scanned on your device. Google ML Kit may send usage and performance metrics to Google.</string>
     <string name="about_licences">Third-party licences</string>
+    <string name="about_copyright" translatable="false">© 2026 Yurii Krasivskyi</string>
 
     <string name="grades_empty">No grades this term yet.</string>
     <string name="grades_calculated">Calculated average</string>

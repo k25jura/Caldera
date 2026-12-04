@@ -5,6 +5,7 @@ plugins {
 }
 
 val updateRepository = providers.gradleProperty("calderaReleaseRepository").orElse("k25jura/Caldera").get()
+val releaseVersionCode = 103
 require(updateRepository.matches(Regex("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"))) {
     "calderaReleaseRepository must be a GitHub owner/repository"
 }
@@ -17,8 +18,8 @@ android {
         applicationId = "io.github.expressivevulcan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 102
-        versionName = "1.0.2"
+        versionCode = releaseVersionCode
+        versionName = "1.0.2.1"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,7 +62,7 @@ composeCompiler {
 if (providers.gradleProperty("calderaQaNext").orNull == "true") {
     androidComponents.onVariants(androidComponents.selector().withBuildType("qa")) { variant ->
         variant.outputs.forEach {
-            it.versionCode.set(103)
+            it.versionCode.set(releaseVersionCode + 1)
             it.versionName.set("1.0.3")
         }
     }

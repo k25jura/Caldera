@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,7 +94,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         position = RowPosition.Middle,
                         title = stringResource(R.string.about_report_issue),
                         leading = { RowIcon(R.drawable.ic_help) },
-                        onClick = { links.openUri("$PROJECT_URL/issues") },
+                        onClick = { links.openUri("$PROJECT_URL/issues/new/choose") },
                     )
                     GroupRow(
                         position = RowPosition.Last,
@@ -99,6 +102,30 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         subtitle = stringResource(R.string.about_qr_privacy_detail),
                         leading = { RowIcon(R.drawable.ic_smartphone) },
                         onClick = { links.openUri("https://developers.google.com/ml-kit/terms") },
+                    )
+                }
+            }
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
+                ) {
+                    val creatorLogo = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+                        R.drawable.creator_logo_light
+                    } else {
+                        R.drawable.creator_logo_dark
+                    }
+                    Image(
+                        painter = painterResource(creatorLogo),
+                        contentDescription = null,
+                        modifier = Modifier.width(120.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.about_copyright),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
