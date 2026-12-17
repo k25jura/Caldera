@@ -196,9 +196,6 @@ private fun SubjectList(
             openSubject == BEHAVIOUR_KEY -> if (state.behaviour != null) state.subjects.size else -1
             else -> state.subjects.indexOfFirst { it.name == openSubject }
         }
-        // The ids shown with a dot while the subject is open, though the state reports them read by then.
-        // It lives as long as the subject stays open, so a rotation or another tab does not drop them.
-        var held by rememberSaveable(openSubject) { mutableStateOf(emptyList<Int>()) }
         var scrolledTo by rememberSaveable { mutableStateOf<String?>(null) }
         var revealSeen by rememberSaveable { mutableIntStateOf(revealRequest) }
         // Waits for the row to exist, because Today can ask for a subject before the term's grades have loaded.
@@ -226,8 +223,6 @@ private fun SubjectList(
                     subject = subject,
                     position = subjectPosition(index, state.subjects.size, openIndex),
                     open = openSubject == subject.name,
-                    held = held.toSet(),
-                    onHold = { held = (held + it).distinct() },
                     onToggle = { toggle(subject.name) },
                     onEvent = onEvent,
                     reviewPreview = autoReviewPreviews && subject.name in visibleSubjects,
@@ -330,18 +325,13 @@ private fun SubjectItem(
     subject: SubjectGrades,
     position: RowPosition,
     open: Boolean,
-    held: Set<Int>,
-    onHold: (Set<Int>) -> Unit,
     onToggle: () -> Unit,
     onEvent: (HomeEvent) -> Unit,
     reviewPreview: Boolean,
 ) {
-    // Opening marks these read and the state then stops reporting them, so the dots hold until it closes.
-    // Grades that arrive while it stays open, as on a term switch, are marked and held the same way.
-    val unread = if (open) held + subject.unread else subject.unread
+    val unread = subject.unread
     LaunchedEffect(open, subject.name, subject.unread) {
         if (open && subject.unread.isNotEmpty()) {
-            onHold(subject.unread)
             onEvent(HomeEvent.MarkGradesRead(subject.unread))
         }
     }
@@ -446,11 +436,12 @@ private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modif
         val more = if (hidden > 0) subcompose("count") { MoreCount(hidden) }.first().measure(free) else null
 
         val shown = chips.take(count) + listOfNotNull(more)
+        val height = shown.maxOf { it.height }
         val width = shown.sumOf { it.width } + gap * (shown.size - 1)
-        layout(width.coerceAtMost(constraints.maxWidth), shown.maxOf { it.height }) {
+        layout(width.coerceAtMost(constraints.maxWidth), height) {
             var x = 0
             shown.forEach { chip ->
-                chip.placeRelative(x, 0)
+                chip.placeRelative(x, (height - chip.height) / 2)
                 x += chip.width + gap
             }
         }

@@ -35,6 +35,9 @@ import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import io.github.expressivevulcan.data.db.JournalEntry
+import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.hebe.MailAddress
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
@@ -290,6 +293,91 @@ class VulcanRepositoryTest {
         repository.sync()
 
         assertEquals(listOf(400), gradeIds())
+    }
+
+    @Test
+    fun readMarksDoNotWaitForNetworkSync() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            entered.complete(Unit)
+            gate.await()
+            emptyList()
+        }
+        paired()
+        val sync = async { repository.sync() }
+        entered.await()
+        try {
+            kotlinx.coroutines.withTimeout(3_000) {
+                repository.markDiaryRead(setOf(7), setOf("lesson"))
+                assertEquals(setOf(7), repository.readGrades.first())
+                assertEquals(setOf("lesson"), repository.readUpdates.first())
+            }
+        } finally {
+            gate.complete(Unit)
+        }
+        sync.await()
+    }
+
+    @Test
+    fun onlyAGuardianCanRequestAnUnexcusedLessonOnce() = runBlocking {
+        remote.attendanceAnswer = { _, _ -> listOf(presence(123).copy(lessonClassId = 987)) }
+        val attempts = mutableListOf<Pair<Int, String>>()
+        remote.justifyAnswer = { id, reason -> attempts.add(id to reason) }
+        remote.account = remote.account.copy(login = io.github.expressivevulcan.hebe.Login(5, "Uczen"))
+        paired()
+        repository.sync()
+        val row = repository.attendance.first().single()
+        assertTrue(runCatching { repository.journal.justify(row, "Reason") }.isFailure)
+        assertTrue(attempts.isEmpty())
+        remote.account = remote.account.copy(login = io.github.expressivevulcan.hebe.Login(6, "Opiekun"))
+        paired()
+        repository.sync()
+        repository.journal.justify(row, "Reason")
+        assertTrue(runCatching { repository.journal.justify(row, "Reason") }.isFailure)
+        assertEquals(listOf(987 to "Reason"), attempts)
+        assertEquals(row, repository.attendance.first().single())
+    }
+
+    @Test
+    fun failedMailRefreshAndSendKeepInboxAndDraft() = runBlocking {
+        val address = MailAddress("own", "Jan")
+        val sender = MailAddress("teacher", "Anna Nowak")
+        remote.account = remote.account.copy(mailbox = address)
+        remote.inbox = { listOf(io.github.expressivevulcan.hebe.RemoteMail("1", "key", sender = sender, subject = "Test")) }
+        paired()
+        repository.sync()
+        val inbox = repository.journal.entries(Shelf.Inbox)
+        assertTrue(inbox.first().single().unread)
+        val draft = JournalEntry(Shelf.Drafts, "local", "Test", "Answer", people = listOf(sender))
+        repository.journal.saveDraft(draft)
+        remote.inbox = { throw SocketTimeoutException() }
+        remote.sendAnswer = { throw SocketTimeoutException() }
+        repository.sync()
+        assertEquals("key", inbox.first().single().id)
+        assertTrue(runCatching { repository.journal.send(draft) }.isFailure)
+        assertEquals("Answer", repository.journal.entries(Shelf.Drafts).first().single().body)
+        assertTrue(repository.journal.entries(Shelf.Sent).first().isEmpty())
+    }
+
+    @Test
+    fun draftsAndPrivateFlagsSurviveRefreshAndClearOnSignOut() = runBlocking {
+        repository.loadSampleData()
+        val journal = repository.journal
+        val draft = JournalEntry(Shelf.Drafts, "local", "Test", "First\nSecond",
+            people = listOf(MailAddress("teacher", "Anna Nowak")))
+        journal.saveDraft(draft)
+        journal.flag("done:1", true)
+        journal.refresh(Shelf.Inbox)
+        val saved = journal.entries(Shelf.Drafts).first().single()
+        assertEquals(draft.people, saved.people)
+        assertEquals(draft.body, saved.body)
+        journal.send(saved)
+        assertTrue(journal.entries(Shelf.Drafts).first().isEmpty())
+        assertEquals("Test", journal.entries(Shelf.Sent).first().single().title)
+        repository.signOut()
+        assertTrue(journal.entries(Shelf.Sent).first().isEmpty())
+        assertTrue(journal.flags.first().isEmpty())
     }
 
     @Test

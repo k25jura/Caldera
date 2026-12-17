@@ -184,7 +184,7 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.update_installed, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                         if (state.lastChecked > 0) {
-                            val locale = context.resources.configuration.locales[0]
+                            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                             val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
                                 .format(Date(state.lastChecked))
                             Text(

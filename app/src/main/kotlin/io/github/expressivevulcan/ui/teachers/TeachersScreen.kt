@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -89,7 +90,7 @@ private const val ListTraversal = 1f
  * soon as it moves up, and it stays while the list is at its top, while it holds a query or has focus.
  */
 @Composable
-fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier = Modifier, onMail: ((String) -> Unit)? = null) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(lists, query) { lists?.search(query) }
     val listState = rememberLazyListState()
@@ -147,8 +148,8 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
                     )
                 }
             }
-            section(R.string.teachers_yours, "yours", shown.yours)
-            section(R.string.teachers_everyone, "others", shown.others)
+            section(R.string.teachers_yours, "yours", shown.yours, onMail)
+            section(R.string.teachers_everyone, "others", shown.others, onMail)
         }
         if (shown != null) {
             val visible = atTop || !scrolledAway || query.isNotEmpty() || focused
@@ -203,17 +204,17 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, hazeState:
     }
 }
 
-private fun LazyListScope.section(title: Int, prefix: String, rows: List<TeacherRow>) {
+private fun LazyListScope.section(title: Int, prefix: String, rows: List<TeacherRow>, onMail: ((String) -> Unit)?) {
     if (rows.isEmpty()) return
     item(key = "$prefix-label") { SectionLabel(stringResource(title), Modifier.padding(top = RowGap)) }
     // Each row is its own item, so a long staff list is composed only as it scrolls into view.
     itemsIndexed(rows, key = { _, teacher -> "$prefix:${teacher.name}" }) { index, teacher ->
-        TeacherItem(teacher, rowPosition(index, rows.size))
+        TeacherItem(teacher, rowPosition(index, rows.size), onMail)
     }
 }
 
 @Composable
-private fun TeacherItem(teacher: TeacherRow, position: RowPosition) {
+private fun TeacherItem(teacher: TeacherRow, position: RowPosition, onMail: ((String) -> Unit)?) {
     GroupRow(
         position = position,
         onClick = null,
@@ -221,6 +222,12 @@ private fun TeacherItem(teacher: TeacherRow, position: RowPosition) {
         subtitle = teacher.subjects.joinToString(", ").ifEmpty { teacher.role },
         // The name beside it says who it is, so the initials would only be read out twice.
         leading = { AccountAvatar(initialsOf(teacher.name), null, 40.dp, Modifier.clearAndSetSemantics {}) },
+        trailing = if (onMail == null) null else ({
+            IconButton({ onMail(teacher.name) }) {
+                Icon(painterResource(R.drawable.ic_mail), stringResource(R.string.journal_mail_teacher, teacher.name),
+                    tint = MaterialTheme.colorScheme.primary)
+            }
+        }),
         indicator = RowIndicator.None,
     )
 }

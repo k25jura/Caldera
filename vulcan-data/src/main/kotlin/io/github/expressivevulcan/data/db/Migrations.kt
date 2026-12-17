@@ -92,3 +92,21 @@ internal val MIGRATION_7_8 = object : Migration(7, 8) {
 private val STATEMENTS_4_5 = listOf(
     "CREATE TABLE IF NOT EXISTS `teacher` (`id` INTEGER NOT NULL, `name` TEXT, `surname` TEXT, `displayName` TEXT, `description` TEXT, PRIMARY KEY(`id`))",
 )
+
+internal val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE account ADD COLUMN boxKey TEXT")
+        db.execSQL("ALTER TABLE account ADD COLUMN boxName TEXT")
+        db.execSQL("ALTER TABLE account ADD COLUMN pupilLoginId INTEGER")
+        db.execSQL("ALTER TABLE account ADD COLUMN questionnaireRoot TEXT")
+        db.execSQL("ALTER TABLE attendance ADD COLUMN lessonClassId INTEGER")
+        db.execSQL("ALTER TABLE attendance ADD COLUMN justificationStatus INTEGER")
+        db.execSQL("ALTER TABLE behaviour_grade ADD COLUMN positive INTEGER")
+        db.execSQL("CREATE TABLE journal_flag (name TEXT NOT NULL PRIMARY KEY)")
+        db.execSQL("""CREATE TABLE journal (
+            shelf TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+            date TEXT, time TEXT NOT NULL, detail TEXT NOT NULL, people TEXT NOT NULL, thread TEXT,
+            attachments TEXT NOT NULL, unread INTEGER NOT NULL, withdrawn INTEGER NOT NULL,
+            answerRequired INTEGER NOT NULL, PRIMARY KEY(shelf, id))""")
+    }
+}

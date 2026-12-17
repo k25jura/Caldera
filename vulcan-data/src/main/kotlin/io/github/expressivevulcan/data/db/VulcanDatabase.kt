@@ -44,6 +44,8 @@ internal class Converters {
 
 @Database(
     entities = [
+        JournalEntry::class,
+        JournalFlag::class,
         AccountEntity::class,
         PeriodEntity::class,
         GradeEntity::class,
@@ -61,11 +63,12 @@ internal class Converters {
         TeacherEntity::class,
         NotifiedEntity::class,
     ],
-    version = 8,
+    version = 9,
 )
-@TypeConverters(Converters::class)
+@TypeConverters(Converters::class, JournalConverters::class)
 abstract class VulcanDatabase : RoomDatabase() {
 
+    abstract fun journalDao(): JournalDao
     abstract fun accountDao(): AccountDao
     abstract fun gradeDao(): GradeDao
     abstract fun lessonDao(): LessonDao
@@ -85,7 +88,7 @@ abstract class VulcanDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context, name: String = "vulcan.db"): VulcanDatabase =
             Room.databaseBuilder(context, VulcanDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
     }
 }

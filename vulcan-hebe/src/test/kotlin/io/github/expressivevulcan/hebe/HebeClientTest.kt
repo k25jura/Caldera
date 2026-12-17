@@ -3,6 +3,7 @@ package io.github.expressivevulcan.hebe
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
@@ -335,6 +336,71 @@ class HebeClientTest {
             kotlinx.coroutines.runBlocking { client.gradesRawJson(account.copy(periods = emptyList())) }
         }
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `mail uses the supplied mailbox and preserves reply addressing`() = runTest {
+        val pupil = accountOnServer().copy(mailbox = MailAddress("own", "Jan"))
+        server.enqueue(MockResponse.Builder().body("""{"Status":{"Code":0},"Envelope":[{
+            "Id":"abc","GlobalKey":"m1","ThreadKey":"t","Sender":{"Name":"Anna","GlobalKey":"staff"},
+            "Subject":"Trip","Content":"Monday","SentAt":"2026-10-10 12:31:00","ReadAt":null,
+            "Receiver":null,"Attachments":[{"Name":"Map","Link":"https://example.org/map"}]
+        }]}""").build())
+        val letter = client.messages(pupil, MailFolder.Inbox).single()
+        val fetch = server.takeRequest()
+        assertTrue(fetch.target.contains("/mobile/messages/received/byBox?box=own&pupilId=777"))
+        assertEquals("Map", letter.attachments.single().name)
+        assertEquals("12:31", letter.sent?.toLocalTime().toString())
+
+        enqueueStatus(0, "OK")
+        client.send(pupil, listOf(letter.sender), "Re: Trip", "Thanks!", letter.thread)
+        val sent = server.takeRequest()
+        assertEquals("POST", sent.method)
+        assertEquals("/powiat/000123/api/mobile/messages", sent.target)
+        assertEquals("777", sent.headers["vHint"])
+        assertTrue(!sent.headers["Signature"].isNullOrBlank())
+        val body = Json.parseToJsonElement(sent.body!!.utf8()).jsonObject.getValue("Envelope").jsonObject
+        assertEquals("own", body.getValue("Sender").jsonObject.getValue("GlobalKey").jsonPrimitive.content)
+        assertEquals("staff", body.getValue("Receiver").jsonArray.single().jsonObject.getValue("GlobalKey").jsonPrimitive.content)
+        assertEquals("t", body.getValue("ThreadKey").jsonPrimitive.content)
+        enqueueStatus(0, "OK")
+        client.markMessageRead(pupil, letter.key)
+        assertTrue(server.takeRequest().target.endsWith("/mobile/messages/status"))
+    }
+
+    @Test
+    fun `justifications require a guardian and use the lesson class and pupil login`() = runTest {
+        val pupil = accountOnServer().copy(pupil = Pupil(777, loginId = 92))
+        assertTrue(runCatching { client.justify(pupil, 5, "Reason") }.isFailure)
+        assertTrue(runCatching { client.justify(pupil.copy(login = Login(92, "Uczen")), 5, "Reason") }.isFailure)
+        assertEquals(0, server.requestCount)
+        enqueueStatus(0, "OK")
+        client.justify(pupil.copy(login = Login(10, "Opiekun")), 5, "Reason")
+        val request = server.takeRequest()
+        assertTrue(request.target.endsWith("/mobile/presence/justification/lesson"))
+        val body = Json.parseToJsonElement(request.body!!.utf8()).jsonObject.getValue("Envelope").jsonObject
+        assertEquals(5, body.getValue("LessonClassId").jsonPrimitive.int)
+        assertEquals(92, body.getValue("LoginId").jsonPrimitive.int)
+        assertEquals(777, body.getValue("PupilId").jsonPrimitive.int)
+    }
+
+    @Test
+    fun `bulletins request each school service using its own date parameters`() = runTest {
+        val date = java.time.LocalDate.of(2026, 9, 1)
+        for (kind in Bulletin.entries) {
+            server.enqueue(MockResponse.Builder().body("""{"Status":{"Code":0},"Envelope":[{
+                "Id":7,"DeadlineAt":"2026-09-11","Subject":{"Name":"Physics","Id":2},"Content":"Motion"
+            }]}""").build())
+            val row = client.bulletins(accountOnServer(), kind, date, date.plusDays(14)).single()
+            assertEquals(date.plusDays(10), row.deadline)
+            val target = server.takeRequest().target
+            assertTrue(target.contains("/mobile/${kind.path}?pupilId=777"))
+            when (kind) {
+                Bulletin.Announcements -> assertTrue(target.contains("view=6"))
+                Bulletin.Meetings -> assertTrue(target.contains("from=$date"))
+                else -> assertTrue(target.contains("dateFrom=$date&dateTo=2026-09-15"))
+            }
+        }
     }
 
     private fun accountOnServer() = account.copy(

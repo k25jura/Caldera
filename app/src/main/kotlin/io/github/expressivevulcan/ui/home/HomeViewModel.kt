@@ -91,6 +91,8 @@ sealed interface HomeEvent {
 
 class HomeViewModel(private val container: AppContainer, private val repository: VulcanRepository) : ViewModel() {
 
+    internal val journal = io.github.expressivevulcan.ui.journal.JournalController(repository.journal, viewModelScope)
+
     // False from the moment a switch or sign-out leaves this account. This ViewModel stays in the
     // store after that, so a read on a closed repository must not outlive the account being current.
     private val isCurrent = container.accounts.activeRepository.map { it === repository }.distinctUntilChanged()
@@ -177,7 +179,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                     .filter { it.reviewKey() !in reviewed }
                 val newBehaviour = term.behaviour.filter { it.createdAt?.let { day -> day in recent } == true && it.reviewKey() !in reviewed }
                 val newSchoolInfo = rows.schoolInfo.filter {
-                    val changed = it.modifiedAt?.let { time -> LocalDate.ofInstant(time, container.clock.zone) } ?: it.date
+                    val changed = it.modifiedAt?.let { time -> time.atZone(container.clock.zone).toLocalDate() } ?: it.date
                     changed?.let { it in recent } == true && it.reviewKey() !in reviewed
                 }
                 val updates = DiaryUpdates(
@@ -204,7 +206,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                         read = read,
                         today = date,
                     ).copy(unreadBehaviour = updates.behaviour),
-                    timetable = timetable.copy(marks = timetable.marks.withUnread(testDates + newLessons.map { it.date })),
+                    timetable = timetable.copy(marks = timetable.marks.withUnread(newLessons.map { it.date }.toSet())),
                     attendance = attendanceUiState(
                         rows = rows.attendance,
                         lessons = rows.lessons,

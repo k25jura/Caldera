@@ -16,6 +16,11 @@ import io.github.expressivevulcan.data.VulcanRepository
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.Bulletin
+import io.github.expressivevulcan.hebe.MailAddress
+import io.github.expressivevulcan.hebe.MailFolder
+import io.github.expressivevulcan.hebe.RemoteBulletin
+import io.github.expressivevulcan.hebe.RemoteMail
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.HebeApiException
 import io.github.expressivevulcan.hebe.Journal
@@ -101,6 +106,12 @@ class CheckWorkerTest {
         override suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber? = null.also { answer() }
         override suspend fun presenceMonths(account: Account, period: Period): List<RemotePresenceMonth> = emptyList<RemotePresenceMonth>().also { answer() }
         override suspend fun teachers(account: Account, period: Period): List<RemoteTeacher> = emptyList<RemoteTeacher>().also { answer() }
+        override suspend fun messages(account: Account, folder: MailFolder): List<RemoteMail> = emptyList()
+        override suspend fun contacts(account: Account): List<MailAddress> = emptyList()
+        override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin> = emptyList()
+        override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) = Unit
+        override suspend fun read(account: Account, key: String) = Unit
+        override suspend fun justify(account: Account, lesson: Int, reason: String) = Unit
         override suspend fun forgetDevice() = Unit
     }
 

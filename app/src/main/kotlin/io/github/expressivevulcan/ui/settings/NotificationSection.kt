@@ -251,7 +251,7 @@ fun LazyListScope.notificationSection(
 @Composable
 private fun QuietTimeRow(title: Int, time: LocalTime, position: RowPosition, enabled: Boolean, edit: () -> Unit) {
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
     val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
     val label = remember(time, locale, pattern) { time.format(DateTimeFormatter.ofPattern(pattern, locale)) }

@@ -83,8 +83,12 @@ fun TimetableScreen(
             ),
             onMonthShown = onMonthShown,
             visibleDay = { date ->
-                val changed = (state.changesFor(date) as? TimetablePage.Lessons)?.lessons.orEmpty()
-                ReviewWhenVisible(changed.map { it.reviewKey() }.filter { it in unread }.toSet(), autoReviewDay, onReviewDay)
+                val page = if (view == 0) state.pageFor(date) else state.changesFor(date)
+                val keys = (page as? TimetablePage.Lessons)?.lessons.orEmpty().flatMap { lesson ->
+                    listOfNotNull(lesson.reviewKey().takeIf { it in unread },
+                        state.attendanceFor(lesson)?.reviewKey()?.takeIf { it in unreadAttendance })
+                }
+                ReviewWhenVisible(keys.toSet(), autoReviewDay, onReviewDay)
             },
         ) { date, pagePadding ->
             ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->

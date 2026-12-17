@@ -44,6 +44,7 @@ internal class AccountSync(
     private val backoff: List<Long>,
     private val wait: suspend (Long) -> Unit,
     private val onAccountRefreshed: suspend (AccountEntity) -> Unit,
+    private val journal: JournalRepository,
 ) {
 
     private val accountDao = database.accountDao()
@@ -139,6 +140,10 @@ internal class AccountSync(
             syncDomain(SyncDomain.DaysOff) {
                 dayOffDao.replaceAll(remote.vacations(account, startOfYear, endOfYear).toDayOffEntities())
             }
+        }
+        // Mail is optional. A school may refuse access while the rest of the register works.
+        if (!networkDown && account.mailbox != null) {
+            keepingCacheOnFailure { journal.refresh(io.github.expressivevulcan.data.db.Shelf.Inbox) }
         }
     }
 

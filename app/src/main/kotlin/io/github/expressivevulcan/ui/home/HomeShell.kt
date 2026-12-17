@@ -112,6 +112,12 @@ fun HomeShell(
     onAddAccount: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenTeachers: () -> Unit = {},
+    onOpenMail: () -> Unit = {},
+    onHomework: () -> Unit = {},
+    onSchool: () -> Unit = {},
+    mailUnread: Int = 0,
+    onJustify: ((io.github.expressivevulcan.data.db.AttendanceEntity) -> Unit)? = null,
+    requested: Set<String> = emptySet(),
     onOpenSchoolInfo: () -> Unit = {},
     openTab: HomeTab? = null,
     openSubjectRequest: String? = null,
@@ -209,7 +215,7 @@ fun HomeShell(
                         moreOpen = true
                     },
                     hazeState = hazeState,
-                    unread = state.updates.tests.isNotEmpty() || state.updates.schoolInfo.isNotEmpty(),
+                    unread = mailUnread > 0 || state.updates.tests.isNotEmpty() || state.updates.schoolInfo.isNotEmpty(),
                 )
             }
             GlassMenu(
@@ -225,13 +231,22 @@ fun HomeShell(
                 anchor = moreAnchor,
                 onDismiss = { moreOpen = false },
                 items = buildList {
+                    add(GlassMenuItem(stringResource(R.string.journal_mail), R.drawable.ic_mail,
+                        unread = mailUnread > 0, onClick = onOpenMail))
+                    add(GlassMenuItem(stringResource(R.string.journal_homework), R.drawable.ic_edit, onClick = onHomework))
                     extraTabs.forEach { page ->
                         add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, unread = page.hasUnread(state), onClick = { selectTab(page) }))
                     }
+                    add(GlassMenuItem(stringResource(R.string.journal_school), R.drawable.ic_school, onClick = onSchool))
                     add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
                     // With no rows the page would only be empty.
                     if (state.shell.school.hasInfo) {
                         add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, unread = state.updates.schoolInfo.isNotEmpty(), onClick = onOpenSchoolInfo))
+                    }
+                    if (state.updates.keys.isNotEmpty() || state.updates.grades.isNotEmpty()) {
+                        add(GlassMenuItem.Divider)
+                        add(GlassMenuItem(stringResource(R.string.today_mark_all_read), R.drawable.ic_task_alt,
+                            onClick = { onEvent(HomeEvent.MarkAllRead(state.updates)) }))
                     }
                 },
             )
@@ -306,6 +321,9 @@ fun HomeShell(
                                 autoReviewDay = reviewVisibleItems && shown == tab,
                                 onReviewDay = { onEvent(HomeEvent.MarkUpdatesRead(it)) })
                             HomeTab.Attendance -> AttendanceScreen(state.attendance, padding, { onEvent(HomeEvent.ShowMonth(it)) },
+                                autoReviewDay = reviewVisibleItems && shown == tab,
+                                onReviewDay = { onEvent(HomeEvent.MarkUpdatesRead(it)) },
+                                onJustify = onJustify, requested = requested,
                                 onYearShown = { onEvent(HomeEvent.ShowYear(it)) }, unread = state.updates.attendance,
                                 onReview = { onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) })
                             HomeTab.Tests -> TestsScreen(state.tests, padding, { onEvent(HomeEvent.ShowMonth(it)) },

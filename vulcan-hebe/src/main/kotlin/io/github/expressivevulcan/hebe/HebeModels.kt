@@ -20,6 +20,8 @@ data class Account(
     @SerialName("ConstituentUnit") val constituentUnit: ConstituentUnit? = null,
     @SerialName("Login") val login: Login? = null,
     @SerialName("Journal") val journal: Journal? = null,
+    @SerialName("MessageBox") val mailbox: MailAddress? = null,
+    @SerialName("Links") val links: SchoolLinks? = null,
     @SerialName("EducatorsList") val educators: List<Educator> = emptyList(),
 ) {
     /** The period marked current, or the last one between terms when the server marks none. */
@@ -80,6 +82,7 @@ data class Pupil(
     @SerialName("Id") val id: Int,
     @SerialName("FirstName") val firstName: String? = null,
     @SerialName("Surname") val surname: String? = null,
+    @SerialName("LoginId") val loginId: Int? = null,
 )
 
 @Serializable

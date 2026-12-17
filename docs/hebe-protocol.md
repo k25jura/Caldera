@@ -75,6 +75,43 @@ All are `GET` on the unit's `RestURL`, with `vHint` set to the pupil id, and tak
 `constituentId` is `ConstituentUnit.Id` from the account. Holidays answer 404 without it, even with
 `unitId`, which iris does not send either.
 
+## School services and mail
+
+These paths are relative to the same signed unit API root. The school-year window comes from
+the journal, falling back to September through August. Each page replaces only its own Room
+snapshot after a successful response. Opening a page refreshes its snapshot. A register sync
+also checks the inbox for accounts with a mailbox. Failure there leaves register sync independent.
+
+| GET path | Query in addition to the paging parameters |
+|---|---|
+| `mobile/homework/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| `mobile/meetings/byPupil` | `pupilId`, `from` |
+| `mobile/announcements/byPupil` | `pupilId`, `view=6` |
+| `mobile/schedule/extra/withchanges/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| `mobile/lesson/planned/byPupil` | `pupilId`, `dateFrom`, `dateTo` |
+| `mobile/messages/{received,sent,deleted}/byBox` | `box` from `MessageBox.GlobalKey`, `pupilId` |
+| `mobile/addressbook` | Only `box`, without paging |
+
+The [iris API](https://github.com/bbrjpl1310b/iris/blob/master/iris/api/_base.py) describes the
+school services. [Dzienniczek](https://github.com/barszczmm/dzienniczek) and
+[eduVULCAN client endpoints](https://github.com/przemeklagod/eduvulcan-clone/tree/master/src/api/hebe/endpoints)
+supply additional examples for the mailbox and requests. These are community references.
+The new signed requests have been checked with MockWebServer. A school may reject them or
+disable a service. No live mail or absence submissions were made during development.
+
+- `POST mobile/messages` carries `BoxKey`, `Sender`, `Receiver`, `Subject`, `Content` and an
+  optional reply `ThreadKey`. Sender and recipients use the directory's global keys and names.
+  An ambiguous teacher name requires an explicit selection. Forwarding copies the text only.
+- Opening unread inbox mail records a local read and attempts `POST mobile/messages/status`
+  with `BoxKey`, `MessageKey` and `Status=1`. Stars, drafts and homework completion are local.
+  Incoming files open through HTTPS links. Uploads and server trash changes are unsupported.
+- `POST mobile/presence/justification/lesson` carries `Reason`, `LessonClassId`, `PupilId` and
+  `Pupil.LoginId` when supplied. Require an explicit guardian login and recheck the cached
+  absence before sending. Save a submission flag only on success. Attendance changes on sync.
+- `Links.QuestionnaireRoot` supplies an external HTTPS destination. There is no verified native
+  form API in the references. Positive notes use `mobile/note/byPupil` and share read state
+  with Grades. Nonzero points take precedence over `Positive`.
+
 ## Mobile register response details
 
 These notes describe responses observed during device testing. Available fields and capabilities vary by school.

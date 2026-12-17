@@ -57,6 +57,7 @@ import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.format.lessonTime
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import java.time.YearMonth
 
 @Composable
@@ -68,6 +69,10 @@ fun AttendanceScreen(
     onYearShown: (List<YearMonth>) -> Unit = {},
     unread: Set<String> = emptySet(),
     onReview: (String) -> Unit = {},
+    onJustify: ((AttendanceEntity) -> Unit)? = null,
+    requested: Set<String> = emptySet(),
+    autoReviewDay: Boolean = false,
+    onReviewDay: (Set<String>) -> Unit = {},
 ) {
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
@@ -107,6 +112,11 @@ fun AttendanceScreen(
                     marks = state.marks,
                     contentPadding = PaddingValues(start = start, end = end, top = belowSwitch, bottom = bottom),
                     onMonthShown = onMonthShown,
+                    visibleDay = { date ->
+                        val rows = (state.pageFor(date) as? AttendancePage.Entries)?.rows.orEmpty()
+                        ReviewWhenVisible(rows.map { it.reviewKey() }.filter { it in unread }.toSet(),
+                            autoReviewDay && view == 0, onReviewDay)
+                    },
                 ) { date, padding ->
                     Column(Modifier.fillMaxSize()) {
                         Legend(state.legend(calendar.shownMonth), Modifier.padding(start = start, end = end, top = 6.dp))
@@ -117,7 +127,7 @@ fun AttendanceScreen(
                                         RowGroup {
                                             page.rows.forEachIndexed { index, row ->
                                                 val key = row.reviewKey()
-                                                AttendanceRow(row, index, page.rows.size, key in unread) { anchor ->
+                                                AttendanceRow(row, index, page.rows.size, key in unread, onJustify, requested) { anchor ->
                                                     val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
                                                     open = OpenLesson(details, anchor)
                                                     if (key in unread) onReview(key)
@@ -168,10 +178,13 @@ private fun Legend(statuses: List<AttendanceStatus>, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread: Boolean, onOpen: (Rect) -> Unit) {
+private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread: Boolean,
+    onJustify: ((AttendanceEntity) -> Unit)?, requested: Set<String>, onOpen: (Rect) -> Unit) {
     val style = attendanceStyle(row.status)
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val time = lessonTime(row.startTime, row.endTime)
+    val canRequest = onJustify != null && row.status == AttendanceStatus.Absent && (row.lessonClassId ?: 0) > 0
+    val filed = "requested:${row.lessonClassId}" in requested || row.justificationStatus != null
     GroupRow(
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
@@ -182,6 +195,18 @@ private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread:
             else -> time
         },
         leading = { Icon(painterResource(style.icon), attendanceLabel(row.status), Modifier.size(28.dp), style.color) },
+        statusLine = when {
+            !canRequest -> null
+            row.justificationStatus != null -> stringResource(R.string.journal_recorded)
+            filed -> stringResource(R.string.journal_requested)
+            else -> stringResource(R.string.journal_justify)
+        },
+        statusColor = MaterialTheme.colorScheme.primary,
+        trailing = if (!canRequest || filed) null else ({
+            androidx.compose.material3.FilledTonalIconButton({ onJustify?.invoke(row) }) {
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.journal_justify))
+            }
+        }),
         modifier = Modifier.trackBounds(bounds),
     )
 }

@@ -16,6 +16,9 @@ import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.db.JournalEntry
+import io.github.expressivevulcan.hebe.MailAddress
 import java.time.temporal.TemporalAdjusters
 
 /** A made-up pupil for previewing the app with no VULCAN account. Dates follow [today]. */
@@ -42,6 +45,19 @@ internal class SampleData(private val today: LocalDate) {
         journalStart = today.minusDays(60),
         journalEnd = today.plusDays(240),
         educators = listOf("Anna Nowak"),
+    )
+
+    private val teacher = MailAddress("sample-teacher", "Anna Nowak")
+    val journal = listOf(
+        teacher.entry(),
+        JournalEntry(Shelf.Inbox, "welcome", "Wycieczka klasowa", "Zbiórka o 8:15 przed szkołą. Zabierzcie legitymacje.",
+            today, "12:30", people = listOf(teacher), unread = true),
+        JournalEntry(Shelf.Homework, "1", "Matematyka", "Rozwiąż zadania 3–5 ze strony 42.", today.plusDays(1), detail = teacher.name),
+        JournalEntry(Shelf.Homework, "2", "Fizyka", "Przygotuj wykres ruchu wahadła.", today.plusDays(3), detail = teacher.name),
+        JournalEntry(Shelf.Meetings, "1", "Zebranie klasy 3A", "Plan wycieczki i konsultacje.", today.plusDays(5), "17:00", "Sala 12"),
+        JournalEntry(Shelf.Announcements, "1", "Kiermasz książek", "Zapraszamy do biblioteki na dużej przerwie.", today),
+        JournalEntry(Shelf.Planned, "1", "Fizyka", "Ruch drgający", today.plusDays(2), "10:00–10:45", teacher.name),
+        JournalEntry(Shelf.Extra, "1", "Koło matematyczne", "Zadania konkursowe", today.plusDays(1), "15:00–15:45", "Sala 6"),
     )
 
     val periods = listOf(

@@ -34,6 +34,10 @@ data class AccountEntity(
     val constituentName: String? = null,
     val constituentAddress: String? = null,
     val constituentPatron: String? = null,
+    val boxKey: String? = null,
+    val boxName: String? = null,
+    val pupilLoginId: Int? = null,
+    val questionnaireRoot: String? = null,
 )
 
 @Entity(tableName = "period")
@@ -163,6 +167,8 @@ data class AttendanceEntity(
     val endTime: LocalTime? = null,
     val groupName: String? = null,
     val observedChangeOn: LocalDate? = null,
+    val lessonClassId: Int? = null,
+    val justificationStatus: Int? = null,
 )
 
 /** A subject's result for a term, joined from VULCAN's summary and average endpoints. */
@@ -186,6 +192,7 @@ data class BehaviourGradeEntity(
     val comment: String?,
     val teacherName: String?,
     val createdAt: LocalDate?,
+    val positive: Boolean? = null,
 )
 
 @Entity(tableName = "exam", indices = [Index("deadline")])

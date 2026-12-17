@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
@@ -14,7 +16,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.os.LocaleListCompat
@@ -320,6 +324,68 @@ class AppNavigationTest {
         compose.waitUntil(WAIT_MILLIS) {
             compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun quickMailToTeacherSavesDraftOnBack() {
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.tab_teachers)).performClick()
+        assertTitle(R.string.tab_teachers)
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.journal_mail_teacher, "Anna Nowak")).performClick()
+        assertTitle(R.string.journal_mail_new)
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Anna Nowak  ×").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(text(R.string.journal_subject)).performTextInput("Physics")
+        compose.onNodeWithText(text(R.string.journal_body)).performTextInput("Can we meet?")
+        Espresso.pressBack()
+        compose.waitForIdle()
+        if (compose.onAllNodesWithText("Physics").fetchSemanticsNodes().isNotEmpty()) Espresso.pressBack()
+        assertTitle(R.string.tab_teachers)
+        Espresso.pressBack()
+        assertTodayTitle()
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.journal_mail)).performClick()
+        assertTitle(R.string.journal_mail)
+        compose.onNodeWithText(text(R.string.journal_drafts)).performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Physics").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Physics").performClick()
+        assertTitle(R.string.journal_mail_new)
+        compose.onNodeWithText("Can we meet?").assertExists()
+    }
+
+    @Test
+    fun replyingInPreviewRequiresConfirmationAndMovesDraftToSent() {
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.journal_mail)).performClick()
+        assertTitle(R.string.journal_mail)
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Wycieczka klasowa").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Wycieczka klasowa").performClick()
+        compose.onNodeWithText(text(R.string.journal_reply)).performClick()
+        assertTitle(R.string.journal_mail_new)
+        compose.onNodeWithText(text(R.string.journal_body)).performTextInput("Thank you!")
+        compose.onNodeWithText(text(R.string.journal_send)).performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.journal_send_confirm, "Anna Nowak")).assertExists()
+        compose.onNode(hasText(text(R.string.journal_send)) and hasAnyAncestor(isDialog())).performClick()
+        assertTitle(R.string.journal_mail)
+        compose.onNodeWithText(text(R.string.journal_sent)).performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Re: Wycieczka klasowa").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Re: Wycieczka klasowa").performClick()
+        compose.onNodeWithText("Thank you!").assertExists()
+    }
+
+    @Test
+    fun homeworkAndMeetingsAreReachableFromMore() {
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.journal_homework)).performClick()
+        assertTitle(R.string.journal_homework)
+        compose.onNodeWithText("Matematyka").assertExists()
+        Espresso.pressBack()
+        assertTodayTitle()
+        compose.onNodeWithContentDescription(text(R.string.action_more_pages)).performClick()
+        compose.onNodeWithText(text(R.string.journal_school)).performClick()
+        assertTitle(R.string.journal_school)
+        compose.onNodeWithText(text(R.string.journal_meetings)).performClick()
+        assertTitle(R.string.journal_meetings)
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText("Zebranie klasy 3A").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun openAccountPage() {

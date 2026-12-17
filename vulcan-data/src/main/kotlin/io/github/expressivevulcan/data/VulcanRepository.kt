@@ -91,9 +91,17 @@ class VulcanRepository(
 
     private val notifiedDao = database.notifiedDao()
 
-    private val accountSync = AccountSync(database, remote, clock, backoff, wait, onAccountRefreshed)
     private val changeDetector = ChangeDetector(database, clock)
     private val syncLock = Mutex()
+    // Diary marks and drafts must not queue behind a whole network refresh.
+    private val localLock = Mutex()
+    val journal = JournalRepository(database, remote, clock, localLock) { closed }
+
+    private val accountSync = AccountSync(database, remote, clock, backoff, wait, onAccountRefreshed, journal)
+
+    private suspend fun exclusive(block: suspend () -> Unit) = syncLock.withLock {
+        journal.network.withLock { localLock.withLock { block() } }
+    }
 
     // Written only under syncLock, so a holder never sees it change mid-run.
     @Volatile
@@ -136,7 +144,7 @@ class VulcanRepository(
      * sample data stays in one path; on a new empty file that is harmless.
      */
     suspend fun pairedWith(account: Account, tenantUrl: String) {
-        syncLock.withLock {
+        exclusive {
             check(!closed) { "The repository is closed" }
             database.withTransaction {
                 clearTables()
@@ -145,12 +153,13 @@ class VulcanRepository(
         }
     }
 
-    suspend fun loadSampleData() = syncLock.withLock {
-        if (closed) return@withLock
+    suspend fun loadSampleData() = exclusive {
+        if (closed) return@exclusive
         val sample = SampleData(LocalDate.now(clock))
         database.withTransaction {
             clearTables()
             accountDao.update(sample.account, sample.periods)
+            database.journalDao().save(sample.journal)
             gradeDao.upsert(sample.grades)
             lessonDao.upsert(sample.lessons)
             attendanceDao.upsert(sample.attendance)
@@ -165,7 +174,7 @@ class VulcanRepository(
     }
 
     /** Read marks sit in their own table, so a sync that replaces a period's grades leaves them. */
-    suspend fun markGradesRead(ids: Collection<Int>) = syncLock.withLock {
+    suspend fun markGradesRead(ids: Collection<Int>) = localLock.withLock {
         if (!closed) gradeReadDao.insert(ids.map(::GradeReadEntity))
     }
 
@@ -173,8 +182,8 @@ class VulcanRepository(
      * Waits for a running sync, which would otherwise write its rows back after the wipe. A caller
      * that keeps the key (an account being removed, not the device) passes [forgetKey] false.
      */
-    suspend fun signOut(forgetKey: Boolean = true) = syncLock.withLock {
-        if (closed) return@withLock
+    suspend fun signOut(forgetKey: Boolean = true) = exclusive {
+        if (closed) return@exclusive
         val wasSample = accountDao.account()?.isSample ?: true
         database.withTransaction { clearTables() }
         if (!wasSample && forgetKey) remote.forgetDevice()
@@ -184,7 +193,7 @@ class VulcanRepository(
      * Waits for a running sync or month load, then turns every later write into a no-op (pairedWith
      * throws), so the database can be deleted without a late write reopening it.
      */
-    suspend fun close() = syncLock.withLock { closed = true }
+    suspend fun close() = exclusive { closed = true }
 
     /** Refreshes every domain. A call made while one is already running returns straight away. */
     suspend fun sync() {
@@ -218,11 +227,11 @@ class VulcanRepository(
      * forgets what it knew. No check runs while notifications are off, so whoever turns them off must
      * call this with nothing enabled for every account, or turning them on again would flood.
      */
-    suspend fun markUpdatesRead(keys: Collection<String>) = syncLock.withLock {
+    suspend fun markUpdatesRead(keys: Collection<String>) = localLock.withLock {
         if (!closed && keys.isNotEmpty()) notifiedDao.insert(keys.map { NotifiedEntity(REVIEWED_UPDATES, it) })
     }
 
-    suspend fun markDiaryRead(gradeIds: Set<Int>, keys: Set<String>) = syncLock.withLock {
+    suspend fun markDiaryRead(gradeIds: Set<Int>, keys: Set<String>) = localLock.withLock {
         if (!closed && (gradeIds.isNotEmpty() || keys.isNotEmpty())) {
             database.withTransaction {
                 if (gradeIds.isNotEmpty()) gradeReadDao.insert(gradeIds.map(::GradeReadEntity))
@@ -269,6 +278,8 @@ class VulcanRepository(
         teacherDao.deleteAll()
         gradeReadDao.deleteAll()
         notifiedDao.deleteAll()
+        database.journalDao().deleteAll()
+        database.journalDao().clearFlags()
     }
 }
 

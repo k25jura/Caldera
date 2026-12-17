@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -47,7 +47,7 @@ private const val PROJECT_URL = "https://github.com/k25jura/Caldera"
 
 @Composable
 fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val links = LocalUriHandler.current
     val licences = remember(resources) {
         resources.openRawResource(R.raw.font_license).bufferedReader().use { it.readText() }

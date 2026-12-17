@@ -85,12 +85,12 @@ fun GradeText(
     modifier: Modifier = Modifier,
     small: Boolean = false,
     tint: Color? = null,
-    unread: Boolean = false,
+    unread: Boolean? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val tokens = LocalAppTokens.current
     val shown = when {
-        unread -> tokens.onUnreadDot
+        unread == true -> tokens.onUnreadDot
         else -> tint ?: color?.let { readableOn(gradeColor(it), scheme.surfaceContainerHigh, scheme.onSurface) } ?: scheme.onSurface
     }
     Text(
@@ -102,7 +102,11 @@ fun GradeText(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = (if (small) modifier else modifier.widthIn(max = MaxGradeWidth))
-            .then(if (unread) Modifier.unreadCircle(tokens.unreadDot, if (small) SmallCirclePadding else CirclePadding) else Modifier),
+            // Reserve the same box after a read so neighbouring chips never shift or expose more grades.
+            .then(if (unread == null) Modifier else Modifier.unreadCircle(
+                if (unread) tokens.unreadDot else Color.Transparent,
+                if (small) SmallCirclePadding else CirclePadding,
+            )),
     )
 }
 
@@ -114,7 +118,7 @@ private fun Modifier.unreadCircle(color: Color, padding: Dp): Modifier =
     background(color, CircleShape)
         .layout { measurable, constraints ->
             val inner = measurable.measure(constraints.copy(minWidth = 0))
-            val side = maxOf(inner.width, inner.height)
+            val side = maxOf(inner.width, inner.height).coerceIn(constraints.minWidth, constraints.maxWidth)
             layout(side, inner.height) { inner.place((side - inner.width) / 2, 0) }
         }
         .padding(padding)

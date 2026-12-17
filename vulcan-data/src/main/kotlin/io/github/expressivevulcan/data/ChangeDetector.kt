@@ -127,7 +127,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
             }
         }
         val withdrawals = if (kind == ChangeKind.Timetable) {
-            val window = timetableWindow(LocalDate.ofInstant(syncedAt, clock.zone))
+            val window = timetableWindow(syncedAt.atZone(clock.zone).toLocalDate())
             timetableWithdrawals(known.values, current, maxOf(today, window.start)..window.endInclusive)
         } else emptyList()
         return (reported + withdrawals).takeIf { it.isNotEmpty() }?.let { Changes(kind, it) }

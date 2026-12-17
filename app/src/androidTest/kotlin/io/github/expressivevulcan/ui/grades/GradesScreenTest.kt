@@ -198,7 +198,7 @@ class GradesScreenTest {
     }
 
     @Test
-    fun expandingMarksItsGradesReadAndTheDotsStayUntilItCloses() {
+    fun expandingMarksItsGradesReadAndClearsDotsWhileOpen() {
         allGrades = listOf(dated(1, "Fizyka"), dated(2, "Fizyka"))
         show(withRead(emptySet()))
         val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
@@ -208,21 +208,19 @@ class GradesScreenTest {
 
         val marked = events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() }
         assertEquals(listOf(setOf(1, 2)), marked)
-        // The state now reports both read, yet the two preview chips and the two rows still show their dots.
         assertEquals(emptySet<Int>(), current.subjects.single().unread)
-        assertTrue("The dots went before the subject closed", dots.fetchSemanticsNodes().size >= 4)
+        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("Fizyka").performClick()
         compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
-    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndKeepTheirDots() {
+    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndClearTheirDots() {
         allGrades = listOf(dated(1, "Fizyka"))
         show(withRead(emptySet()), open = "Fizyka")
         compose.waitForIdle()
         val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
-        val before = dots.fetchSemanticsNodes().size
 
         // A term switch back to the same subject name brings other grades.
         compose.runOnIdle {
@@ -232,7 +230,7 @@ class GradesScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf(setOf(1), setOf(3, 4)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
-        assertTrue("The new grades lost their dots", dots.fetchSemanticsNodes().size > before)
+        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

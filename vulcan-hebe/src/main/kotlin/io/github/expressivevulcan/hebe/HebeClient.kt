@@ -18,6 +18,10 @@ import okhttp3.coroutines.executeAsync
 import java.text.Normalizer
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.put
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -236,6 +240,78 @@ class HebeClient(
         return decodeEnvelope(body, ListSerializer(RemotePresenceMonth.serializer()))
     }
 
+    suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate) = fetchAllPages(
+        account, "mobile/${kind.path}", RemoteBulletin.serializer(), RemoteBulletin::id,
+        { it.id to (it.day?.toString() ?: it.date) },
+    ) {
+        when (kind) {
+            Bulletin.Meetings, Bulletin.Announcements -> {
+                addQueryParameter("pupilId", account.pupil.id.toString())
+                if (kind == Bulletin.Meetings) addQueryParameter("from", from.toString())
+                else addQueryParameter("view", "6")
+            }
+            else -> dateRangeQuery(account, from, to)()
+        }
+    }
+
+    suspend fun addressBook(account: Account): List<MailAddress> {
+        val url = "${apiRoot(account.unit)}/mobile/addressbook".toHttpUrl().newBuilder()
+            .addQueryParameter("box", requireNotNull(account.mailbox).key).build()
+        val request = Request.Builder().url(url).header("vHint", account.pupil.id.toString()).build()
+        return decodeEnvelope(execute(request), ListSerializer(MailAddress.serializer()))
+    }
+
+    suspend fun messages(account: Account, folder: MailFolder) = fetchAllPages(
+        account, "mobile/messages/${folder.path}/byBox", RemoteMail.serializer(), RemoteMail::id, RemoteMail::key,
+    ) {
+        addQueryParameter("box", requireNotNull(account.mailbox).key)
+        addQueryParameter("pupilId", account.pupil.id.toString())
+    }
+
+    private fun MailAddress.asRecipient() = buildJsonObject {
+        put("GlobalKey", key)
+        put("Name", name)
+    }
+
+    suspend fun send(account: Account, recipients: List<MailAddress>, subject: String, content: String, thread: String?) {
+        val sender = requireNotNull(account.mailbox)
+        require(recipients.isNotEmpty() && subject.isNotBlank() && content.isNotBlank())
+        submit(account, "messages", buildJsonObject {
+            put("BoxKey", sender.key)
+            put("Sender", sender.asRecipient())
+            put("Receiver", buildJsonArray { recipients.forEach { add(it.asRecipient()) } })
+            put("Subject", subject)
+            put("Content", content)
+            thread?.let { put("ThreadKey", it) }
+        })
+    }
+
+    suspend fun markMessageRead(account: Account, key: String) = submit(account, "messages/status", buildJsonObject {
+        put("BoxKey", requireNotNull(account.mailbox).key)
+        put("MessageKey", key)
+        put("Status", 1)
+    })
+
+    suspend fun justify(account: Account, lessonClassId: Int, reason: String) {
+        require(account.login?.loginRole?.trim().equals("opiekun", ignoreCase = true))
+        require(reason.isNotBlank() && lessonClassId > 0)
+        submit(account, "presence/justification/lesson", buildJsonObject {
+            put("LessonClassId", lessonClassId)
+            put("PupilId", account.pupil.id)
+            account.pupil.loginId?.let { put("LoginId", it) }
+            put("Reason", reason)
+        })
+    }
+
+    /** A lost response must never silently resend a message or an absence request. */
+    private suspend fun submit(account: Account, path: String, payload: JsonObject) {
+        val body = json.encodeToString(ApiRequest.serializer(JsonObject.serializer()), apiRequest(payload))
+        val request = Request.Builder().url("${apiRoot(account.unit)}/mobile/$path")
+            .header("vHint", account.pupil.id.toString())
+            .post(body.toRequestBody(HebeProtocol.JSON_CONTENT_TYPE.toMediaType())).build()
+        execute(request, registerClient)
+    }
+
     private fun constituentId(account: Account): String =
         requireNotNull(account.constituentUnit) { "Account has no constituent unit" }.id.toString()
 
@@ -259,12 +335,12 @@ class HebeClient(
         account: Account,
         path: String,
         serializer: KSerializer<T>,
-        cursor: (T) -> Int,
+        cursor: (T) -> Any,
         rowKey: (T) -> Any,
         query: HttpUrl.Builder.() -> Unit,
     ): List<T> {
         val rows = LinkedHashMap<Any, T>()
-        var lastId = HebeProtocol.FIRST_ID
+        var lastId: Any = HebeProtocol.FIRST_ID
         repeat(HebeProtocol.MAX_PAGES) {
             val body = execute(pupilRequest(account, path, lastId, query))
             val page = decodeEnvelope(body, ListSerializer(serializer))
@@ -279,7 +355,7 @@ class HebeClient(
     private fun pupilRequest(
         account: Account,
         path: String,
-        lastId: Int,
+        lastId: Any,
         query: HttpUrl.Builder.() -> Unit,
     ): Request {
         val url = "${apiRoot(account.unit)}/$path".toHttpUrl().newBuilder()

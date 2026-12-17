@@ -2,6 +2,7 @@ package io.github.expressivevulcan.ui.navigation
 
 import android.os.Build
 import android.widget.Toast
+import io.github.expressivevulcan.ui.journal.*
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -142,6 +143,18 @@ sealed interface Route : NavKey {
     data object Teachers : Route
 
     @Serializable
+    data object Mail : Route
+
+    @Serializable
+    data class Write(val id: String, val teacher: String? = null) : Route
+
+    @Serializable
+    data object School : Route
+
+    @Serializable
+    data class Bulletin(val page: String) : Route
+
+    @Serializable
     data object AddAccount : Route
 
     /** The photo just chosen as [accountId]'s picture, as the picker's Uri in text. */
@@ -266,7 +279,18 @@ private fun SignedInStack(
         },
     )
     val state by home.state.collectAsStateWithLifecycle()
+    val journal = home.journal
+    val unreadMail by journal.unread.collectAsStateWithLifecycle(0)
+    val flags by journal.flags.collectAsStateWithLifecycle()
+    val noticeContext = LocalContext.current
+    LaunchedEffect(journal, journal.notice) {
+        if (journal.notice != 0) {
+            Toast.makeText(noticeContext, journal.notice, Toast.LENGTH_LONG).show()
+            journal.notice = 0
+        }
+    }
     val backStack = rememberNavBackStack(Route.Home)
+    if (state?.shell?.isParent == true) JustifyDialog(journal)
     UpdateRoute(container, backStack, openUpdates, onUpdatesOpened)
     var lastState by remember { mutableStateOf<HomeUiState?>(null) }
     val loaded = state?.takeIf { it.shell.activeAccountId == activeId }
@@ -274,7 +298,7 @@ private fun SignedInStack(
     SideEffect { if (loaded != null) lastState = loaded }
     val snackbar = remember { SnackbarHostState() }
     var previousAccount by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     LaunchedEffect(loaded?.shell?.activeAccountId) {
         val account = loaded?.shell ?: return@LaunchedEffect
@@ -282,7 +306,7 @@ private fun SignedInStack(
         previousAccount = account.activeAccountId
         if (previous != null && previous != account.activeAccountId && backStack.lastOrNull() != Route.Account) {
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(context.getString(R.string.account_switched, account.pupilName))
+            snackbar.showSnackbar(resources.getString(R.string.account_switched, account.pupilName))
         }
     }
 
@@ -335,6 +359,15 @@ private fun SignedInStack(
                         onOpenAccount = { backStack.pushIfNew(Route.Account) },
                         onAddAccount = { backStack.pushIfNew(Route.AddAccount) },
                         onOpenSettings = { backStack.pushIfNew(Route.Settings) },
+                        onOpenMail = { backStack.pushIfNew(Route.Mail) },
+                        onHomework = { backStack.pushIfNew(Route.Bulletin(SchoolPage.Homework.name)) },
+                        onSchool = { backStack.pushIfNew(Route.School) },
+                        mailUnread = unreadMail,
+                        requested = flags,
+                        onJustify = if (it.shell.isParent == true) ({ row ->
+                            journal.requestFailed = false
+                            journal.request = row
+                        }) else null,
                         onOpenTeachers = { backStack.pushIfNew(Route.Teachers) },
                         onOpenSchoolInfo = { backStack.pushIfNew(Route.SchoolInfo) },
                         openTab = openTab.takeIf { frame.shell.activeAccountId == activeId },
@@ -402,7 +435,24 @@ private fun SignedInStack(
                 }
             }
             entry<Route.Teachers> {
-                TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() })
+                TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() },
+                    onMail = { teacher -> backStack.pushIfNew(Route.Write(journal.begin(), teacher)) })
+            }
+            entry<Route.School> {
+                SchoolScreen({ backStack.pushIfNew(Route.Bulletin(it.name)) }, { backStack.popIfNotRoot() })
+            }
+            entry<Route.Bulletin> { route ->
+                BulletinScreen(SchoolPage.valueOf(route.page), journal, state?.grades?.behaviour?.rows.orEmpty(),
+                    state?.updates?.behaviour.orEmpty(), { home.onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) },
+                    { backStack.popIfNotRoot() })
+            }
+            entry<Route.Mail> {
+                MailScreen(journal, { backStack.pushIfNew(Route.Write(it)) }, { backStack.popIfNotRoot() })
+            }
+            entry<Route.Write> { route ->
+                ComposeMail(journal, route.id, route.teacher) {
+                    if (backStack.lastOrNull() == route) backStack.popIfNotRoot()
+                }
             }
             entry<Route.CropPicture> { route ->
                 CropPage(

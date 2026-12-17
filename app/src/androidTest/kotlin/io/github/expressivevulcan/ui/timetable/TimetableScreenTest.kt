@@ -34,6 +34,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.ui.home.reviewKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -113,7 +114,24 @@ class TimetableScreenTest {
         }
     }
 
-    /** Large text makes the switch taller, and the calendar has to move down with it rather than run under it. */
+    @Test
+    fun settledDayReviewsAllItsChangesWithoutTappingLessonsOrReviewingTomorrow() {
+        val changed = listOf(lesson(1, thursday, "Maths"), lesson(2, thursday, "Physics"), lesson(3, friday, "Biology"))
+            .map { it.copy(status = LessonStatus.Changed) }
+        val state = timetableUiState(changed, emptyList(), emptyList(), year, thursday, emptySet(), emptySet())
+        val read = java.util.concurrent.ConcurrentLinkedQueue<Set<String>>()
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    TimetableScreen(state, PaddingValues(14.dp), onMonthShown = {},
+                        unread = changed.map { it.reviewKey() }.toSet(), autoReviewDay = true, onReviewDay = { read.add(it) })
+                }
+            }
+        }
+        compose.waitUntil(5_000) { read.isNotEmpty() }
+        assertEquals(listOf(changed.take(2).map { it.reviewKey() }.toSet()), read.toList())
+    }
+
     @Test
     fun atLargeTextTheCalendarStartsAGapBelowTheSwitch() {
         show(state(), fontScale = LARGE_TEXT)

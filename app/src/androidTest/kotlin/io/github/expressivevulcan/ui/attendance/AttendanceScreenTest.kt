@@ -65,7 +65,12 @@ class AttendanceScreenTest {
 
     private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-    private fun show(vararg rows: AttendanceEntity, lessons: List<LessonEntity> = emptyList(), fontScale: Float? = null) {
+    private fun show(
+        vararg rows: AttendanceEntity,
+        lessons: List<LessonEntity> = emptyList(),
+        fontScale: Float? = null,
+        justify: ((AttendanceEntity) -> Unit)? = null,
+    ) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 val density = LocalDensity.current
@@ -76,12 +81,31 @@ class AttendanceScreenTest {
                                 attendanceUiState(rows.toList(), lessons, emptyList(), year, today, emptySet(), emptySet()),
                                 PaddingValues(top = 48.dp, start = 14.dp, end = 14.dp),
                                 onMonthShown = {},
+                                onJustify = justify,
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun onlyEligibleAbsencesGetTheGuardianAction() {
+        val missing = row(1, AttendanceStatus.Absent).copy(lessonClassId = 12)
+        var selected: AttendanceEntity? = null
+        show(missing, row(2, AttendanceStatus.Excused).copy(lessonClassId = 14),
+            row(3, AttendanceStatus.Absent).copy(lessonClassId = 15, justificationStatus = 1),
+            justify = { selected = it })
+        compose.onNodeWithContentDescription(text(R.string.journal_justify)).performClick()
+        compose.runOnIdle { assertTrue(selected == missing) }
+        compose.onNodeWithText(text(R.string.journal_recorded)).assertExists()
+    }
+
+    @Test
+    fun studentNeverSeesTheGuardianAction() {
+        show(row(1, AttendanceStatus.Absent).copy(lessonClassId = 12))
+        compose.onNodeWithContentDescription(text(R.string.journal_justify)).assertDoesNotExist()
     }
 
     private fun gapUnder(tag: String): Float {

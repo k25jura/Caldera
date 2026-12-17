@@ -17,6 +17,11 @@ import io.github.expressivevulcan.hebe.RemoteScheduleChange
 import io.github.expressivevulcan.hebe.RemoteSubjectAverage
 import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteVacation
+import io.github.expressivevulcan.hebe.Bulletin
+import io.github.expressivevulcan.hebe.MailAddress
+import io.github.expressivevulcan.hebe.MailFolder
+import io.github.expressivevulcan.hebe.RemoteMail
+import io.github.expressivevulcan.hebe.RemoteBulletin
 import io.github.expressivevulcan.keystore.AndroidKeyStoreDeviceKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +48,12 @@ interface VulcanRemote {
     suspend fun vacations(account: Account, from: LocalDate, to: LocalDate): List<RemoteVacation>
     suspend fun luckyNumber(account: Account, day: LocalDate): RemoteLuckyNumber?
     suspend fun presenceMonths(account: Account, period: Period): List<RemotePresenceMonth>
+    suspend fun messages(account: Account, folder: MailFolder): List<RemoteMail>
+    suspend fun contacts(account: Account): List<MailAddress>
+    suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin>
+    suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?): Unit
+    suspend fun read(account: Account, key: String): Unit
+    suspend fun justify(account: Account, lesson: Int, reason: String): Unit
     suspend fun forgetDevice()
 }
 
@@ -96,6 +107,15 @@ class HebeRemote(
     override suspend fun luckyNumber(account: Account, day: LocalDate) = client().luckyNumber(account, day)
 
     override suspend fun presenceMonths(account: Account, period: Period) = client().presenceMonths(account, period)
+
+    override suspend fun messages(account: Account, folder: MailFolder) = client().messages(account, folder)
+    override suspend fun contacts(account: Account) = client().addressBook(account)
+    override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate) =
+        client().bulletins(account, kind, from, to)
+    override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) =
+        client().send(account, to, subject, body, thread)
+    override suspend fun read(account: Account, key: String) = client().markMessageRead(account, key)
+    override suspend fun justify(account: Account, lesson: Int, reason: String) = client().justify(account, lesson, reason)
 
     override suspend fun forgetDevice() = clientLock.withLock {
         withContext(Dispatchers.IO) { AndroidKeyStoreDeviceKey.delete(keyAlias) }

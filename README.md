@@ -31,6 +31,11 @@ If you are on 1.0.2, install 1.0.2.1 from GitHub Releases. The in-app updater in
 
 - **Timetable** shows lessons by day, including substitutions, cancellations and room changes.
 - **Grades and attendance** lets you review individual entries, subject averages and attendance summaries. You can also check tests, behaviour notes, school information and the lucky number when your school supplies them.
+- **Mail** in More lets you search the inbox, sent mail and trash, star messages, reply, forward text and resume drafts. Tap the envelope beside a teacher to start a message. Drafts and stars stay on this device.
+- **Homework** in More lists assignments by due date. Checking one off is private. Send any required answer separately.
+- **School** in More groups meetings, announcements, additional and planned lessons, praise and the questionnaire link supplied by VULCAN. Praise uses the selected term in Grades.
+- **Parents** can select the edit button beside an unexcused absence to submit a reason when the school supplies a lesson identifier. The school decides whether to excuse the absence.
+- **Read indicators** clear on settled calendar days and visible grade previews. More → Mark all read clears register updates. Mail is read separately.
 - **Notifications** let you choose which changes you hear about and set when quiet hours start and end.
 - **Accounts** keep separate local registers. Hold the avatar to switch between student and parent logins or open Settings. Generate a separate token for each new login.
 - **Appearance** includes light and dark themes, wallpaper colours, optional frosted controls, and English, Polish and Ukrainian text.

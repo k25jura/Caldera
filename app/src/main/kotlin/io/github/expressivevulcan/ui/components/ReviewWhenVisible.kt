@@ -18,7 +18,7 @@ internal fun <T> ReviewWhenVisible(items: Set<T>, enabled: Boolean, onReview: (S
     if (enabled && items.isNotEmpty()) {
         LaunchedEffect(owner, items) {
             owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                delay(400L)
+                delay(180L)
                 review(items)
                 awaitCancellation()
             }
