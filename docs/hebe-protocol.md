@@ -101,10 +101,19 @@ disable a service. No live mail or absence submissions were made during developm
 
 - `POST mobile/messages` carries `BoxKey`, `Sender`, `Receiver`, `Subject`, `Content` and an
   optional reply `ThreadKey`. Sender and recipients use the directory's global keys and names.
-  An ambiguous teacher name requires an explicit selection. Forwarding copies the text only.
+  `Receiver` is an array, even for one recipient. An ambiguous teacher name requires an explicit
+  selection. The editor sends plain text by default. It escapes literal tags and uses a small
+  HTML subset (`b`, `i`, `u`, `br` in a `div`) for formatting. Live delivery and rendering
+  in school clients remain unverified. Forwarding copies the message text and emphasis,
+  showing HTTPS addresses beside link labels so the sender can review them.
 - Opening unread inbox mail records a local read and attempts `POST mobile/messages/status`
-  with `BoxKey`, `MessageKey` and `Status=1`. Stars, drafts and homework completion are local.
-  Incoming files open through HTTPS links. Uploads and server trash changes are unsupported.
+  with `BoxKey`, `MessageKey` and `Status=1`. Moving mail to Trash uses the same endpoint with
+  `Status=2`, following [Oshi’s VULCAN provider](https://github.com/Ogaku/Oshi/blob/eb36a49e32b6ea5c0bdabe560f4666e3414456f2/lib/providers/vulcan/vulcan_data.dart#L2194-L2216).
+  Each confirmed move uses the server message key. Failed moves retain their cached originals.
+  Permanent deletion, restoring mail and uploads have no verified contract here.
+- Stars, manual unread reminders, drafts and homework completion are local to the account.
+  Discarding a draft makes no server request. The reader opens HTTPS links and attachments
+  and displays formatted text without loading external images.
 - `POST mobile/presence/justification/lesson` carries `Reason`, `LessonClassId`, `PupilId` and
   `Pupil.LoginId` when supplied. Require an explicit guardian login and recheck the cached
   absence before sending. Save a submission flag only on success. Attendance changes on sync.

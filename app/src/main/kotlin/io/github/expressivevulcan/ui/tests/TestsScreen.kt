@@ -96,7 +96,7 @@ private fun WeekPage(
 ) {
     Arrival(days.isEmpty(), kind = { it }) { empty ->
         if (empty) {
-            PageMessage(stringResource(R.string.tests_empty_week), padding)
+            PageMessage(stringResource(R.string.tests_empty_week), padding, icon = R.drawable.ic_assignment)
             return@Arrival
         }
         val list = rememberLazyListState()

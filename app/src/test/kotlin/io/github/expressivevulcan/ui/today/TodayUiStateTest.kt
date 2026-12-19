@@ -82,6 +82,13 @@ class TodayUiStateTest {
     }
 
     @Test
+    fun `after class show the next school day or the last completed schedule`() {
+        val later = tomorrow.copy(id = 9, date = tomorrow.date.plusDays(2))
+        assertEquals(listOf(tomorrow), state(listOf(first, later, tomorrow), at(15)).lessons)
+        assertEquals(listOf(first), state(listOf(first), at(15)).lessons)
+    }
+
+    @Test
     fun `after the last lesson the hero points to the next school day`() =
         assertEquals(TodayHero.Finished(tomorrow), state(listOf(first, tomorrow), at(15)).hero)
 

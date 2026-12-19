@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.navigation
 import android.os.Build
 import android.widget.Toast
 import io.github.expressivevulcan.ui.journal.*
+import io.github.expressivevulcan.data.db.Shelf
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -147,6 +148,12 @@ sealed interface Route : NavKey {
 
     @Serializable
     data class Write(val id: String, val teacher: String? = null) : Route
+
+    @Serializable
+    data class Letter(val shelf: String, val id: String) : Route
+
+    @Serializable
+    data class Recipients(val id: String) : Route
 
     @Serializable
     data object School : Route
@@ -436,7 +443,9 @@ private fun SignedInStack(
             }
             entry<Route.Teachers> {
                 TeachersScreen(home.teachers.collectAsStateWithLifecycle().value, onBack = { backStack.popIfNotRoot() },
-                    onMail = { teacher -> backStack.pushIfNew(Route.Write(journal.begin(), teacher)) })
+                    onMail = { teacher ->
+                        if (backStack.lastOrNull() == Route.Teachers) backStack.pushIfNew(Route.Write(journal.begin(), teacher))
+                    })
             }
             entry<Route.School> {
                 SchoolScreen({ backStack.pushIfNew(Route.Bulletin(it.name)) }, { backStack.popIfNotRoot() })
@@ -447,10 +456,26 @@ private fun SignedInStack(
                     { backStack.popIfNotRoot() })
             }
             entry<Route.Mail> {
-                MailScreen(journal, { backStack.pushIfNew(Route.Write(it)) }, { backStack.popIfNotRoot() })
+                MailScreen(journal,
+                    onCompose = { if (backStack.lastOrNull() == Route.Mail) backStack.pushIfNew(Route.Write(journal.begin(it))) },
+                    onRead = { if (backStack.lastOrNull() == Route.Mail) backStack.pushIfNew(Route.Letter(it.shelf.name, it.id)) },
+                    onBack = { if (backStack.lastOrNull() == Route.Mail) backStack.popIfNotRoot() })
+            }
+            entry<Route.Letter> { route ->
+                ReadMail(journal, Shelf.valueOf(route.shelf), route.id, onCompose = { message, forward ->
+                    if (backStack.lastOrNull() == route) backStack.pushIfNew(Route.Write(journal.begin(message, forward)))
+                }) {
+                    if (backStack.lastOrNull() == route) backStack.popIfNotRoot()
+                }
+            }
+            entry<Route.Recipients> { route ->
+                RecipientPicker(journal, route.id, home.teachers.collectAsStateWithLifecycle().value) {
+                    if (backStack.lastOrNull() == route) backStack.popIfNotRoot()
+                }
             }
             entry<Route.Write> { route ->
-                ComposeMail(journal, route.id, route.teacher) {
+                ComposeMail(journal, route.id, route.teacher,
+                    onPick = { if (backStack.lastOrNull() == route) backStack.pushIfNew(Route.Recipients(route.id)) }) {
                     if (backStack.lastOrNull() == route) backStack.popIfNotRoot()
                 }
             }

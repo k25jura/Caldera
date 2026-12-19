@@ -97,13 +97,19 @@ fun todayUiState(
     val upcoming = lessons.filterNot { it.isOver(now) }.sortedWith(compareBy({ it.date }, { it.position }))
     val hero = hero(lessons, upcoming, daysOff, now)
     val window = todayWindow(today)
+    // Keep a useful timetable after the bell, including on holidays and at the end of term.
+    val schedule = upcoming.filter { it.date == today }.ifEmpty {
+        val next = upcoming.firstOrNull { it.takesPlace }?.date
+        if (next != null) upcoming.filter { it.date == next }
+        else lessons.filter { it.date == today }.sortedBy { it.position }
+    }
 
     return TodayUiState(
         date = today,
         now = now,
         hero = hero,
         luckyNumber = luckyNumber,
-        lessons = upcoming.filter { it.date == today },
+        lessons = schedule,
         tests = exams.filter { it.deadline in window }.sortedWith(compareBy({ it.deadline }, { it.id })),
         newGrades = grades
             .filter { it.isUnread(read, today) }

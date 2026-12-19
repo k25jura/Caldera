@@ -178,7 +178,7 @@ private fun SubjectList(
 ) {
     Arrival(state.subjects.isEmpty() && state.behaviour == null, kind = { it }) { empty ->
         if (empty) {
-            PageMessage(stringResource(R.string.grades_empty), padding)
+            PageMessage(stringResource(R.string.grades_empty), padding, icon = R.drawable.ic_star)
             return@Arrival
         }
         val listState = rememberLazyListState()

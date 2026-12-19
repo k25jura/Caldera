@@ -53,6 +53,7 @@ interface VulcanRemote {
     suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin>
     suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?): Unit
     suspend fun read(account: Account, key: String): Unit
+    suspend fun trash(account: Account, key: String): Unit
     suspend fun justify(account: Account, lesson: Int, reason: String): Unit
     suspend fun forgetDevice()
 }
@@ -115,6 +116,7 @@ class HebeRemote(
     override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) =
         client().send(account, to, subject, body, thread)
     override suspend fun read(account: Account, key: String) = client().markMessageRead(account, key)
+    override suspend fun trash(account: Account, key: String) = client().moveMessageToTrash(account, key)
     override suspend fun justify(account: Account, lesson: Int, reason: String) = client().justify(account, lesson, reason)
 
     override suspend fun forgetDevice() = clientLock.withLock {

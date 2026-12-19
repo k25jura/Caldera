@@ -33,7 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -154,7 +156,14 @@ fun TodayScreen(
                 enter = fadeIn(AppSpring.tab()) + expandVertically(AppSpring.view(), expandFrom = Alignment.Top),
                 exit = fadeOut(AppSpring.stackFade()) + shrinkVertically(AppSpring.view(), shrinkTowards = Alignment.Top),
             ) {
-                ChipRow(state, chips, chip, sides, onSelect = { tapped = it })
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ChipRow(state, chips, chip, sides, onSelect = { tapped = it }, modifier = Modifier.weight(1f))
+                    AnimatedVisibility(visible = chip == TodayChip.NewGrades) {
+                        FilledTonalIconButton(onClick = onMarkAllRead, modifier = Modifier.padding(end = end)) {
+                            Icon(painterResource(R.drawable.ic_done_all), stringResource(R.string.journal_read_grades))
+                        }
+                    }
+                }
             }
         }
         // With no chip the list is empty but still there, so a pull to refresh has something to drag.
@@ -165,10 +174,17 @@ fun TodayScreen(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 when (chips.getOrNull(page)) {
-                    TodayChip.Lessons -> itemsIndexed(state.lessons) { index, lesson ->
-                        LessonRow(lesson, lesson.isFinished(state.now), index, state.lessons.size, onOpen = { anchor ->
-                            openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
-                        })
+                    TodayChip.Lessons -> {
+                        val day = state.lessons.first().date
+                        if (day != state.date) item { DayHeader(day, state.date) }
+                        itemsIndexed(state.lessons) { index, lesson ->
+                            val key = lesson.reviewKey()
+                            LessonRow(lesson, lesson.isFinished(state.now), index, state.lessons.size,
+                                unread = key in state.unreadChanges, onOpen = { anchor ->
+                                    openLesson = OpenLesson(lessonDetails(lesson, null), anchor)
+                                    if (key in state.unreadChanges) onReview(key)
+                                })
+                        }
                     }
                     TodayChip.Tests -> days(state.testDays, state.date) { exam, index, count ->
                         TestRow(exam, index, count, unread = exam.reviewKey() in state.unreadTests) { anchor ->
@@ -176,15 +192,8 @@ fun TodayScreen(
                             onReview(exam.reviewKey())
                         }
                     }
-                    TodayChip.NewGrades -> {
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.today_mark_all_read)) }
-                            }
-                        }
-                        days(state.gradeDays, state.date) { grade, index, count ->
-                            GradeRow(grade, index, count, onClick = { onOpenGrade(grade) })
-                        }
+                    TodayChip.NewGrades -> days(state.gradeDays, state.date) { grade, index, count ->
+                        GradeRow(grade, index, count, onClick = { onOpenGrade(grade) })
                     }
                     TodayChip.Attendance -> days(state.attendanceDays, state.date) { row, index, count ->
                         AttendanceRow(row, index, count) { anchor ->
@@ -333,6 +342,7 @@ private fun ChipRow(
     selected: TodayChip?,
     padding: PaddingValues,
     onSelect: (TodayChip) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val row = rememberLazyListState()
     LaunchedEffect(selected) {
@@ -342,16 +352,15 @@ private fun ChipRow(
             item.offset + item.size <= row.layoutInfo.viewportEndOffset
         if (index >= 0 && !fits) row.animateScrollToItem(index)
     }
-    LazyRow(state = row, contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyRow(modifier = modifier, state = row, contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(chips, key = { it }) { chip ->
             val scheme = MaterialTheme.colorScheme
             val isSelected = chip == selected
             val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
             val content by animateColorAsState(if (isSelected) scheme.onPrimary else scheme.onSurfaceVariant, spec)
             val fill by animateColorAsState(if (isSelected) scheme.primary else scheme.surfaceContainerHigh, spec)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Box(
+                contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .animateItem()
                     .testTag("today_chip_${chip.name}")
@@ -360,13 +369,19 @@ private fun ChipRow(
                     .selectable(selected = isSelected, role = Role.Tab) { onSelect(chip) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
-                Text(stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)), style = MaterialTheme.typography.labelLarge, color = content)
                 val unread = when (chip) {
                     TodayChip.Lessons -> false
                     TodayChip.NewGrades, TodayChip.Attendance -> true
                     TodayChip.Tests -> state.tests.any { it.reviewKey() in state.unreadTests }
                     TodayChip.Changes -> state.changes.any { it.reviewKey() in state.unreadChanges }
                 }
+                Text(
+                    stringResource(R.string.today_chip, stringResource(chip.label()), state.count(chip)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = content,
+                    maxLines = 1,
+                    modifier = Modifier.padding(end = if (unread) 12.dp else 0.dp),
+                )
                 if (unread) UnreadDot(color = if (isSelected) scheme.onPrimary else scheme.error)
             }
         }

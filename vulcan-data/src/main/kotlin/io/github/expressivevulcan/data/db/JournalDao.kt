@@ -49,10 +49,23 @@ interface JournalDao {
     suspend fun flagged(name: String): Boolean
 
     @Upsert suspend fun set(flag: JournalFlag)
+    @Upsert suspend fun setFlags(flags: List<JournalFlag>)
+
+    @Query("SELECT name FROM journal_flag WHERE name IN (:names)")
+    suspend fun existingFlags(names: List<String>): List<String>
+
+    @Query("DELETE FROM journal_flag WHERE name IN (:names)")
+    suspend fun unsetFlags(names: List<String>)
+
     @Query("DELETE FROM journal_flag WHERE name = :name")
     suspend fun unset(name: String)
 
     @Upsert suspend fun save(rows: List<JournalEntry>)
+
+    @Query("SELECT * FROM journal WHERE shelf = :shelf AND id = :id LIMIT 1")
+    fun entry(shelf: Shelf, id: String): Flow<JournalEntry?>
+
+    @Delete suspend fun remove(row: JournalEntry)
 
     @Query("DELETE FROM journal WHERE shelf = 'Drafts' AND id = :id")
     suspend fun deleteDraft(id: String)

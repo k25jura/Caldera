@@ -2,7 +2,16 @@ package io.github.expressivevulcan.ui.journal
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,12 +25,6 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.*
 import io.github.expressivevulcan.ui.components.*
 import io.github.expressivevulcan.ui.format.shortDate
-import android.text.style.URLSpan
-import android.widget.Toast
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.core.text.HtmlCompat
 import io.github.expressivevulcan.ui.home.reviewKey
 import java.net.URI
 import java.time.LocalDate
@@ -40,74 +43,9 @@ internal fun SchoolScreen(onOpen: (SchoolPage) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun SearchField(value: String, onChange: (String) -> Unit, label: Int = R.string.journal_search) {
-    OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true,
-        placeholder = { Text(stringResource(label)) }, shape = RoundedCornerShape(24.dp),
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) })
-}
-
-@Composable
-internal fun Filters(labels: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(labels) { index, label ->
-            FilterChip(selected == index, { onSelect(index) }, { Text(stringResource(label)) },
-                shape = MaterialTheme.shapes.extraLarge)
-        }
-    }
-}
-
-@Composable
 internal fun Hint(text: String, error: Boolean = false) {
     Text(text, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-internal fun JournalController.RefreshRow(shelf: Shelf, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (loading[shelf] == true) {
-            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-        } else {
-            if (failed[shelf] == true) Box(Modifier.weight(1f)) { Hint(stringResource(R.string.journal_error), true) }
-            IconButton({ refresh(shelf) }) {
-                Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.action_refresh))
-            }
-        }
-    }
-}
-
-internal fun safeLink(link: String): Boolean = runCatching {
-    val uri = URI(link)
-    uri.scheme.equals("https", true) && uri.host != null && uri.userInfo == null
-}.getOrDefault(false)
-
-@Composable
-private fun WebLink(title: String, link: String) {
-    val handler = LocalUriHandler.current
-    val context = LocalContext.current
-    TextButton(onClick = {
-        try {
-            handler.openUri(link)
-        } catch (_: IllegalArgumentException) {
-            Toast.makeText(context, R.string.journal_link_error, Toast.LENGTH_SHORT).show()
-        }
-    }) { Text(title) }
-}
-
-@Composable
-internal fun EntryBody(row: JournalEntry) {
-    val (text, links) = remember(row.body) {
-        val html = if (Regex("<[a-zA-Z/][^>]*>").containsMatchIn(row.body)) {
-            HtmlCompat.fromHtml(row.body, HtmlCompat.FROM_HTML_MODE_COMPACT)
-        } else null
-        val plain = html?.toString()?.trim() ?: row.body
-        val anchors = html?.getSpans(0, html.length, URLSpan::class.java)?.map { it.url }.orEmpty()
-        val inline = Regex("""https://[^\s<>"]+""").findAll(plain).map { it.value.trimEnd('.', ',', ')') }
-        plain to (anchors + inline).filter(::safeLink).distinct()
-    }
-    if (text.isNotBlank()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
-    row.attachments.filter { safeLink(it.link) }.forEach { WebLink(it.name, it.link) }
-    links.forEach { WebLink(URI(it).host, it) }
 }
 
 @Composable
@@ -130,12 +68,12 @@ internal fun BulletinScreen(
         LaunchedEffect(shelf) { controller.refresh(shelf) }
         remember(shelf) { controller.store.entries(shelf) }.collectAsStateWithLifecycle(emptyList()).value
     }
-    val shown = remember(rows, query, filter, flags, today) {
-        rows.filter { row ->
+    val results = matchingEntries(rows, query)
+    val shown = remember(results, filter, flags, today) {
+        results.orEmpty().filter { row ->
             val past = row.date?.isBefore(today) == true
             val finished = "done:${row.id}" in flags
-            val matches = listOf(row.title, row.detail, row.body).any { it.contains(query.trim(), true) }
-            matches && when {
+            when {
                 homework -> filter == 0 || (filter == 2) == finished
                 shelf == Shelf.Announcements -> true
                 else -> filter == 2 || (filter == 1) == past
@@ -152,51 +90,96 @@ internal fun BulletinScreen(
             }
         }
     }
-    SubPageScaffold(stringResource(page.title), onBack) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = pageContentPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (page) {
-                SchoolPage.Surveys -> item {
-                    val link = account?.questionnaireRoot?.takeIf(::safeLink)
-                    if (link == null) Hint(stringResource(R.string.journal_no_survey)) else {
-                        Hint(stringResource(R.string.journal_survey_hint))
-                        WebLink(URI(link).host, link)
-                    }
-                }
-                SchoolPage.Praise -> {
-                    val positive = praise.filter { it.positive ?: ((it.content.removeSuffix("p").toIntOrNull() ?: 0) > 0) }
-                    item { Hint(stringResource(R.string.journal_praise_hint)) }
-                    if (positive.isEmpty()) item { Hint(stringResource(R.string.journal_nothing)) }
-                    itemsIndexed(positive, key = { _, row -> row.id }) { index, row ->
-                        val key = row.reviewKey()
-                        GroupRow(rowPosition(index, positive.size), if (key in unread) ({ onRead(key) }) else null,
-                            listOfNotNull(row.columnName, row.content).joinToString(" ").ifBlank { stringResource(page.title) },
-                            subtitle = listOfNotNull(row.comment, row.teacherName, row.createdAt?.let { shortDate(it) }).joinToString("\n"),
-                            leading = { RowIcon(R.drawable.ic_star_fill) }, indicator = RowIndicator.None, unread = key in unread)
-                    }
-                }
-                else -> {
-                    val source = requireNotNull(shelf)
-                    item {
-                        SearchField(query, { query = it })
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                if (source != Shelf.Announcements) Filters(
-                                    if (homework) listOf(R.string.journal_all, R.string.journal_todo, R.string.journal_done)
-                                    else listOf(R.string.journal_upcoming, R.string.journal_past, R.string.journal_all),
-                                    filter, { filter = it })
+    val loading = shelf != null && controller.loading[shelf] == true
+    val error = shelf != null && controller.failed[shelf] == true
+    val list = rememberLazyListState()
+    val search = page != SchoolPage.Surveys
+    val positive = remember(page, praise, query) {
+        if (page != SchoolPage.Praise) emptyList() else praise.filter { row ->
+            val isPraise = row.positive ?: ((row.content.removeSuffix("p").toIntOrNull() ?: 0) > 0)
+            isPraise && listOfNotNull(row.columnName, row.comment, row.teacherName, row.content)
+                .any { it.contains(query.trim(), true) }
+        }
+    }
+    SubPageScaffold(
+        stringResource(page.title), onBack, modifier = Modifier.imePadding(),
+        onRefresh = shelf?.let { { controller.refresh(it) } },
+        bottomBar = if (!search) null else ({
+            GlassSearchField(
+                query, {
+                    query = it
+                    list.requestScrollToItem(0)
+                }, stringResource(R.string.journal_search),
+                Modifier.padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp),
+                fieldModifier = Modifier.testTag("journal_search"),
+            )
+        }),
+    ) {
+        RefreshablePage(loading, { shelf?.let(controller::refresh) }, enabled = shelf != null) {
+            LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = pageContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                when (page) {
+                    SchoolPage.Surveys -> item {
+                        val link = account?.questionnaireRoot?.takeIf(::safeLink)
+                        if (link == null) {
+                            EmptyState(stringResource(R.string.journal_no_survey), page.icon, Modifier.fillParentMaxHeight())
+                        } else {
+                            Column(Modifier.fillParentMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center) {
+                                EmptyState(stringResource(R.string.journal_survey_hint), page.icon)
+                                WebLink(URI(link).host, link)
                             }
-                            if (controller.failed[source] != true) with(controller) { RefreshRow(source) }
-                        }
-                        if (controller.failed[source] == true) with(controller) { RefreshRow(source) }
-                        if (homework) Hint(stringResource(R.string.journal_homework_hint))
-                        if (shown.isEmpty() && controller.loading[source] != true && controller.failed[source] != true) {
-                            Hint(stringResource(if (rows.isEmpty()) R.string.journal_nothing else R.string.journal_no_match))
                         }
                     }
-                    itemsIndexed(shown, key = { _, row -> row.id }) { index, row ->
-                        val done = "done:${row.id}" in flags
-                        if (row.date != null && row.date != shown.getOrNull(index - 1)?.date) SectionLabel(shortDate(row.date!!))
-                        BulletinCard(row, page, done, today) { controller.flag("done:${row.id}", !done) }
+                    SchoolPage.Praise -> {
+                        item { JournalInfo(R.string.journal_praise_hint) }
+                        if (positive.isEmpty()) item {
+                            val label = if (query.isBlank()) R.string.journal_nothing else R.string.journal_no_match
+                            EmptyState(stringResource(label), page.icon, Modifier.fillParentMaxHeight(.85f))
+                        }
+                        itemsIndexed(positive, key = { _, row -> row.id }) { index, row ->
+                            val key = row.reviewKey()
+                            GroupRow(rowPosition(index, positive.size), if (key in unread) ({ onRead(key) }) else null,
+                                listOfNotNull(row.columnName, row.content).joinToString(" ").ifBlank { stringResource(page.title) },
+                                subtitle = listOfNotNull(row.comment, row.teacherName, row.createdAt?.let { shortDate(it) })
+                                    .joinToString("\n"),
+                                leading = { RowIcon(page.icon) }, indicator = RowIndicator.None, unread = key in unread)
+                        }
+                    }
+                    else -> {
+                        if (shelf != Shelf.Announcements) item(key = "filters") {
+                            BulletinFilters(homework, filter) {
+                                filter = it
+                                list.requestScrollToItem(0)
+                            }
+                        }
+                        if (homework && rows.isNotEmpty()) item(key = "private") {
+                            JournalInfo(R.string.journal_homework_hint)
+                        }
+                        if (error && shown.isNotEmpty()) item { Hint(stringResource(R.string.journal_error), true) }
+                        if (results == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                        if (shown.isEmpty() && results != null && !loading) item(key = "empty") {
+                            val message = when {
+                                error -> R.string.journal_error
+                                query.isNotBlank() -> R.string.journal_no_match
+                                homework && filter == 1 && rows.isNotEmpty() -> R.string.journal_no_pending
+                                homework && rows.isEmpty() -> R.string.journal_no_homework
+                                filter == 0 && page == SchoolPage.Meetings -> R.string.journal_no_meetings
+                                filter == 0 && page in listOf(SchoolPage.Planned, SchoolPage.Extra) -> R.string.journal_no_lessons
+                                rows.isEmpty() -> R.string.journal_nothing
+                                else -> R.string.journal_no_match
+                            }
+                            EmptyState(stringResource(message),
+                                if (query.isNotBlank()) R.drawable.ic_search_off else page.icon, Modifier.fillParentMaxHeight(.8f))
+                        }
+                        itemsIndexed(shown, key = { _, row -> row.id }) { index, row ->
+                            val done = homework && "done:${row.id}" in flags
+                            val date = row.date
+                            Column(Modifier.animateItem()) {
+                                if (date != null && date != shown.getOrNull(index - 1)?.date) SectionLabel(shortDate(date))
+                                BulletinCard(row, page, done, today) { controller.flag("done:${row.id}", !done) }
+                            }
+                        }
                     }
                 }
             }
@@ -205,26 +188,70 @@ internal fun BulletinScreen(
 }
 
 @Composable
+private fun BulletinFilters(homework: Boolean, filter: Int, choose: (Int) -> Unit) {
+    val items = if (homework) listOf(
+        R.string.journal_all to R.drawable.ic_menu_book,
+        R.string.journal_todo to R.drawable.ic_radio_button_unchecked,
+        R.string.journal_done to R.drawable.ic_check_circle,
+    ) else listOf(
+        R.string.journal_upcoming to R.drawable.ic_schedule,
+        R.string.journal_past to R.drawable.ic_event_busy,
+        R.string.journal_all to R.drawable.ic_calendar_month,
+    )
+    FilterPills { compact ->
+        items.forEachIndexed { index, (label, icon) ->
+            FilterPill(index == filter, icon, label, compact) { choose(index) }
+        }
+    }
+}
+
+@Composable
 private fun BulletinCard(row: JournalEntry, page: SchoolPage, done: Boolean, today: LocalDate, toggle: () -> Unit) {
     val homework = page == SchoolPage.Homework
     val colors = MaterialTheme.colorScheme
-    Surface(color = if (done) colors.secondaryContainer else colors.surfaceContainerHigh, shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(row.title.ifBlank { stringResource(page.title) }, style = MaterialTheme.typography.titleMedium)
-                    val details = listOf(row.time, row.detail).filter(String::isNotBlank).joinToString(" · ")
-                    if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
-                }
-                if (homework) IconToggleButton(done, { toggle() }) {
+    val background by animateColorAsState(if (done) colors.surfaceContainer else colors.surfaceContainerHigh,
+        MaterialTheme.motionScheme.fastEffectsSpec())
+    val overdue = homework && !done && row.date?.isBefore(today) == true
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val hasContent = row.body.isNotBlank() || row.attachments.isNotEmpty()
+    val preview = remember(row.body, homework) { if (homework) plainMessage(row.body).trim() else "" }
+    val angle by animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
+    Column(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(background)
+            .then(if (hasContent) Modifier.clickable { expanded = !expanded } else Modifier)
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (homework) {
+                IconToggleButton(done, { toggle() }) {
                     Icon(painterResource(if (done) R.drawable.ic_check_circle_fill else R.drawable.ic_radio_button_unchecked),
-                        stringResource(R.string.journal_done))
+                        stringResource(if (done) R.string.journal_todo else R.string.journal_done),
+                        tint = if (overdue) colors.error else colors.primary)
                 }
+            } else RowIcon(page.icon)
+            Column(Modifier.weight(1f)) {
+                Text(row.title.ifBlank { stringResource(page.title) }, style = MaterialTheme.typography.titleMedium,
+                    textDecoration = if (done) TextDecoration.LineThrough else null)
+                val details = listOf(row.time, row.detail).filter(String::isNotBlank).joinToString(" · ")
+                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                if (overdue) Text(stringResource(R.string.journal_overdue), style = MaterialTheme.typography.labelMedium,
+                    color = colors.error)
             }
-            if (homework && !done && row.date?.isBefore(today) == true) Hint(stringResource(R.string.journal_overdue), true)
-            if (row.answerRequired) Hint(stringResource(R.string.journal_answer))
-            EntryBody(row)
+            if (hasContent) Icon(
+                painterResource(R.drawable.ic_expand_more),
+                stringResource(if (expanded) R.string.row_expanded else R.string.row_collapsed),
+                Modifier.rotate(angle), tint = colors.onSurfaceVariant,
+            )
+        }
+        if (row.answerRequired) JournalInfo(R.string.journal_answer)
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EntryBody(row)
+            }
+        } else if (preview.isNotEmpty() && !done) {
+            Text(preview, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

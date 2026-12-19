@@ -31,8 +31,10 @@ If you are on 1.0.2, install 1.0.2.1 from GitHub Releases. The in-app updater in
 
 - **Timetable** shows lessons by day, including substitutions, cancellations and room changes.
 - **Grades and attendance** lets you review individual entries, subject averages and attendance summaries. You can also check tests, behaviour notes, school information and the lucky number when your school supplies them.
-- **Mail** in More lets you search the inbox, sent mail and trash, star messages, reply, forward text and resume drafts. Tap the envelope beside a teacher to start a message. Drafts and stars stay on this device.
-- **Homework** in More lists assignments by due date. Checking one off is private. Send any required answer separately.
+- **Today** shows the next school day’s dated timetable after class. If there are no later lessons on file, you can still review today’s finished lessons.
+- **Mail** in More opens your inbox. Choose a folder at the bottom, pull down to refresh, or search names, subjects, message text and attachment names. Tap a message to read, reply or forward. Hold a row or tap an avatar to select messages. Select all applies to the current results. Moving mail to Trash requires confirmation.
+- **New message** lets you search for recipients or pick several people from Teachers. You can also start from the envelope beside a teacher. Select text to apply bold, italic or underline. Back saves a draft. Drafts, stars and manual unread reminders stay on this device.
+- **Homework** in More lists assignments by due date. Search by subject or instructions and filter by completion. Checking a task off is private. Send any required answer separately.
 - **School** in More groups meetings, announcements, additional and planned lessons, praise and the questionnaire link supplied by VULCAN. Praise uses the selected term in Grades.
 - **Parents** can select the edit button beside an unexcused absence to submit a reason when the school supplies a lesson identifier. The school decides whether to excuse the absence.
 - **Read indicators** clear on settled calendar days and visible grade previews. More → Mark all read clears register updates. Mail is read separately.

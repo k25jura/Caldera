@@ -286,11 +286,16 @@ class HebeClient(
         })
     }
 
-    suspend fun markMessageRead(account: Account, key: String) = submit(account, "messages/status", buildJsonObject {
-        put("BoxKey", requireNotNull(account.mailbox).key)
-        put("MessageKey", key)
-        put("Status", 1)
-    })
+    suspend fun markMessageRead(account: Account, key: String) = messageStatus(account, key, 1)
+
+    suspend fun moveMessageToTrash(account: Account, key: String) = messageStatus(account, key, 2)
+
+    private suspend fun messageStatus(account: Account, key: String, status: Int) =
+        submit(account, "messages/status", buildJsonObject {
+            put("BoxKey", requireNotNull(account.mailbox).key)
+            put("MessageKey", key)
+            put("Status", status)
+        })
 
     suspend fun justify(account: Account, lessonClassId: Int, reason: String) {
         require(account.login?.loginRole?.trim().equals("opiekun", ignoreCase = true))

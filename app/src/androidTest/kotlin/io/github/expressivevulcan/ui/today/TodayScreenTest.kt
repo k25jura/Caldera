@@ -1,6 +1,7 @@
 package io.github.expressivevulcan.ui.today
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -213,6 +214,12 @@ class TodayScreenTest {
             }
         }
 
+        // Tomorrow's timetable is now available after the last lesson. Check both views.
+        compose.onNodeWithTag("today_chip_Lessons").assertIsSelected()
+        compose.onNodeWithTag(ROW_NUMBER_TAG, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(GlyphColorKey, change))
+        compose.onNodeWithTag("today_chip_Changes").performClick()
         compose.onNodeWithTag("today_chip_Changes").assertIsSelected()
         compose.onNodeWithTag(ROW_NUMBER_TAG, useUnmergedTree = true)
             .assertIsDisplayed()
@@ -297,7 +304,7 @@ class TodayScreenTest {
 
         compose.onNodeWithTag("today_chip_NewGrades").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(context.getString(R.string.today_mark_all_read)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.journal_read_grades)).performClick()
 
         assertEquals(1, markedAll)
     }
@@ -314,7 +321,8 @@ class TodayScreenTest {
 
         val weekday = monday.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
         compose.onNodeWithText(context.getString(R.string.today_next_class, weekday)).assertIsDisplayed()
-        compose.onNodeWithText("Matematyka").assertIsDisplayed()
+        compose.onAllNodesWithText("Matematyka").assertCountEquals(2)
+        compose.onNodeWithTag("today_chip_Lessons").assertIsSelected()
         compose.onNodeWithText("Wszystkich Świętych").assertDoesNotExist()
     }
 }

@@ -365,7 +365,26 @@ class HebeClientTest {
         assertEquals("t", body.getValue("ThreadKey").jsonPrimitive.content)
         enqueueStatus(0, "OK")
         client.markMessageRead(pupil, letter.key)
-        assertTrue(server.takeRequest().target.endsWith("/mobile/messages/status"))
+        val read = server.takeRequest()
+        assertTrue(read.target.endsWith("/mobile/messages/status"))
+        assertTrue(read.body!!.utf8().contains("\"Status\":1"))
+
+        enqueueStatus(0, "OK")
+        client.moveMessageToTrash(pupil, letter.key)
+        val move = server.takeRequest()
+        assertEquals("POST", move.method)
+        assertTrue(move.target.endsWith("/mobile/messages/status"))
+        val status = Json.parseToJsonElement(move.body!!.utf8()).jsonObject.getValue("Envelope").jsonObject
+        assertEquals("own", status.getValue("BoxKey").jsonPrimitive.content)
+        assertEquals("m1", status.getValue("MessageKey").jsonPrimitive.content)
+        assertEquals("2", status.getValue("Status").jsonPrimitive.content)
+
+        enqueueStatus(0, "OK")
+        val markup = "<b>Thanks</b><br>See you soon."
+        client.send(pupil, listOf(letter.sender, MailAddress("staff2", "Jan")), "Trip", markup, null)
+        val bulk = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject.getValue("Envelope").jsonObject
+        assertEquals(2, bulk.getValue("Receiver").jsonArray.size)
+        assertEquals(markup, bulk.getValue("Content").jsonPrimitive.content)
     }
 
     @Test

@@ -90,7 +90,7 @@ fun AppearanceSettings(
             }
             item {
                 SwitchRow(
-                    icon = R.drawable.ic_task_alt,
+                    icon = R.drawable.ic_done_all,
                     title = R.string.settings_toolbar_read,
                     subtitle = R.string.settings_toolbar_read_desc,
                     checked = settings.markAllReadInToolbar,

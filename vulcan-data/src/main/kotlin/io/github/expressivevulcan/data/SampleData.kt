@@ -48,10 +48,22 @@ internal class SampleData(private val today: LocalDate) {
     )
 
     private val teacher = MailAddress("sample-teacher", "Anna Nowak")
+    private val librarian = MailAddress("sample-library", "Maria Lis", "Biblioteka")
+    private val tutor = MailAddress("sample-tutor", "Marek Zieliński", "Fizyka")
     val journal = listOf(
-        teacher.entry(),
-        JournalEntry(Shelf.Inbox, "welcome", "Wycieczka klasowa", "Zbiórka o 8:15 przed szkołą. Zabierzcie legitymacje.",
+        teacher.entry(), librarian.entry(), tutor.entry(),
+        MailAddress("sample-coach", "Karolina Maj", "Wychowanie fizyczne").entry(),
+        MailAddress("sample-office", "Sekretariat").entry(),
+        JournalEntry(Shelf.Inbox, "welcome", "Wycieczka klasowa",
+            "<p>Dzień dobry!</p><p>Zbiórka o <b>8:15</b> przed szkołą. Zabierzcie legitymacje.</p>" +
+                "<p>Do zobaczenia!<br><i>Anna Nowak</i></p>",
             today, "12:30", people = listOf(teacher), unread = true),
+        JournalEntry(Shelf.Inbox, "books", "Kiermasz książek w bibliotece szkolnej",
+            "Zapraszamy na dużej przerwie.", today.minusDays(1), "14:05", people = listOf(librarian)),
+        JournalEntry(Shelf.Inbox, "lab", "Zajęcia w pracowni",
+            "Spotykamy się w sali 12.", today.minusDays(2), "08:40", people = listOf(tutor)),
+        JournalEntry(Shelf.Inbox, "club", "Koło matematyczne",
+            "W środę zaczynamy o godzinie 15:00.", today.minusDays(4), "15:50", people = listOf(teacher)),
         JournalEntry(Shelf.Homework, "1", "Matematyka", "Rozwiąż zadania 3–5 ze strony 42.", today.plusDays(1), detail = teacher.name),
         JournalEntry(Shelf.Homework, "2", "Fizyka", "Przygotuj wykres ruchu wahadła.", today.plusDays(3), detail = teacher.name),
         JournalEntry(Shelf.Meetings, "1", "Zebranie klasy 3A", "Plan wycieczki i konsultacje.", today.plusDays(5), "17:00", "Sala 12"),

@@ -361,6 +361,51 @@ class VulcanRepositoryTest {
     }
 
     @Test
+    fun bulkMailFlagsAndPartialTrashOnlyChangeAcceptedRows() = runBlocking {
+        val sender = MailAddress("teacher", "Anna Nowak")
+        remote.account = remote.account.copy(mailbox = MailAddress("own", "Jan"))
+        remote.inbox = { listOf("1", "2").map { id ->
+            io.github.expressivevulcan.hebe.RemoteMail(id, id, sender = sender, subject = "Test $id")
+        } }
+        paired()
+        repository.sync()
+        val journal = repository.journal
+        val rows = journal.entries(Shelf.Inbox).first()
+        val receipts = mutableListOf<String>()
+        remote.onRead = { receipts += it }
+        journal.markRead(rows, true)
+        journal.star(rows.map { it.id }, true)
+        assertTrue(journal.flags.first().containsAll(listOf("read:1", "read:2", "star:1", "star:2")))
+        journal.markRead(rows, false)
+        assertTrue(journal.flags.first().containsAll(listOf("unread:1", "unread:2")))
+        journal.markRead(rows, true)
+        assertFalse("unread:1" in journal.flags.first())
+        assertEquals(listOf("1", "2"), receipts.sorted())
+        remote.onTrash = { if (it == "2") throw SocketTimeoutException() }
+        journal.trash(Shelf.Inbox, "1")
+        assertTrue(runCatching { journal.trash(Shelf.Inbox, "2") }.isFailure)
+        assertEquals("2", journal.entries(Shelf.Inbox).first().single().id)
+        assertEquals("1", journal.entries(Shelf.Trash).first().single().id)
+        assertTrue(runCatching { journal.trash(Shelf.Trash, "1") }.isFailure)
+    }
+
+    @Test
+    fun markingMoreThanOneSqliteBatchReadKeepsOtherMailFlags() = runBlocking {
+        repository.loadSampleData()
+        val journal = repository.journal
+        val rows = List(1_100) { JournalEntry(Shelf.Inbox, "batch-$it", "Mail", unread = true) }
+        val ids = rows.map { it.id }
+        journal.star(ids, true)
+        journal.markRead(rows, false)
+        journal.flag("star:other", true)
+        journal.markRead(rows, true)
+        journal.star(ids, false)
+        val flags = journal.flags.first()
+        assertTrue(ids.all { "read:$it" in flags && "unread:$it" !in flags && "star:$it" !in flags })
+        assertTrue("star:other" in flags)
+    }
+
+    @Test
     fun draftsAndPrivateFlagsSurviveRefreshAndClearOnSignOut() = runBlocking {
         repository.loadSampleData()
         val journal = repository.journal

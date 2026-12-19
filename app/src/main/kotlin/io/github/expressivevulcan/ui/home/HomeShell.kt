@@ -25,9 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +51,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
@@ -64,6 +60,7 @@ import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
 import io.github.expressivevulcan.ui.components.FloatingNavPill
+import io.github.expressivevulcan.ui.components.RefreshablePage
 import io.github.expressivevulcan.ui.components.GlassCircleButton
 import io.github.expressivevulcan.ui.components.GlassMenu
 import io.github.expressivevulcan.ui.components.GlassMenuItem
@@ -72,7 +69,6 @@ import io.github.expressivevulcan.ui.components.LocalTabAlpha
 import io.github.expressivevulcan.ui.components.LocalTabRise
 import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
-import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.pageContentPadding
@@ -233,7 +229,7 @@ fun HomeShell(
                 items = buildList {
                     add(GlassMenuItem(stringResource(R.string.journal_mail), R.drawable.ic_mail,
                         unread = mailUnread > 0, onClick = onOpenMail))
-                    add(GlassMenuItem(stringResource(R.string.journal_homework), R.drawable.ic_edit, onClick = onHomework))
+                    add(GlassMenuItem(stringResource(R.string.journal_homework), R.drawable.ic_menu_book, onClick = onHomework))
                     extraTabs.forEach { page ->
                         add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, unread = page.hasUnread(state), onClick = { selectTab(page) }))
                     }
@@ -245,36 +241,15 @@ fun HomeShell(
                     }
                     if (state.updates.keys.isNotEmpty() || state.updates.grades.isNotEmpty()) {
                         add(GlassMenuItem.Divider)
-                        add(GlassMenuItem(stringResource(R.string.today_mark_all_read), R.drawable.ic_task_alt,
+                        add(GlassMenuItem(stringResource(R.string.today_mark_all_read), R.drawable.ic_done_all,
                             onClick = { onEvent(HomeEvent.MarkAllRead(state.updates)) }))
                     }
                 },
             )
         },
     ) {
-        val refreshState = rememberPullToRefreshState()
         val padding = pageContentPadding(extraTop = if (banner != null) BannerHeight else 0.dp)
-        PullToRefreshBox(
-            isRefreshing = state.shell.isSyncing,
-            onRefresh = { onEvent(HomeEvent.Refresh) },
-            state = refreshState,
-            indicator = {
-                // In the overlay and raised, because the calendar floats there above the page and would cover it.
-                PageOverlaySlot {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = refreshState,
-                        isRefreshing = state.shell.isSyncing,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .zIndex(1f)
-                            .statusBarsPadding()
-                            .padding(top = 60.dp)
-                            .testTag("refresh_indicator"),
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
+        RefreshablePage(state.shell.isSyncing, { onEvent(HomeEvent.Refresh) }) {
             // The tab and its floating content share one opacity and position, even if another tab
             // is selected before this one settles.
             AnimatedContent(
@@ -420,7 +395,7 @@ private fun HomeTopBar(
                 }
             }
             GlassCircleButton(
-                icon = if (markAllReadInToolbar) R.drawable.ic_task_alt else R.drawable.ic_refresh,
+                icon = if (markAllReadInToolbar) R.drawable.ic_done_all else R.drawable.ic_refresh,
                 contentDescription = stringResource(if (markAllReadInToolbar) R.string.today_mark_all_read else R.string.action_refresh),
                 onClick = onToolbarAction,
                 hazeState = hazeState,

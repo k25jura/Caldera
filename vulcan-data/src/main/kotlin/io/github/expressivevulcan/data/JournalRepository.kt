@@ -3,6 +3,7 @@ package io.github.expressivevulcan.data
 import androidx.room.withTransaction
 import io.github.expressivevulcan.data.db.*
 import io.github.expressivevulcan.hebe.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,10 +22,11 @@ class JournalRepository internal constructor(
     internal val network = Mutex()
     private val dao = db.journalDao()
     fun entries(shelf: Shelf) = dao.observe(shelf)
+    fun entry(shelf: Shelf, id: String) = dao.entry(shelf, id)
     val flags = dao.flags().map { it.toSet() }
     val account = db.accountDao().observeAccount()
 
-    suspend fun refresh(shelf: Shelf) = network.withLock {
+    suspend fun refresh(shelf: Shelf): Unit = network.withLock {
         if (closed() || shelf == Shelf.Drafts) return
         val cached = db.accountDao().account() ?: return
         if (cached.isSample) return
@@ -50,13 +52,54 @@ class JournalRepository internal constructor(
         }
     }
 
-    suspend fun read(message: JournalEntry) {
-        require(message.shelf == Shelf.Inbox)
-        flag("read:${message.id}", true)
-        network.withLock {
+    // Stay below the SQLite parameter limit even when Select all spans several pages.
+    private suspend fun setFlags(names: List<String>, enabled: Boolean) {
+        if (enabled) dao.setFlags(names.map(::JournalFlag))
+        else names.chunked(500).forEach { dao.unsetFlags(it) }
+    }
+
+    suspend fun star(ids: Collection<String>, enabled: Boolean) = local.withLock {
+        if (!closed()) db.withTransaction { setFlags(ids.map { "star:$it" }, enabled) }
+    }
+
+    /** Apply the selection locally before waiting for any network acknowledgement. */
+    suspend fun markRead(messages: List<JournalEntry>, read: Boolean) {
+        require(messages.all { it.shelf == Shelf.Inbox && !it.withdrawn })
+        val notify = local.withLock {
+            if (closed()) return
+            db.withTransaction {
+                setFlags(messages.map { "unread:${it.id}" }, enabled = !read)
+                if (!read) return@withTransaction emptyList()
+                val readFlags = messages.map { "read:${it.id}" }
+                val previous = readFlags.chunked(500).flatMap { dao.existingFlags(it) }.toHashSet()
+                val unread = messages.filter { it.unread && "read:${it.id}" !in previous }
+                setFlags(readFlags, true)
+                unread
+            }
+        }
+        // Release the network gate between messages so a large selection cannot block a send.
+        for (row in notify) network.withLock {
             if (closed()) return
             val cached = db.accountDao().account() ?: return
-            if (!cached.isSample) remote.read(cached.toRemote(emptyList()), message.id)
+            if (cached.isSample) return
+            remote.read(cached.toRemote(emptyList()), row.id)
+        }
+    }
+
+    /** Only move a message after the server accepts it. */
+    suspend fun trash(shelf: Shelf, id: String) = network.withLock {
+        require(shelf == Shelf.Inbox || shelf == Shelf.Sent)
+        check(!closed())
+        val row = checkNotNull(dao.entry(shelf, id).first())
+        val cached = checkNotNull(db.accountDao().account())
+        if (!cached.isSample) {
+            check(!row.id.startsWith("local-sent:"))
+            remote.trash(cached.toRemote(emptyList()), row.id)
+        }
+        db.withTransaction {
+            dao.remove(row)
+            dao.save(listOf(row.copy(shelf = Shelf.Trash, unread = false)))
+            dao.unset("unread:$id")
         }
     }
 
@@ -82,7 +125,9 @@ class JournalRepository internal constructor(
         }
         db.withTransaction {
             dao.deleteDraft(draft.id)
-            dao.save(listOf(draft.stamped().copy(shelf = Shelf.Sent)))
+            // The server assigns the message key. Never send a draft UUID to messages/status.
+            val id = if (cached.isSample) draft.id else "local-sent:${draft.id}"
+            dao.save(listOf(draft.stamped().copy(shelf = Shelf.Sent, id = id)))
         }
     }
 
@@ -110,7 +155,7 @@ internal fun RemoteMail.entry(shelf: Shelf) = JournalEntry(
     shelf, key, subject, if (withdrawn) "" else content, sent?.toLocalDate(), sent?.toLocalTime()?.toString().orEmpty(),
     people = if (shelf == Shelf.Sent) receivers else listOf(sender),
     thread = thread, attachments = if (withdrawn) emptyList() else attachments,
-    unread = shelf == Shelf.Inbox && read == null && !withdrawn, withdrawn = withdrawn,
+    unread = shelf == Shelf.Inbox && read.isNullOrBlank() && !withdrawn, withdrawn = withdrawn,
 )
 
 internal fun RemoteBulletin.entry(shelf: Shelf): JournalEntry {

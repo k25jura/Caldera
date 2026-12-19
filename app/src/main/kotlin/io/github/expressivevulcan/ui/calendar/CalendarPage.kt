@@ -2,7 +2,10 @@ package io.github.expressivevulcan.ui.calendar
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.stopScroll
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import io.github.expressivevulcan.ui.components.EmptyState
+import io.github.expressivevulcan.R
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -12,8 +15,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,14 +48,9 @@ enum class CalendarPaging { Day, Week }
 
 /** A page with no list. Scrollable although it is short, so pull to refresh still reaches it. */
 @Composable
-fun PageMessage(text: String, padding: PaddingValues, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 26.dp, start = 10.dp),
-        )
+fun PageMessage(text: String, padding: PaddingValues, modifier: Modifier = Modifier, icon: Int = R.drawable.ic_calendar_month) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(padding)) {
+        EmptyState(text, icon, Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight))
     }
 }
 

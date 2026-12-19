@@ -11,13 +11,13 @@ import kotlinx.coroutines.flow.*
 import java.util.UUID
 
 internal enum class SchoolPage(val title: Int, val icon: Int, val shelf: Shelf? = null) {
-    Meetings(R.string.journal_meetings, R.drawable.ic_person, Shelf.Meetings),
-    Announcements(R.string.journal_announcements, R.drawable.ic_notifications, Shelf.Announcements),
+    Meetings(R.string.journal_meetings, R.drawable.ic_groups, Shelf.Meetings),
+    Announcements(R.string.journal_announcements, R.drawable.ic_campaign, Shelf.Announcements),
     Extra(R.string.journal_extra, R.drawable.ic_more_time, Shelf.Extra),
-    Planned(R.string.journal_planned, R.drawable.ic_calendar_month, Shelf.Planned),
-    Praise(R.string.journal_praise, R.drawable.ic_star),
-    Surveys(R.string.journal_surveys, R.drawable.ic_assignment),
-    Homework(R.string.journal_homework, R.drawable.ic_task_alt, Shelf.Homework),
+    Planned(R.string.journal_planned, R.drawable.ic_event_note, Shelf.Planned),
+    Praise(R.string.journal_praise, R.drawable.ic_workspace_premium),
+    Surveys(R.string.journal_surveys, R.drawable.ic_quiz),
+    Homework(R.string.journal_homework, R.drawable.ic_menu_book, Shelf.Homework),
 }
 
 internal fun JournalEntry.isUnread(flags: Set<String>) = shelf == Shelf.Inbox && !withdrawn &&
@@ -64,22 +64,58 @@ internal class JournalController(val store: JournalRepository, private val scope
     }
 
     fun flag(name: String, enabled: Boolean) {
-        scope.launch { store.flag(name, enabled) }
+        scope.launch {
+            if (!attempt { store.flag(name, enabled) }) notice = R.string.journal_action_error
+        }
     }
 
-    fun read(message: JournalEntry) {
+    fun markRead(messages: List<JournalEntry>, read: Boolean) {
         scope.launch {
-            if ("unread:${message.id}" in flags.value) store.flag("unread:${message.id}", false)
-            else if (!attempt { store.read(message) }) notice = R.string.journal_local_read
+            if (!attempt { store.markRead(messages, read) }) notice = R.string.journal_local_read
         }
+    }
+
+    fun star(ids: Collection<String>, enabled: Boolean) {
+        scope.launch {
+            if (!attempt { store.star(ids, enabled) }) notice = R.string.journal_action_error
+        }
+    }
+
+    var removing by mutableStateOf(false)
+        private set
+
+    fun remove(shelf: Shelf, ids: List<String>) {
+        if (removing || ids.isEmpty()) return
+        removing = true
+        scope.launch {
+            try {
+                for (id in ids) {
+                    if (shelf == Shelf.Drafts) {
+                        saves.remove(id)?.cancelAndJoin()
+                        if (draft?.id == id) draft = null
+                        if (!attempt { store.discard(id) }) notice = R.string.journal_save_error
+                    } else if (!attempt { store.trash(shelf, id) }) {
+                        notice = R.string.journal_trash_error
+                    }
+                }
+            } finally {
+                removing = false
+            }
+        }
+    }
+
+    suspend fun restore(id: String) {
+        if (draft?.id == id || completed == id) return
+        val saved = store.entry(Shelf.Drafts, id).first()
+        if (draft == null && completed != id) draft = saved ?: JournalEntry(Shelf.Drafts, id, "")
     }
 
     fun begin(source: JournalEntry? = null, forward: Boolean = false): String {
         val next = when {
             source == null -> JournalEntry(Shelf.Drafts, UUID.randomUUID().toString(), "")
-            source.shelf == Shelf.Drafts -> source
+            source.shelf == Shelf.Drafts -> draft?.takeIf { it.id == source.id } ?: source
             forward -> JournalEntry(Shelf.Drafts, UUID.randomUUID().toString(), "Fwd: ${source.title}",
-                "\n\n${source.names()}\n${source.body}")
+                forwardBody(source.names(), source.body))
             else -> JournalEntry(Shelf.Drafts, UUID.randomUUID().toString(),
                 if (source.title.startsWith("Re:", true)) source.title else "Re: ${source.title}",
                 people = source.people, thread = source.thread)
@@ -90,7 +126,12 @@ internal class JournalController(val store: JournalRepository, private val scope
         return next.id
     }
 
-    fun edit(value: JournalEntry) {
+    /** Apply edits to the latest version, including callbacks arriving in the same frame. */
+    fun update(id: String, change: (JournalEntry) -> JournalEntry) {
+        if (!sending) draft?.takeIf { it.id == id }?.let { edit(change(it)) }
+    }
+
+    private fun edit(value: JournalEntry) {
         draft = value
         draftError = 0
         saves[value.id]?.cancel()
@@ -101,7 +142,10 @@ internal class JournalController(val store: JournalRepository, private val scope
     }
 
     private suspend fun persist(value: JournalEntry) {
-        if (!attempt { store.saveDraft(value) }) draftError = R.string.journal_save_error
+        if (!attempt { store.saveDraft(value) }) {
+            if (draft?.id == value.id) draftError = R.string.journal_save_error
+            notice = R.string.journal_save_error
+        }
         saves.remove(value.id, currentCoroutineContext().job)
     }
 
@@ -117,11 +161,13 @@ internal class JournalController(val store: JournalRepository, private val scope
         sending = true
         scope.launch {
             saves.remove(current.id)?.cancelAndJoin()
+            if (!discard && !attempt { store.saveDraft(current) }) {
+                draftError = R.string.journal_save_error
+                sending = false
+                return@launch
+            }
             val success = attempt {
-                if (discard) store.discard(current.id) else {
-                    store.saveDraft(current)
-                    store.send(current)
-                }
+                if (discard) store.discard(current.id) else store.send(current)
             }
             if (success) {
                 draft = null

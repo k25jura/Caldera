@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -51,6 +53,7 @@ fun PageScaffold(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     chrome: @Composable BoxScope.() -> Unit = {},
+    bottomFade: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val page = LocalAppTokens.current.pageBackground
@@ -68,12 +71,14 @@ fun PageScaffold(
                 content()
             }
             EdgeFade(
-                colors = easedFade(page, fadesOutDownwards = true),
+                page = page,
+                fadesOutDownwards = true,
                 height = top + EdgeFadeBeyondSystemBar,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            EdgeFade(
-                colors = easedFade(page, fadesOutDownwards = false),
+            if (bottomFade) EdgeFade(
+                page = page,
+                fadesOutDownwards = false,
                 height = bottom + EdgeFadeBeyondSystemBar,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -84,20 +89,19 @@ fun PageScaffold(
 }
 
 @Composable
-private fun EdgeFade(colors: List<Color>, height: Dp, modifier: Modifier = Modifier) {
-    val brush = remember(colors) { Brush.verticalGradient(colors) }
-    Box(modifier.fillMaxWidth().height(height).background(brush))
+private fun EdgeFade(page: Color, fadesOutDownwards: Boolean, height: Dp, modifier: Modifier = Modifier) {
+    // Tint the alpha ramp once. Interpolating page RGB at every stop dithers even an empty page.
+    val brush = remember(fadesOutDownwards) { Brush.verticalGradient(easedFade(fadesOutDownwards)) }
+    val tint = remember(page) { ColorFilter.tint(page) }
+    Canvas(modifier.fillMaxWidth().height(height)) { drawRect(brush, colorFilter = tint) }
 }
 
-/**
- * A smoothstep ramp in explicit stops. A two-stop gradient shows a hard line where it ends, and the
- * transparent end keeps the page's own colour so the middle never turns muddy.
- */
-private fun easedFade(page: Color, fadesOutDownwards: Boolean): List<Color> {
+/** A smoothstep ramp avoids a hard line at the transparent edge. */
+private fun easedFade(fadesOutDownwards: Boolean): List<Color> {
     val stops = List(FADE_STOPS) { index ->
         val position = index / (FADE_STOPS - 1f)
         val t = ((position - OPAQUE_EDGE) / (1f - OPAQUE_EDGE)).coerceAtLeast(0f)
-        page.copy(alpha = 1f - t * t * (3f - 2f * t))
+        Color.White.copy(alpha = 1f - t * t * (3f - 2f * t))
     }
     return if (fadesOutDownwards) stops else stops.reversed()
 }

@@ -33,7 +33,7 @@ private val GradeColumn = 92.dp
 fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Modifier = Modifier) {
     Arrival(results.isEmpty(), kind = { it }) { empty ->
         if (empty) {
-            PageMessage(stringResource(R.string.grades_empty), padding, modifier)
+            PageMessage(stringResource(R.string.grades_empty), padding, modifier, icon = R.drawable.ic_star)
             return@Arrival
         }
         LazyColumn(

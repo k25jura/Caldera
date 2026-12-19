@@ -111,6 +111,7 @@ class CheckWorkerTest {
         override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin> = emptyList()
         override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) = Unit
         override suspend fun read(account: Account, key: String) = Unit
+        override suspend fun trash(account: Account, key: String) = Unit
         override suspend fun justify(account: Account, lesson: Int, reason: String) = Unit
         override suspend fun forgetDevice() = Unit
     }

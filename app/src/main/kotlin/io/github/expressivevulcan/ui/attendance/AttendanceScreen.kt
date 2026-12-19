@@ -137,7 +137,7 @@ fun AttendanceScreen(
                                     }
                                 }
                                 is AttendancePage.Holiday -> PageMessage(page.name, padding)
-                                AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding)
+                                AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding, icon = R.drawable.ic_task_alt)
                                 AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
                                 AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                     LoadingIndicator()
@@ -203,7 +203,7 @@ private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread:
         },
         statusColor = MaterialTheme.colorScheme.primary,
         trailing = if (!canRequest || filed) null else ({
-            androidx.compose.material3.FilledTonalIconButton({ onJustify?.invoke(row) }) {
+            androidx.compose.material3.FilledTonalIconButton({ onJustify(row) }) {
                 Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.journal_justify))
             }
         }),

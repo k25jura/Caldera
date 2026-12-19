@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -414,8 +416,9 @@ class TimetableScreenTest {
         val lesson = substitution("Geografia")
         showWith(lesson, listOf(presentAt(lesson)))
 
+        // The switch also says "Substitutions". Only the lesson row describes its status.
         compose.onNodeWithText("Substitute lesson").assertIsDisplayed()
-        compose.onAllNodesWithText(text(R.string.lesson_substituted), substring = true).assertCountEquals(0)
+            .assert(!hasText(text(R.string.lesson_substituted), substring = true))
     }
 
     @Test
@@ -430,7 +433,8 @@ class TimetableScreenTest {
     fun substitutionWithUnknownPlanSaysSubstitution() {
         showWith(substitution(null))
 
-        compose.onNodeWithText(text(R.string.lesson_substituted), substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Substitute lesson").assertIsDisplayed()
+            .assert(hasText(text(R.string.lesson_substituted), substring = true))
     }
 
     @Test
