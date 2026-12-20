@@ -408,10 +408,15 @@ class HebeClientTest {
         val date = java.time.LocalDate.of(2026, 9, 1)
         for (kind in Bulletin.entries) {
             server.enqueue(MockResponse.Builder().body("""{"Status":{"Code":0},"Envelope":[{
-                "Id":7,"DeadlineAt":"2026-09-11","Subject":{"Name":"Physics","Id":2},"Content":"Motion"
+                "Id":7,"DeadlineAt":"2026-09-11","Subject":{"Name":"Physics","Id":2},"Content":"Motion",
+                "CreatedAt":"2026-09-01T07:36:00","DateAt":"2026-09-02","IsAnswerRequired":true,
+                "AnswerAt":"2026-09-03T11:24:00"
             }]}""").build())
             val row = client.bulletins(accountOnServer(), kind, date, date.plusDays(14)).single()
             assertEquals(date.plusDays(10), row.deadline)
+            assertEquals(date.atTime(7, 36), row.createdAt)
+            assertEquals(date.plusDays(2).atTime(11, 24), row.answerAt)
+            assertTrue(row.answerRequired)
             val target = server.takeRequest().target
             assertTrue(target.contains("/mobile/${kind.path}?pupilId=777"))
             when (kind) {

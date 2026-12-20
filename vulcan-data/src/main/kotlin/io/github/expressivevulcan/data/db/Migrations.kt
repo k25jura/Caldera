@@ -93,6 +93,14 @@ private val STATEMENTS_4_5 = listOf(
     "CREATE TABLE IF NOT EXISTS `teacher` (`id` INTEGER NOT NULL, `name` TEXT, `surname` TEXT, `displayName` TEXT, `description` TEXT, PRIMARY KEY(`id`))",
 )
 
+internal val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (field in listOf("subject", "assignedOn", "createdAt", "answerAt", "deadline")) {
+            db.execSQL("ALTER TABLE journal ADD COLUMN assignment_$field TEXT")
+        }
+    }
+}
+
 internal val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE account ADD COLUMN boxKey TEXT")

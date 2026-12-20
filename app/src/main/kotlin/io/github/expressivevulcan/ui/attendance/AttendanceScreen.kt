@@ -28,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.Orientation
+import io.github.expressivevulcan.ui.components.swipeStep
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -99,7 +101,10 @@ fun AttendanceScreen(
                 modifier = Modifier.padding(start = start, end = end, top = top),
             )
         },
-        modifier = modifier.fillMaxSize(),
+        // Child day and month pagers get first refusal. The switch itself always changes views.
+        modifier = modifier.fillMaxSize().swipeStep(Orientation.Horizontal, !calendar.isOpen) {
+            view = (view + it).coerceIn(0, 1)
+        },
     ) { belowSwitch ->
         ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
             if (shown == 0) {

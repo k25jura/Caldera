@@ -2,21 +2,19 @@ package io.github.expressivevulcan.ui.journal
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -116,7 +114,14 @@ internal fun BulletinScreen(
         }),
     ) {
         RefreshablePage(loading, { shelf?.let(controller::refresh) }, enabled = shelf != null) {
-            LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = pageContentPadding(),
+            LazyColumn(state = list, modifier = Modifier.fillMaxSize()
+                .swipeStep(Orientation.Horizontal, shelf != null && shelf != Shelf.Announcements) { step ->
+                    val next = (filter + step).coerceIn(0, 2)
+                    if (next != filter) {
+                        filter = next
+                        list.requestScrollToItem(0)
+                    }
+                }, contentPadding = pageContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 when (page) {
                     SchoolPage.Surveys -> item {
@@ -141,8 +146,12 @@ internal fun BulletinScreen(
                             val key = row.reviewKey()
                             GroupRow(rowPosition(index, positive.size), if (key in unread) ({ onRead(key) }) else null,
                                 listOfNotNull(row.columnName, row.content).joinToString(" ").ifBlank { stringResource(page.title) },
-                                subtitle = listOfNotNull(row.comment, row.teacherName, row.createdAt?.let { shortDate(it) })
-                                    .joinToString("\n"),
+                                subtitle = listOfNotNull(row.comment, row.teacherName).joinToString("\n"),
+                                trailing = row.createdAt?.let { date -> ({
+                                    Text(shortDate(date), Modifier.widthIn(max = 106.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }) },
                                 leading = { RowIcon(page.icon) }, indicator = RowIndicator.None, unread = key in unread)
                         }
                     }
@@ -176,8 +185,17 @@ internal fun BulletinScreen(
                             val done = homework && "done:${row.id}" in flags
                             val date = row.date
                             Column(Modifier.animateItem()) {
-                                if (date != null && date != shown.getOrNull(index - 1)?.date) SectionLabel(shortDate(date))
-                                BulletinCard(row, page, done, today) { controller.flag("done:${row.id}", !done) }
+                                val first = index == 0 || date != shown[index - 1].date
+                                val last = index == shown.lastIndex || date != shown[index + 1].date
+                                if (date != null && first) SectionLabel(shortDate(date),
+                                    Modifier.padding(bottom = 6.dp).semantics { heading() })
+                                val position = when {
+                                    first && last -> RowPosition.Only
+                                    first -> RowPosition.First
+                                    last -> RowPosition.Last
+                                    else -> RowPosition.Middle
+                                }
+                                BulletinCard(row, page, position, done, today) { controller.flag("done:${row.id}", !done) }
                             }
                         }
                     }
@@ -200,59 +218,84 @@ private fun BulletinFilters(homework: Boolean, filter: Int, choose: (Int) -> Uni
     )
     FilterPills { compact ->
         items.forEachIndexed { index, (label, icon) ->
-            FilterPill(index == filter, icon, label, compact) { choose(index) }
+            FilterPill(index == filter, icon, label, compact, { choose(index) })
         }
     }
 }
 
 @Composable
-private fun BulletinCard(row: JournalEntry, page: SchoolPage, done: Boolean, today: LocalDate, toggle: () -> Unit) {
+private fun BulletinCard(
+    row: JournalEntry,
+    page: SchoolPage,
+    position: RowPosition,
+    done: Boolean,
+    today: LocalDate,
+    toggle: () -> Unit,
+) {
     val homework = page == SchoolPage.Homework
     val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(if (done) colors.surfaceContainer else colors.surfaceContainerHigh,
-        MaterialTheme.motionScheme.fastEffectsSpec())
-    val overdue = homework && !done && row.date?.isBefore(today) == true
+    val overdue = homework && !done && (row.homework?.deadline ?: row.date)?.isBefore(today) == true
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val hasContent = row.body.isNotBlank() || row.attachments.isNotEmpty()
+    val hasContent = homework || row.body.isNotBlank() || row.attachments.isNotEmpty()
     val preview = remember(row.body, homework) { if (homework) plainMessage(row.body).trim() else "" }
-    val angle by animateFloatAsState(if (expanded) 180f else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(background)
-            .then(if (hasContent) Modifier.clickable { expanded = !expanded } else Modifier)
-            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (homework) {
-                IconToggleButton(done, { toggle() }) {
-                    Icon(painterResource(if (done) R.drawable.ic_check_circle_fill else R.drawable.ic_radio_button_unchecked),
-                        stringResource(if (done) R.string.journal_todo else R.string.journal_done),
-                        tint = if (overdue) colors.error else colors.primary)
-                }
-            } else RowIcon(page.icon)
-            Column(Modifier.weight(1f)) {
-                Text(row.title.ifBlank { stringResource(page.title) }, style = MaterialTheme.typography.titleMedium,
-                    textDecoration = if (done) TextDecoration.LineThrough else null)
-                val details = listOf(row.time, row.detail).filter(String::isNotBlank).joinToString(" · ")
-                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                if (overdue) Text(stringResource(R.string.journal_overdue), style = MaterialTheme.typography.labelMedium,
-                    color = colors.error)
-            }
-            if (hasContent) Icon(
-                painterResource(R.drawable.ic_expand_more),
-                stringResource(if (expanded) R.string.row_expanded else R.string.row_collapsed),
-                Modifier.rotate(angle), tint = colors.onSurfaceVariant,
-            )
-        }
-        if (row.answerRequired) JournalInfo(R.string.journal_answer)
-        if (expanded) {
-            Column(Modifier.fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                EntryBody(row)
-            }
-        } else if (preview.isNotEmpty() && !done) {
-            Text(preview, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium,
+    ExpandingCard(position, expanded, header = {
+        val details = listOf(row.time, row.detail).filter(String::isNotBlank).joinToString(" · ")
+        GroupRow(
+            position = if (expanded) RowPosition.Only else position,
+            onClick = if (hasContent) ({ expanded = !expanded }) else null,
+            title = row.title.ifBlank { stringResource(page.title) },
+            titleDecoration = if (done) TextDecoration.LineThrough else null,
+            subtitle = details.takeIf(String::isNotBlank),
+            statusLine = if (overdue) stringResource(R.string.journal_overdue) else null,
+            indicator = if (hasContent) RowIndicator.Expand(expanded) else RowIndicator.None,
+            containerColor = Color.Transparent,
+            leading = {
+                if (homework) {
+                    IconToggleButton(done, { toggle() }) {
+                        Icon(painterResource(if (done) R.drawable.ic_check_circle_fill else R.drawable.ic_radio_button_unchecked),
+                            stringResource(if (done) R.string.journal_todo else R.string.journal_done),
+                            tint = if (overdue) colors.error else colors.primary)
+                    }
+                } else RowIcon(page.icon)
+            },
+        )
+        androidx.compose.animation.AnimatedVisibility(!expanded && preview.isNotEmpty() && !done) {
+            Text(preview, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                .clickable { expanded = true }, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+    }) {
+        CardDivider()
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (homework) {
+                val info = row.homework
+                info?.subject?.let { HomeworkField(R.string.grades_subject, it) }
+                info?.createdAt?.let { HomeworkField(R.string.journal_created, shortDate(it.toLocalDate()) + " · " + it.toLocalTime().toString().take(5)) }
+                info?.assignedOn?.let { HomeworkField(R.string.journal_assigned, shortDate(it)) }
+                (info?.deadline ?: row.date?.takeIf { info == null })?.let { HomeworkField(R.string.journal_deadline, shortDate(it)) }
+                if (row.body.isNotBlank()) Text(stringResource(R.string.journal_instructions),
+                    style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            }
+            EntryBody(row)
+            if (homework) {
+                val answer = row.homework?.answerAt
+                if (answer != null) HomeworkField(R.string.journal_answered,
+                    shortDate(answer.toLocalDate()) + " · " + answer.toLocalTime().toString().take(5))
+                else JournalInfo(if (row.answerRequired) R.string.journal_answer else R.string.journal_no_reply)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeworkField(label: Int, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(1.25f), style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
@@ -261,23 +304,19 @@ internal fun JustifyDialog(controller: JournalController) {
     val row = controller.request ?: return
     var reason by remember(row) { mutableStateOf("") }
     val busy = controller.submitting
-    AlertDialog(
-        onDismissRequest = { if (!busy) controller.request = null },
-        title = { Text(stringResource(R.string.journal_justify)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(listOfNotNull(row.subjectName, shortDate(row.date), row.startTime?.toString()).joinToString(" · "))
-                OutlinedTextField(reason, { reason = it }, label = { Text(stringResource(R.string.journal_reason)) },
-                    minLines = 3, enabled = !busy)
-                if (controller.requestFailed) Hint(stringResource(R.string.journal_justify_error), true)
-                if (busy) LinearProgressIndicator()
-            }
-        },
-        confirmButton = {
-            Button({ controller.justify(reason) }, enabled = !busy && reason.isNotBlank()) { Text(stringResource(R.string.journal_send)) }
-        },
-        dismissButton = {
-            TextButton({ controller.request = null }, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
+    JournalPrompt(
+        icon = R.drawable.ic_event_note,
+        title = stringResource(R.string.journal_justify),
+        action = R.string.journal_send,
+        onCancel = { controller.request = null },
+        onConfirm = { controller.justify(reason) },
+        enabled = reason.isNotBlank(),
+        busy = busy,
+    ) {
+        Text(listOfNotNull(row.subjectName, shortDate(row.date), row.startTime?.toString()).joinToString(" · "))
+        OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.journal_reason)) }, minLines = 3, maxLines = 6, enabled = !busy)
+        if (controller.requestFailed) Hint(stringResource(R.string.journal_justify_error), true)
+        if (busy) LinearProgressIndicator()
+    }
 }

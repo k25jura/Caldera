@@ -64,6 +64,9 @@ import io.github.expressivevulcan.ui.components.RefreshablePage
 import io.github.expressivevulcan.ui.components.GlassCircleButton
 import io.github.expressivevulcan.ui.components.GlassMenu
 import io.github.expressivevulcan.ui.components.GlassMenuItem
+import io.github.expressivevulcan.ui.components.MenuDrag
+import io.github.expressivevulcan.ui.components.menuTrigger
+import io.github.expressivevulcan.ui.components.PillMenu
 import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalTabAlpha
 import io.github.expressivevulcan.ui.components.LocalTabRise
@@ -145,7 +148,8 @@ fun HomeShell(
     val banner = syncFailureText(state.shell) ?: if (state.shell.isSample) stringResource(R.string.sample_banner) else null
     val (extraTabs, pillTabs) = HomeTab.entries.partition { it.isExtra }
     var moreOpen by remember { mutableStateOf(false) }
-    var moreAnchor by remember { mutableStateOf(Rect.Zero) }
+    val moreDrag = remember { MenuDrag() }
+    val accountDrag = remember { MenuDrag() }
     var switcherOpen by remember { mutableStateOf(false) }
     var switcherAnchor by remember { mutableStateOf(Rect.Zero) }
 
@@ -166,6 +170,7 @@ fun HomeShell(
                 banner = banner,
                 hazeState = hazeState,
                 onOpenAccount = onOpenAccount,
+                accountDrag = accountDrag,
                 onOpenSwitcher = { bounds ->
                     switcherAnchor = bounds
                     switcherOpen = true
@@ -206,29 +211,29 @@ fun HomeShell(
                 MoreNavButton(
                     selected = tab.takeIf { it.isExtra }?.navItem(state),
                     contentDescription = stringResource(R.string.action_more_pages),
-                    onClick = { bounds ->
-                        moreAnchor = bounds
-                        moreOpen = true
-                    },
+                    onClick = { moreOpen = true },
+                    modifier = Modifier.menuTrigger(moreDrag),
+                    onHold = { moreDrag.start(); moreOpen = true },
                     hazeState = hazeState,
                     unread = mailUnread > 0 || state.updates.tests.isNotEmpty() || state.updates.schoolInfo.isNotEmpty(),
                 )
             }
             GlassMenu(
                 expanded = switcherOpen,
+                drag = accountDrag,
                 anchor = switcherAnchor,
                 onDismiss = { switcherOpen = false },
                 items = switcherItems(state.shell, onEvent, onOpenAccount, onAddAccount, onOpenSettings),
                 // The avatar sits at the start of the page, so the menu grows from there.
                 fromStart = true,
             )
-            GlassMenu(
+            PillMenu(
                 expanded = moreOpen,
-                anchor = moreAnchor,
+                drag = moreDrag,
                 onDismiss = { moreOpen = false },
                 items = buildList {
                     add(GlassMenuItem(stringResource(R.string.journal_mail), R.drawable.ic_mail,
-                        unread = mailUnread > 0, onClick = onOpenMail))
+                        count = mailUnread.takeIf { it > 0 }, onClick = onOpenMail))
                     add(GlassMenuItem(stringResource(R.string.journal_homework), R.drawable.ic_menu_book, onClick = onHomework))
                     extraTabs.forEach { page ->
                         add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, unread = page.hasUnread(state), onClick = { selectTab(page) }))
@@ -336,6 +341,7 @@ private fun HomeTopBar(
     hazeState: HazeState,
     onOpenAccount: () -> Unit,
     onOpenSwitcher: (Rect) -> Unit,
+    accountDrag: MenuDrag,
     markAllReadInToolbar: Boolean,
     onToolbarAction: () -> Unit,
     onSwipeAccount: (Int) -> Unit,
@@ -354,10 +360,11 @@ private fun HomeTopBar(
                 picturePath = active?.picturePath,
                 contentDescription = stringResource(R.string.action_open_account),
                 onClick = onOpenAccount,
-                onLongClick = { onOpenSwitcher(avatarBounds) },
+                onLongClick = { accountDrag.start(); onOpenSwitcher(avatarBounds) },
                 longClickLabel = stringResource(R.string.action_switch_account),
                 modifier = Modifier.testTag("avatar_button")
-                    .swipeStep(Orientation.Vertical, enabled = shell.accounts.size > 1, onStep = onSwipeAccount)
+                    .menuTrigger(accountDrag)
+                    .swipeStep(Orientation.Vertical, enabled = shell.accounts.size > 1 && !accountDrag.holding, onStep = onSwipeAccount)
                     .onGloballyPositioned { avatarBounds = it.boundsInRoot() },
             )
             Box(

@@ -1,7 +1,10 @@
 package io.github.expressivevulcan.ui.journal
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.material3.MaterialTheme
+import io.github.expressivevulcan.ui.components.swipeStep
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,13 +49,17 @@ internal fun MailScreen(
     var confirm by remember { mutableStateOf<List<JournalEntry>?>(null) }
     val focus = LocalFocusManager.current
     val flags by controller.flags.collectAsStateWithLifecycle()
+    val counts by controller.store.mailboxCounts.collectAsStateWithLifecycle(emptyMap())
     val account by controller.store.account.collectAsStateWithLifecycle(null)
-    val noBox = !drafts && account?.let { !it.isSample && it.boxKey.isNullOrBlank() } == true
+    val mailboxAvailable = account?.let { it.isSample || !it.boxKey.isNullOrBlank() } == true
+    val noBox = !drafts && account != null && !mailboxAvailable
     val canRefresh = account != null && !drafts && !noBox
     val entries by key(shelf) {
         remember { controller.store.entries(shelf) }.collectAsStateWithLifecycle(null)
     }
     val matching = matchingEntries(entries.orEmpty(), query)
+    val unreadCount = remember(matching, flags) { matching.orEmpty().count { it.isUnread(flags) } }
+    val starredCount = remember(matching, flags) { matching.orEmpty().count { it.starred(flags) } }
     val rows = remember(matching, flags, unreadOnly, starredOnly) {
         matching.orEmpty().filter { row ->
             (!unreadOnly || row.isUnread(flags)) && (!starredOnly || row.starred(flags))
@@ -88,16 +95,25 @@ internal fun MailScreen(
     }
     BackHandler(selecting || searching || expanded) { back() }
     LaunchedEffect(shelf, canRefresh) { if (canRefresh) controller.refresh(shelf) }
+    // Discover missing totals only on demand. A successful empty folder has no grouped SQL row.
+    LaunchedEffect(expanded, mailboxAvailable) {
+        if (expanded && mailboxAvailable && account?.isSample == false) {
+            Mailbox.entries.map { it.shelf }.filter { other ->
+                other != Shelf.Drafts && other != shelf && other !in counts &&
+                    (other !in controller.loading || controller.failed[other] == true)
+            }.forEach(controller::refresh)
+        }
+    }
     LaunchedEffect(rows, entries != null, matching != null) {
         if (entries != null && matching != null && selected.size != selection.size) selection = selected.map { it.id }
     }
     SubPageScaffold(
         stringResource(R.string.journal_mail), ::back,
         modifier = Modifier.imePadding(),
-        onRefresh = if (canRefresh) ({ controller.refresh(shelf) }) else null,
-        header = if (!selecting) null else ({
+        header = {
             SelectionBar(
                 selected, flags, selected.size == rows.size, controller.removing, ::back,
+                refresh = if (canRefresh) ({ controller.refresh(shelf) }) else null,
                 onSelectAll = { selection = rows.map { it.id } },
                 onStar = {
                     controller.star(selected.map { it.id }, it)
@@ -109,9 +125,12 @@ internal fun MailScreen(
                 },
                 onDelete = { confirm = selected },
             )
-        }),
+        },
         bottomBar = {
-            AnimatedVisibility(visible = !selecting) {
+            val motion = MaterialTheme.motionScheme
+            AnimatedVisibility(visible = !selecting,
+                enter = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec()),
+                exit = slideOutVertically(motion.defaultSpatialSpec()) { it } + fadeOut(motion.defaultEffectsSpec())) {
                 MailBar(
                     folder, expanded, { expanded = it },
                     onChoose = {
@@ -123,6 +142,15 @@ internal fun MailScreen(
                     },
                     query, ::changeQuery, searching, { searching = true }, ::closeSearch,
                     onCompose = { onCompose(null) },
+                    counts = buildMap {
+                        putAll(counts)
+                        Mailbox.entries.forEach { item ->
+                            val other = item.shelf
+                            val known = other == Shelf.Drafts || account?.isSample == true ||
+                                (controller.loading[other] == false && controller.failed[other] == false)
+                            if (known && other !in this) put(other, 0)
+                        }
+                    },
                 )
             }
         },
@@ -130,12 +158,26 @@ internal fun MailScreen(
         RefreshablePage(loading, { controller.refresh(shelf) }, canRefresh && !selecting && !expanded) {
             LazyColumn(
                 state = list,
-                modifier = Modifier.fillMaxSize().testTag("mail_list"),
+                modifier = Modifier.fillMaxSize().testTag("mail_list")
+                    .swipeStep(Orientation.Horizontal, !selecting && !drafts && !expanded) { direction ->
+                        val inbox = shelf == Shelf.Inbox
+                        val current = when {
+                            starredOnly -> 2
+                            unreadOnly -> 1
+                            else -> 0
+                        }
+                        val next = (current + direction * if (inbox) 1 else 2).coerceIn(0, 2)
+                        if (next != current || (unreadOnly && starredOnly)) {
+                            unreadOnly = next == 1
+                            starredOnly = next == 2
+                            list.requestScrollToItem(0)
+                        }
+                    },
                 contentPadding = pageContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 if (!drafts && !noBox) item(key = "filters") {
-                    MailFilters(shelf == Shelf.Inbox, unreadOnly, starredOnly, {
+                    MailFilters(shelf == Shelf.Inbox, unreadOnly, starredOnly, unreadCount, starredCount, {
                         list.requestScrollToItem(0)
                         unreadOnly = !unreadOnly
                         selection = emptyList()

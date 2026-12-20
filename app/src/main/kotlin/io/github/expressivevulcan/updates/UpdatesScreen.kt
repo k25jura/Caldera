@@ -1,6 +1,10 @@
 package io.github.expressivevulcan.updates
 
 import android.Manifest
+import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -13,14 +17,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -28,9 +29,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.expressivevulcan.ui.components.GlassActionButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,7 +95,20 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
         if (allowed) container.applicationScope.launch { updates.check(force = true) }
     }
     val installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { updates.finishInstalling() }
-    val checkNow: () -> Unit = { container.applicationScope.launch { updates.check(force = true) } }
+    val checkNow: () -> Unit = {
+        if (!updates.state.value.busy) container.applicationScope.launch { updates.check(force = true) }
+    }
+    // Finish the current turn even when the network reply is faster than the animation.
+    val rotation = remember { Animatable(0f) }
+    val checking = state.phase == UpdatePhase.Checking
+    LaunchedEffect(checking) {
+        if (checking || rotation.value != 0f) {
+            do {
+                rotation.animateTo(360f, tween(((360f - rotation.value) * 2).toInt().coerceAtLeast(1), easing = LinearEasing))
+                rotation.snapTo(0f)
+            } while (checking)
+        }
+    }
     val install: () -> Unit = {
         scope.launch {
             val intent = updates.installIntent() ?: return@launch
@@ -107,7 +124,6 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
     val action = when {
         state.phase == UpdatePhase.Downloading -> R.string.update_downloading
         state.phase == UpdatePhase.Verifying -> R.string.update_verifying
-        state.phase == UpdatePhase.Checking -> R.string.update_checking
         state.readyToInstall -> R.string.update_install
         release != null -> R.string.update_download
         else -> R.string.update_check_now
@@ -115,9 +131,10 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
     SubPageScaffold(
         title = stringResource(R.string.update_title),
         onBack = onBack,
+        onRefresh = checkNow.takeIf { release != null },
         bottomBar = {
-            Button(
-                enabled = !state.busy,
+            GlassActionButton(
+                enabled = !state.busy || (release == null && checking),
                 onClick = {
                     when {
                         state.readyToInstall -> install()
@@ -125,21 +142,24 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                         else -> checkNow()
                     }
                 },
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 60.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 56.dp),
             ) {
+                if (release == null) {
+                    Icon(painterResource(R.drawable.ic_refresh),
+                        if (checking) stringResource(R.string.update_checking) else null,
+                        Modifier.padding(end = 10.dp).size(20.dp).graphicsLayer { rotationZ = rotation.value })
+                }
                 Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
             }
         },
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(pageContentPadding(extraTop = 18.dp)).padding(horizontal = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .padding(pageContentPadding()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = when (state.phase) {
-                    UpdatePhase.Checking -> stringResource(R.string.update_checking)
                     UpdatePhase.Downloading -> state.progress?.let { stringResource(R.string.update_percent, (it * 100).roundToInt()) }
                         ?: stringResource(R.string.update_downloading)
                     UpdatePhase.Verifying -> stringResource(R.string.update_verifying)
@@ -148,16 +168,18 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                     UpdatePhase.DownloadFailed -> stringResource(R.string.update_download_failed)
                     UpdatePhase.InvalidApk -> stringResource(R.string.update_invalid)
                     UpdatePhase.InstallUnavailable -> stringResource(R.string.update_install_unavailable)
-                    UpdatePhase.Idle -> when {
+                    // Retain the last result during a recheck. The button communicates progress.
+                    UpdatePhase.Checking, UpdatePhase.Idle -> when {
                         release != null -> stringResource(R.string.update_version_label, release.version)
                         state.lastChecked > 0 -> stringResource(R.string.update_up_to_date)
+                        state.phase == UpdatePhase.Checking -> stringResource(R.string.update_checking)
                         else -> stringResource(R.string.update_not_checked)
                     }
                 },
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(vertical = 6.dp),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
-            if (state.busy) {
+            if (state.phase == UpdatePhase.Downloading || state.phase == UpdatePhase.Verifying) {
                 val progress = state.progress.takeIf { state.phase == UpdatePhase.Downloading }
                 if (progress == null) {
                     LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -185,7 +207,7 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                         Text(stringResource(R.string.update_installed, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                         if (state.lastChecked > 0) {
                             val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-                            val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+                            val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale)
                                 .format(Date(state.lastChecked))
                             Text(
                                 stringResource(R.string.update_last_checked, checked),
@@ -203,8 +225,9 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                 }
             }
             val changeAlerts: (Boolean) -> Unit = { on ->
-                if (on && context.needsNotificationPermission()) permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else {
+                if (on && Build.VERSION.SDK_INT >= 33 && context.needsNotificationPermission()) {
+                    permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
                     updates.setAlerts(on)
                     if (on) container.applicationScope.launch { updates.check(force = true) }
                 }
@@ -218,9 +241,6 @@ internal fun UpdatesScreen(container: AppContainer, onBack: () -> Unit) {
                 },
                 indicator = RowIndicator.None,
             )
-            if (release != null) {
-                OutlinedButton(enabled = !state.busy, onClick = checkNow) { Text(stringResource(R.string.update_check_now)) }
-            }
         }
     }
 }

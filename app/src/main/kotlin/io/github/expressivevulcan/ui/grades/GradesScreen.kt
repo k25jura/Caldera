@@ -1,11 +1,6 @@
 package io.github.expressivevulcan.ui.grades
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,8 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,11 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.Orientation
+import io.github.expressivevulcan.ui.components.swipeStep
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -64,12 +57,12 @@ import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.PageHeading
 import io.github.expressivevulcan.ui.components.PillDropdown
 import io.github.expressivevulcan.ui.components.RowIndicator
+import io.github.expressivevulcan.ui.components.ExpandingCard
+import io.github.expressivevulcan.ui.components.CardDivider
 import io.github.expressivevulcan.ui.components.RowPosition
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
 import io.github.expressivevulcan.ui.components.ViewSwitchGap
-import io.github.expressivevulcan.ui.components.bottomCorner
-import io.github.expressivevulcan.ui.components.topCorner
 import io.github.expressivevulcan.ui.format.decimal
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.home.HomeEvent
@@ -77,8 +70,6 @@ import io.github.expressivevulcan.ui.home.HomeEvent
 private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
 private const val FOLLOW_MILLIS = 1_000L
-private const val HALF_LUMINANCE = 0.5f
-private val OpenGap = 9.dp
 
 /** The key of the Behaviour row among the open rows, kept apart from any subject's name. */
 const val BEHAVIOUR_KEY = "behaviour"
@@ -113,7 +104,8 @@ fun GradesScreen(
     val end = contentPadding.calculateEndPadding(direction)
     val listPadding = PaddingValues(start = start, end = end, bottom = contentPadding.calculateBottomPadding())
 
-    Column(modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
+    Column(modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())
+        .swipeStep(Orientation.Horizontal) { view = (view + it).coerceIn(0, 1) }) {
         Column(Modifier.padding(start = start, end = end)) {
             // Stays when a term has no grades, so the pupil can always switch back.
             AverageHeading(state, onSelectTerm = { onEvent(HomeEvent.SelectTerm(it)) })
@@ -270,54 +262,6 @@ private suspend fun LazyListState.followExpansion(index: Int) = coroutineScope {
 private fun LazyListState.isFullyVisible(index: Int): Boolean {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
     return item.offset >= layoutInfo.viewportStartOffset && item.offset + item.size <= layoutInfo.viewportEndOffset
-}
-
-/** A darker step than the rows around it, in either theme, so the open subject stands apart from them. */
-@Composable
-private fun openCardColor(): Color {
-    val scheme = MaterialTheme.colorScheme
-    return if (scheme.surface.luminance() > HALF_LUMINANCE) scheme.surfaceContainerHighest else scheme.surfaceContainerLow
-}
-
-/**
- * One container for a row and what it opens, which grows as the content below its [header] comes in.
- * Open, it lifts apart from the rows around it and rounds all four corners.
- */
-@Composable
-private fun ExpandingCard(
-    position: RowPosition,
-    open: Boolean,
-    modifier: Modifier = Modifier,
-    header: @Composable () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val motion = MaterialTheme.motionScheme
-    val shown = if (open) RowPosition.Only else position
-    val top by animateDpAsState(topCorner(shown), motion.fastSpatialSpec())
-    val bottom by animateDpAsState(bottomCorner(shown), motion.fastSpatialSpec())
-    val gap by animateDpAsState(if (open) OpenGap else 0.dp, motion.defaultSpatialSpec())
-    val rest = MaterialTheme.colorScheme.surfaceContainerHigh
-    val color by animateColorAsState(if (open) openCardColor() else rest, motion.defaultEffectsSpec())
-    Column(
-        modifier
-            .padding(vertical = gap.coerceAtLeast(0.dp))
-            .clip(RoundedCornerShape(top.coerceAtLeast(0.dp), top.coerceAtLeast(0.dp), bottom.coerceAtLeast(0.dp), bottom.coerceAtLeast(0.dp)))
-            .drawBehind { drawRect(color) },
-    ) {
-        header()
-        AnimatedVisibility(
-            visible = open,
-            enter = expandVertically(motion.defaultSpatialSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec()),
-        ) {
-            Column { content() }
-        }
-    }
-}
-
-@Composable
-private fun CardDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

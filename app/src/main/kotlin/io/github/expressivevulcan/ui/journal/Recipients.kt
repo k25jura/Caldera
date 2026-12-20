@@ -13,6 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -149,7 +154,14 @@ internal fun RecipientField(
                 Text(stringResource(if (directory.isEmpty()) R.string.journal_no_address else R.string.journal_no_match), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp).testTag("recipient_suggestions")) {
+            // Stop only residual vertical motion, after the suggestion list has had its turn.
+            val containScroll = remember { object : NestedScrollConnection {
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+                    Offset(0f, available.y)
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(0f, available.y)
+            } }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp)
+                .nestedScroll(containScroll).testTag("recipient_suggestions")) {
                 items(options, key = { it.key }) { address ->
                     val add = stringResource(R.string.journal_add_recipient, address.name)
                     Row(
@@ -196,8 +208,8 @@ internal fun ComposerField(
             Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(start = 10.dp).size(22.dp))
         }),
         trailingIcon = if (!search || value.isEmpty()) null else ({
-            IconButton({ change("") }, enabled = enabled) {
-                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.journal_clear_search))
+            IconButton({ change("") }, Modifier.padding(end = 5.dp), enabled = enabled) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.journal_clear_search), Modifier.size(22.dp))
             }
         }),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),

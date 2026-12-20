@@ -99,4 +99,11 @@
     <string name="journal_no_homework">Brak zadań domowych</string>
     <string name="journal_no_meetings">Brak najbliższych zebrań</string>
     <string name="journal_no_lessons">Brak najbliższych zajęć</string>
+    <string name="glass_transparency">Przezroczystość szkła</string>
+    <string name="journal_created">Utworzono</string>
+    <string name="journal_assigned">Data zadania</string>
+    <string name="journal_deadline">Termin oddania</string>
+    <string name="journal_answered">Odpowiedź wysłana</string>
+    <string name="journal_no_reply">Odpowiedź nie jest wymagana</string>
+    <string name="journal_instructions">Treść zadania</string>
 </resources>

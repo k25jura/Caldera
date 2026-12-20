@@ -12,6 +12,9 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,7 +27,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.os.LocaleListCompat
@@ -116,6 +118,40 @@ class AppNavigationTest {
         assertTitle(R.string.tab_grades)
         compose.onNodeWithTag("tab_bar").performTouchInput { swipeLeft() }
         assertTitle(R.string.tab_timetable)
+    }
+
+    @Test
+    fun swipesChangeGradesAndAttendanceViews() {
+        for (page in listOf(R.string.tab_grades, R.string.tab_attendance)) {
+            compose.onNodeWithContentDescription(text(page)).performClick()
+            compose.onNodeWithTag("view_switch").performTouchInput { swipeLeft() }
+            compose.onNodeWithTag("view_switch_1").assertIsSelected()
+            compose.onNodeWithTag("view_switch").performTouchInput { swipeRight() }
+            compose.onNodeWithTag("view_switch_0").assertIsSelected()
+        }
+    }
+
+    private fun holdAndRelease(trigger: SemanticsNodeInteraction, label: Int) {
+        trigger.performTouchInput {
+            down(center)
+            advanceEventTime(750)
+            moveTo(center)
+        }
+        compose.mainClock.advanceTimeBy(800)
+        val target = compose.onNodeWithText(text(label)).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput {
+            moveTo(target)
+            up()
+        }
+    }
+
+    @Test
+    fun holdAndReleaseSelectsTheMenuItemUnderTheFinger() {
+        holdAndRelease(compose.onNodeWithTag("avatar_button"), R.string.settings_title)
+        assertTitle(R.string.settings_title)
+        Espresso.pressBack()
+        holdAndRelease(compose.onNodeWithContentDescription(text(R.string.action_more_pages)), R.string.journal_homework)
+        assertTitle(R.string.journal_homework)
     }
 
     @Test
@@ -396,6 +432,30 @@ class AppNavigationTest {
     }
 
     @Test
+    fun folderMenuShowsEmptyFoldersAndSupportsReleaseToSelect() {
+        openMail()
+        val folders = compose.onNodeWithTag("mail_folders")
+        folders.performClick()
+        compose.onNodeWithTag("folder_Inbox").assertTextEquals(text(R.string.journal_inbox), "4")
+        compose.onNodeWithTag("folder_Drafts").assertTextEquals(text(R.string.journal_drafts), "0")
+        Espresso.pressBack()
+        holdAndRelease(folders, R.string.journal_drafts)
+        waitForText(text(R.string.journal_empty_drafts))
+    }
+
+    @Test
+    fun swipingTheMailListStepsThroughUnreadAndStarred() {
+        openMail()
+        val list = compose.onNodeWithTag("mail_list")
+        list.performTouchInput { swipeLeft() }
+        compose.onNodeWithText(text(R.string.journal_unread)).assertIsSelected()
+        list.performTouchInput { swipeLeft() }
+        compose.onNodeWithText(text(R.string.journal_starred)).assertIsSelected()
+        list.performTouchInput { swipeRight() }
+        compose.onNodeWithText(text(R.string.journal_unread)).assertIsSelected()
+    }
+
+    @Test
     fun mailSelectionIsScopedToSearchResultsAndTrashNeedsConfirmation() {
         openMail()
         compose.onNodeWithText("Zbiórka", substring = true).assertDoesNotExist()
@@ -490,7 +550,7 @@ class AppNavigationTest {
         compose.onNodeWithText(text(R.string.journal_search)).assertIsDisplayed()
         compose.onNodeWithTag("teachers_search").performTextInput("Lis")
         compose.onNodeWithText("Maria Lis").performClick()
-        compose.onNodeWithTag("add_recipients").performClick()
+        compose.onNodeWithTag("add_recipients").assertIsEnabled().performClick()
         assertTitle(R.string.journal_mail_new)
         compose.onNodeWithText(text(R.string.journal_send)).assertIsEnabled().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.journal_send_confirm, "Anna Nowak, Maria Lis")).assertExists()
@@ -520,6 +580,14 @@ class AppNavigationTest {
         assertTitle(R.string.journal_homework)
         waitForText("Matematyka")
         compose.onNodeWithText("Rozwiąż zadania", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Matematyka").performClick()
+        compose.onNodeWithText(text(R.string.journal_created)).assertExists()
+        compose.onNodeWithText(text(R.string.journal_deadline)).assertExists()
+        compose.onAllNodesWithText("Matematyka")[0].performClick()
+        compose.onNodeWithText("Matematyka").performTouchInput { swipeLeft() }
+        compose.onNodeWithText(text(R.string.journal_todo)).assertIsSelected()
+        compose.onNodeWithText("Matematyka").performTouchInput { swipeRight() }
+        compose.onNodeWithText(text(R.string.journal_all)).assertIsSelected()
         compose.onNodeWithTag("journal_search").performTextInput("wykres")
         waitForText("Fizyka")
         compose.onNodeWithText("Matematyka").assertDoesNotExist()

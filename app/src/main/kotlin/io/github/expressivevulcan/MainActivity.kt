@@ -22,6 +22,7 @@ import io.github.expressivevulcan.notifications.Notifier
 import io.github.expressivevulcan.notifications.OpenRequest
 import io.github.expressivevulcan.notifications.openRequest
 import io.github.expressivevulcan.ui.components.LocalGlassEnabled
+import io.github.expressivevulcan.ui.components.LocalGlassTransparency
 import io.github.expressivevulcan.ui.navigation.AppNavigation
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import io.github.expressivevulcan.updates.AppUpdates
@@ -83,7 +84,10 @@ class MainActivity : AppCompatActivity() {
                     languageTag = LocalConfiguration.current.locales[0].toLanguageTag(),
                     systemBarsKey = splashRemoved,
                 ) {
-                    CompositionLocalProvider(LocalGlassEnabled provides loaded.frostedGlass) {
+                    CompositionLocalProvider(
+                        LocalGlassEnabled provides loaded.frostedGlass,
+                        LocalGlassTransparency provides loaded.glassTransparency / 100f,
+                    ) {
                         AppNavigation(
                             container,
                             onReady = { contentReady = true },

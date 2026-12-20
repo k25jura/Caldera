@@ -22,6 +22,26 @@ class MigrationTest {
     @get:Rule
     val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), VulcanDatabase::class.java)
 
+    @Test
+    fun homeworkMetadataMigrationPreservesDraftsAndCompletion() {
+        helper.createDatabase(NAME, 9).use { db ->
+            db.execSQL("""INSERT INTO journal (shelf,id,title,body,time,detail,people,attachments,unread,withdrawn,answerRequired)
+                VALUES ('Drafts','saved','Trip','<b>Friday</b>','','','[]','[]',0,0,0)""")
+            db.execSQL("INSERT INTO journal_flag (name) VALUES ('done:assignment')")
+        }
+        helper.runMigrationsAndValidate(NAME, 10, true, MIGRATION_9_10).use { db ->
+            db.query("SELECT body, assignment_deadline FROM journal WHERE id='saved'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("<b>Friday</b>", it.getString(0))
+                assertTrue(it.isNull(1))
+            }
+            db.query("SELECT name FROM journal_flag").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("done:assignment", it.getString(0))
+            }
+        }
+    }
+
     private fun SupportSQLiteDatabase.seedVersion1(isSample: Int = 0) {
         execSQL(
             """INSERT INTO account (pupilId, pupilName, schoolName, classDisplay, unitId, unitSymbol, restUrl, tenantUrl, isSample)
@@ -57,7 +77,7 @@ class MigrationTest {
         migrate().close()
 
         val database = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), VulcanDatabase::class.java, NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
             .build()
         helper.closeWhenFinished(database)
 

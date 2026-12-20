@@ -22,6 +22,7 @@ class JournalRepository internal constructor(
     internal val network = Mutex()
     private val dao = db.journalDao()
     fun entries(shelf: Shelf) = dao.observe(shelf)
+    val mailboxCounts = dao.mailboxCounts().map { counts -> counts.associate { it.shelf to it.total } }
     fun entry(shelf: Shelf, id: String) = dao.entry(shelf, id)
     val flags = dao.flags().map { it.toSet() }
     val account = db.accountDao().observeAccount()
@@ -159,15 +160,19 @@ internal fun RemoteMail.entry(shelf: Shelf) = JournalEntry(
 )
 
 internal fun RemoteBulletin.entry(shelf: Shelf): JournalEntry {
-    val whenDue = deadline ?: from ?: day ?: date?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    val time = slot?.let { "${it.start}–${it.end}" } ?: date?.drop(11)?.take(5).orEmpty()
+    val assigned = date?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val whenDue = deadline ?: from ?: day ?: assigned
+    val time = if (shelf == Shelf.Homework) "" else slot?.let { "${it.start}–${it.end}" } ?: date?.drop(11)?.take(5).orEmpty()
     val author = change?.teacherPrimary ?: teacherPrimary ?: teacher ?: creator ?: sender
     return JournalEntry(
-        shelf, "$id:$whenDue", title ?: why ?: subject?.name ?: extra ?: description.orEmpty(),
+        shelf, "$id:$whenDue", title?.takeIf(String::isNotBlank) ?: why ?: subject?.name ?: extra ?: description.orEmpty(),
         listOfNotNull(content, topic, note, agenda, info, online, pupilDescription, description,
             change?.effect, change?.pupilNote, change?.reason).filter { it.isNotBlank() }.distinct().joinToString("\n"),
         whenDue, time, listOfNotNull(author?.displayName, where, change?.room?.code ?: room?.code, to?.let { "→ $it" })
             .filter { it.isNotBlank() }.joinToString(" · "),
         attachments = attachments, answerRequired = answerRequired,
+        homework = if (shelf == Shelf.Homework) io.github.expressivevulcan.data.db.HomeworkInfo(
+            subject?.name, assigned, createdAt, answerAt, deadline,
+        ) else null,
     )
 }

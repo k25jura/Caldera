@@ -8,6 +8,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.test.filters.SdkSuppress
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -125,6 +128,19 @@ class SettingsHomeTest {
 
         Espresso.pressBack()
         assertTitle(R.string.account_title)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 31)
+    fun glassTransparencySurvivesRecreation() {
+        runBlocking { container.settings.update { it.copy(frostedGlass = true, glassTransparency = 65) } }
+        compose.onNodeWithText(text(R.string.settings_appearance)).performClick()
+        assertTitle(R.string.settings_appearance)
+        compose.onNodeWithTag("glass_transparency").performSemanticsAction(SemanticsActions.SetProgress) { it(38f) }
+        compose.waitUntil(WAIT_MILLIS) { runBlocking { container.settings.settings.first().glassTransparency == 38 } }
+        compose.activityRule.scenario.recreate()
+        assertTitle(R.string.settings_appearance)
+        compose.onNodeWithText(text(R.string.glass_transparency) + " · 38%").assertExists()
     }
 
     @Test

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -23,7 +22,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
+import androidx.compose.animation.animateContentSize
+import io.github.expressivevulcan.ui.components.GlassActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import io.github.expressivevulcan.ui.components.EmptyState
@@ -185,16 +185,18 @@ fun TeachersScreen(
                             fieldModifier = Modifier.testTag("teachers_search").onFocusChanged { focused = it.hasFocus },
                         )
                         if (onAdd != null) {
-                            Button(
+                            GlassActionButton(
                                 { onAdd(selected) },
-                                Modifier.heightIn(min = 56.dp).testTag("add_recipients"),
+                                Modifier.heightIn(min = 56.dp),
+                                buttonModifier = Modifier.testTag("add_recipients"),
                                 enabled = selected.isNotEmpty(),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
                             ) {
                                 Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
                                 Text(if (selected.isEmpty()) stringResource(R.string.journal_add)
                                     else stringResource(R.string.journal_add_selected, selected.size),
-                                    modifier = Modifier.padding(start = 5.dp))
+                                    modifier = Modifier.padding(start = 5.dp)
+                                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec(), Alignment.CenterStart),
+                                    maxLines = 1)
                             }
                         }
                     }

@@ -99,4 +99,11 @@
     <string name="journal_no_homework">Домашніх завдань поки немає</string>
     <string name="journal_no_meetings">Немає найближчих зборів</string>
     <string name="journal_no_lessons">Немає найближчих занять</string>
+    <string name="glass_transparency">Прозорість скла</string>
+    <string name="journal_created">Створено</string>
+    <string name="journal_assigned">Задано</string>
+    <string name="journal_deadline">Термін виконання</string>
+    <string name="journal_answered">Відповідь надіслано</string>
+    <string name="journal_no_reply">Відповідь не потрібна</string>
+    <string name="journal_instructions">Зміст завдання</string>
 </resources>

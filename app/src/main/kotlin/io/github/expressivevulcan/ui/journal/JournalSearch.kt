@@ -17,6 +17,7 @@ internal class JournalSearch(entries: List<JournalEntry>) {
         row to lazy {
             searchText(buildString {
                 appendLine(row.title)
+                row.homework?.subject?.let { appendLine(it) }
                 appendLine(row.names())
                 appendLine(row.detail)
                 row.attachments.forEach { appendLine(it.name) }

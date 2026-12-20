@@ -20,6 +20,7 @@ data class AppSettings(
     val wallpaperColors: Boolean = true,
     val accentColor: AccentColor = AccentColor.VulcanBlue,
     val frostedGlass: Boolean = true,
+    val glassTransparency: Int = 65,
     val syncOnOpen: Boolean = true,
     val notifications: NotificationSettings = NotificationSettings(),
     val accountNotifications: Map<String, Set<String>> = emptyMap(),
@@ -102,6 +103,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[WALLPAPER_COLORS] = updated.wallpaperColors
             preferences[ACCENT_COLOR] = updated.accentColor.name
             preferences[FROSTED_GLASS] = updated.frostedGlass
+            preferences[GLASS_TRANSPARENCY] = updated.glassTransparency.coerceIn(0, 100)
             preferences[SYNC_ON_OPEN] = updated.syncOnOpen
             preferences[MARK_ALL_READ_IN_TOOLBAR] = updated.markAllReadInToolbar
             val notifications = updated.notifications
@@ -127,6 +129,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             wallpaperColors = this[WALLPAPER_COLORS] ?: defaults.wallpaperColors,
             accentColor = AccentColor.entries.firstOrNull { it.name == this[ACCENT_COLOR] } ?: defaults.accentColor,
             frostedGlass = this[FROSTED_GLASS] ?: defaults.frostedGlass,
+            glassTransparency = this[GLASS_TRANSPARENCY]?.coerceIn(0, 100) ?: defaults.glassTransparency,
             syncOnOpen = this[SYNC_ON_OPEN] ?: defaults.syncOnOpen,
             markAllReadInToolbar = this[MARK_ALL_READ_IN_TOOLBAR] ?: defaults.markAllReadInToolbar,
             notifications = notificationSettings(),
@@ -163,6 +166,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FROSTED_GLASS = booleanPreferencesKey("frosted_glass")
+        val GLASS_TRANSPARENCY = intPreferencesKey("glass_transparency")
         val SYNC_ON_OPEN = booleanPreferencesKey("sync_on_open")
         val MARK_ALL_READ_IN_TOOLBAR = booleanPreferencesKey("mark_all_read_in_toolbar")
         val NOTIFY_ENABLED = booleanPreferencesKey("notify_enabled")

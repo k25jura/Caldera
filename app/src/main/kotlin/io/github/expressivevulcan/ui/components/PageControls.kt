@@ -89,7 +89,8 @@ internal fun GlassSearchField(
     val focus = LocalFocusManager.current
     GlassSurface(LocalPageOverlay.current.hazeState, CircleShape, modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val iconOnly = maxWidth < 116.dp && onClose == null && value.isEmpty()
+            val closeVisible = maxWidth >= 148.dp && (onClose != null || value.isNotEmpty())
+            val iconOnly = maxWidth < 116.dp && value.isEmpty()
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -117,7 +118,7 @@ internal fun GlassSearchField(
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                             input()
                         }
-                        if (onClose != null || value.isNotEmpty()) {
+                        if (closeVisible) {
                             IconButton({ if (onClose != null) onClose() else onChange("") }) {
                                 Icon(painterResource(R.drawable.ic_close),
                                     stringResource(if (onClose != null) R.string.journal_close_search else R.string.journal_clear_search))

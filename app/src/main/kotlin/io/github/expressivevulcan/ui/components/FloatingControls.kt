@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -90,12 +89,21 @@ fun FloatingNavPill(
     val position by animateFloatAsState(lastSelected.toFloat(), AppSpring.nav())
     // With a page from the more button open, no tab is selected: the stretch flattens out as this falls.
     val selection by animateFloatAsState(if (selectedIndex != null) 1f else 0f, AppSpring.nav())
-    val indicator = MaterialTheme.colorScheme.primary
+    val glass = LocalGlassEnabled.current && android.os.Build.VERSION.SDK_INT >= 31 && LocalGlassTransparency.current > 0f
 
     GlassSurface(hazeState, CircleShape, modifier.fillMaxWidth().height(PillHeight)) {
         Layout(
             content = {
-                Box(Modifier.graphicsLayer { alpha = selection.coerceIn(0f, 1f) }.clip(CircleShape).background(indicator))
+                Box(Modifier.graphicsLayer {
+                    alpha = selection.coerceIn(0f, 1f)
+                    // Stretch between stops and settle at the tab's measured size.
+                    if (glass) {
+                        val part = position - floor(position)
+                        val travel = 4f * part * (1f - part)
+                        scaleX = 1f + .14f * travel
+                        scaleY = 1f - .07f * travel
+                    }
+                }.clip(CircleShape).glassIndicator())
                 items.forEachIndexed { index, item ->
                     NavPillTab(item, selected = index == selectedIndex, onClick = { onSelect(index) })
                 }
@@ -185,6 +193,7 @@ fun MoreNavButton(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
     unread: Boolean = false,
+    onHold: ((Rect) -> Unit)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val scheme = MaterialTheme.colorScheme
@@ -200,8 +209,9 @@ fun MoreNavButton(
                 .fillMaxSize()
                 .padding(6.dp)
                 .clip(CircleShape)
-                .then(if (selected != null) Modifier.background(scheme.primary) else Modifier)
-                .clickable(source, null, role = Role.Button) { onClick(bounds) },
+                .then(if (selected != null) Modifier.glassIndicator() else Modifier)
+                .combinedClickable(source, null, role = Role.Button,
+                    onLongClick = onHold?.let { hold -> { hold(bounds) } }) { onClick(bounds) },
         ) {
             Icon(
                 painterResource(selected?.selectedIcon ?: R.drawable.ic_more_horiz),

@@ -1,21 +1,18 @@
 package io.github.expressivevulcan.ui.journal
 
 import androidx.compose.animation.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.layout.onSizeChanged
+import io.github.expressivevulcan.data.db.Shelf
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
@@ -39,24 +36,36 @@ internal fun MailBar(
     onSearch: () -> Unit,
     onClose: () -> Unit,
     onCompose: () -> Unit,
+    counts: Map<Shelf, Int>,
 ) {
-    val colors = MaterialTheme.colorScheme
     val haze = LocalPageOverlay.current.hazeState
     val motion = MaterialTheme.motionScheme
-    val show = fadeIn(motion.fastEffectsSpec()) + expandHorizontally(motion.defaultSpatialSpec())
-    val hide = fadeOut(motion.fastEffectsSpec()) + shrinkHorizontally(motion.defaultSpatialSpec())
-    val barAlpha by animateFloatAsState(if (expanded) 0f else 1f, motion.fastEffectsSpec())
-    Row(
+    val searchProgress by animateFloatAsState(if (searching) 1f else 0f, motion.defaultSpatialSpec())
+    val menuProgress by animateFloatAsState(if (expanded) 1f else 0f, motion.defaultSpatialSpec())
+    val density = LocalDensity.current
+    var folderWidth by remember { mutableStateOf(116.dp) }
+    val drag = remember { MenuDrag() }
+    // Both side controls keep their natural size while the field travels over them.
+    val progress = searchProgress.coerceIn(0f, 1f)
+    val menu = menuProgress.coerceIn(0f, 1f)
+    Box(
         Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp)
-            .graphicsLayer { alpha = barAlpha }
             .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.CenterStart,
     ) {
-        AnimatedVisibility(!searching, enter = show, exit = hide) {
-            GlassSurface(haze, CircleShape, Modifier.padding(end = 8.dp)) {
+        if (progress < 1f) {
+            GlassSurface(haze, CircleShape, Modifier
+                .onSizeChanged { folderWidth = with(density) { it.width.toDp() } }
+                .graphicsLayer {
+                    alpha = (1 - 2 * progress).coerceAtLeast(0f) * (1 - menu)
+                    translationX = -size.width * progress * .3f
+                }) {
                 val description = stringResource(R.string.journal_folders)
                 Row(
-                    Modifier.heightIn(min = 56.dp).clickable(role = Role.Button) { onExpanded(true) }
+                    Modifier.heightIn(min = 56.dp).menuTrigger(drag)
+                        .combinedClickable(role = Role.Button,
+                            onLongClick = { drag.start(); onExpanded(true) },
+                            onClick = { onExpanded(true) })
                         .semantics { contentDescription = description }.testTag("mail_folders")
                         .padding(start = 16.dp, end = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -68,67 +77,27 @@ internal fun MailBar(
                     Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp).rotate(180f))
                 }
             }
-        }
-        GlassSearchField(
-            query, onQuery, stringResource(R.string.journal_search), Modifier.weight(1f),
-            fieldModifier = Modifier.testTag("mail_search").onFocusChanged { if (it.hasFocus) onSearch() },
-            onClose = if (searching) onClose else null,
-        )
-        AnimatedVisibility(!searching, enter = show, exit = hide) {
-            FilledIconButton(onClick = onCompose, modifier = Modifier.padding(start = 10.dp).size(56.dp)) {
+            GlassActionButton(onCompose, Modifier.align(Alignment.CenterEnd).size(56.dp)
+                .graphicsLayer {
+                    alpha = (1 - 2 * progress).coerceAtLeast(0f) * (1 - menu)
+                    translationX = size.width * progress * .32f
+                    translationY = size.height * menu * .45f
+                }, padding = PaddingValues(0.dp)) {
                 Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.journal_mail_new))
             }
         }
+        GlassSearchField(
+            query, onQuery, stringResource(R.string.journal_search),
+            Modifier.padding(start = (folderWidth + 8.dp) * (1f - progress), end = 66.dp * (1f - progress))
+                .graphicsLayer { alpha = 1 - menu; translationY = size.height * menu * .5f },
+            fieldModifier = Modifier.testTag("mail_search").onFocusChanged { if (it.hasFocus) onSearch() },
+            onClose = if (searching) onClose else null,
+        )
     }
-    PageOverlaySlot {
-        // The menu owns all taps until dismissed, including taps over the other bottom controls.
-        AnimatedVisibility(
-            visible = expanded,
-            modifier = Modifier.zIndex(2f),
-            enter = fadeIn(motion.fastEffectsSpec()),
-            exit = fadeOut(motion.fastEffectsSpec()),
-        ) {
-            Box(
-                Modifier.fillMaxSize().background(colors.scrim.copy(alpha = .46f)).clickable(
-                    interactionSource = remember { MutableInteractionSource() }, indication = null,
-                ) { onExpanded(false) },
-                contentAlignment = Alignment.BottomStart,
-            ) {
-                Column(
-                    Modifier.systemBarsPadding().padding(start = ScreenMargin, bottom = 12.dp)
-                        .verticalScroll(rememberScrollState(), reverseScrolling = true),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Mailbox.entries.forEach { item ->
-                        val selected = item == folder
-                        FilledTonalButton(
-                            onClick = {
-                                onExpanded(false)
-                                onChoose(item)
-                            },
-                            modifier = Modifier.heightIn(min = 52.dp).testTag("folder_${item.name}")
-                                .semantics { this.selected = selected }
-                                .animateEnterExit(
-                                    enter = slideInVertically(motion.defaultSpatialSpec()) {
-                                        it * (Mailbox.entries.size - item.ordinal)
-                                    },
-                                    exit = slideOutVertically(motion.fastSpatialSpec()) { it },
-                                ),
-                            colors = if (selected) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                        ) {
-                            Icon(painterResource(item.icon), null, Modifier.size(22.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(stringResource(item.label), style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
-                    FilledIconButton({ onExpanded(false) }, Modifier.size(56.dp)) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_back))
-                    }
-                }
-            }
-        }
-    }
+    PillMenu(expanded, { onExpanded(false) }, Mailbox.entries.map { item ->
+        GlassMenuItem(stringResource(item.label), item.icon, selected = folder == item,
+            tag = "folder_${item.name}", count = counts[item.shelf]) { onChoose(item) }
+    }, fromStart = true, width = folderWidth, height = 56.dp, drag = drag)
 }
 
 @Composable
@@ -136,13 +105,15 @@ internal fun MailFilters(
     inbox: Boolean,
     unread: Boolean,
     starred: Boolean,
+    unreadCount: Int,
+    starredCount: Int,
     toggleUnread: () -> Unit,
     toggleStarred: () -> Unit,
 ) {
     FilterPills(Modifier.padding(bottom = 6.dp)) { compact ->
-        if (inbox) FilterPill(unread, R.drawable.ic_mark_email_unread, R.string.journal_unread, compact, toggleUnread)
+        if (inbox) FilterPill(unread, R.drawable.ic_mark_email_unread, R.string.journal_unread, compact, toggleUnread, unreadCount)
         FilterPill(starred, if (starred) R.drawable.ic_star_fill else R.drawable.ic_star,
-            R.string.journal_starred, compact, toggleStarred)
+            R.string.journal_starred, compact, toggleStarred, starredCount)
     }
 }
 
@@ -158,7 +129,7 @@ internal fun FilterPills(modifier: Modifier = Modifier, content: @Composable (co
 }
 
 @Composable
-internal fun FilterPill(selected: Boolean, icon: Int, label: Int, compact: Boolean, onClick: () -> Unit) {
+internal fun FilterPill(selected: Boolean, icon: Int, label: Int, compact: Boolean, onClick: () -> Unit, count: Int? = null) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh, motion.fastEffectsSpec())
@@ -172,6 +143,7 @@ internal fun FilterPill(selected: Boolean, icon: Int, label: Int, compact: Boole
             horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)) {
             Icon(painterResource(icon), null, Modifier.size(if (compact) 16.dp else 18.dp))
             Text(stringResource(label), style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
+            if (count != null) Text(count.toString(), style = MaterialTheme.typography.labelMedium)
         }
     }
 }

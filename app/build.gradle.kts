@@ -37,7 +37,8 @@ android {
         }
         create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".qa"
+            // Opt in for isolated device tests when the tester already uses Caldera QA.
+            applicationIdSuffix = if (providers.gradleProperty("calderaIsolatedQa").orNull == "true") ".device.qa" else ".qa"
             matchingFallbacks += "debug"
         }
     }

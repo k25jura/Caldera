@@ -99,4 +99,11 @@
     <string name="journal_no_homework">No homework yet</string>
     <string name="journal_no_meetings">No upcoming meetings</string>
     <string name="journal_no_lessons">No upcoming lessons</string>
+    <string name="glass_transparency">Glass transparency</string>
+    <string name="journal_created">Created</string>
+    <string name="journal_assigned">Assigned</string>
+    <string name="journal_deadline">Due date</string>
+    <string name="journal_answered">Reply submitted</string>
+    <string name="journal_no_reply">No reply required</string>
+    <string name="journal_instructions">Instructions</string>
 </resources>

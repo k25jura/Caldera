@@ -88,12 +88,12 @@ internal fun MailRow(
                 if (selecting) selected = picked
                 if (state != null) stateDescription = state
             }
-            .padding(start = 10.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+            .padding(start = 10.dp, top = 11.dp, end = 12.dp, bottom = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectionAvatar(row.people.firstOrNull()?.name.orEmpty(), picked, select, onToggle)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium)
@@ -107,15 +107,16 @@ internal fun MailRow(
                     fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            if (stamp.isNotEmpty()) Text(stamp, Modifier.padding(end = 8.dp), color = quiet, maxLines = 1,
+        Column(Modifier.widthIn(min = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            if (stamp.isNotEmpty()) Text(stamp, color = quiet, maxLines = 1,
                 style = MaterialTheme.typography.labelMedium)
             if (!draft) {
                 // Keep the row and date still as the avatars flip. The whole row selects in this mode.
-                if (selecting) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                if (selecting) Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                     Icon(painterResource(if (starred) R.drawable.ic_star_fill else R.drawable.ic_star),
                         null, Modifier.size(22.dp), quiet)
-                } else StarButton(starred, onStar, Modifier.size(40.dp))
+                } else StarButton(starred, onStar, Modifier.size(32.dp))
             }
         }
     }

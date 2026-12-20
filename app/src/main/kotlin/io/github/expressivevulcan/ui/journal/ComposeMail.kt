@@ -157,12 +157,11 @@ private fun ComposeHeader(
                 lineHeight = 19.sp, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp))
             if (compact) {
-                FilledIconButton(onSend, Modifier.size(48.dp), enabled = ready) {
+                GlassActionButton(onSend, Modifier.size(48.dp), enabled = ready, padding = PaddingValues(0.dp)) {
                     Icon(painterResource(R.drawable.ic_send), stringResource(R.string.journal_send))
                 }
             } else {
-                Button(onSend, Modifier.heightIn(min = 48.dp), enabled = ready,
-                    contentPadding = PaddingValues(horizontal = 16.dp)) {
+                GlassActionButton(onSend, Modifier.heightIn(min = 48.dp), enabled = ready) {
                     Icon(painterResource(R.drawable.ic_send), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.journal_send))
@@ -181,28 +180,28 @@ private fun Caption(label: Int) {
 @Composable
 internal fun JournalInfo(label: Int) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-        Icon(painterResource(R.drawable.ic_info), null, Modifier.size(17.dp), color)
-        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = color, textAlign = TextAlign.Center)
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(17.dp), color)
+            Text(stringResource(label), Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodySmall, color = color, textAlign = TextAlign.Center)
+        }
     }
 }
 
 @Composable
 private fun SendDialog(draft: JournalEntry, discard: Boolean, dismiss: () -> Unit, enabled: Boolean, confirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = {
-            Text(if (discard) stringResource(R.string.journal_discard_confirm)
-                else stringResource(R.string.journal_send_confirm, draft.names()),
-                Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
-        },
-        text = { Text(draft.subject(), maxLines = 3, overflow = TextOverflow.Ellipsis) },
-        confirmButton = {
-            TextButton(onClick = confirm, enabled = enabled) {
-                Text(stringResource(if (discard) R.string.journal_discard else R.string.journal_send))
-            }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+    JournalPrompt(
+        icon = if (discard) R.drawable.ic_delete else R.drawable.ic_send,
+        title = if (discard) stringResource(R.string.journal_discard_confirm)
+            else stringResource(R.string.journal_send_confirm, draft.names()),
+        action = if (discard) R.string.journal_discard else R.string.journal_send,
+        enabled = enabled,
+        destructive = discard,
+        onCancel = dismiss,
+        onConfirm = confirm,
+    ) {
+        Text(draft.subject(), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
 }

@@ -54,6 +54,8 @@ data class RemoteBulletin(
     @SerialName("Creator") val creator: RemoteEmployee? = null,
     @SerialName("DeadlineAt") @Serializable(with = HebeOptionalDateSerializer::class) val deadline: LocalDate? = null,
     @SerialName("IsAnswerRequired") val answerRequired: Boolean = false,
+    @SerialName("CreatedAt") @Serializable(with = HebeOptionalDateTimeSerializer::class) val createdAt: LocalDateTime? = null,
+    @SerialName("AnswerAt") @Serializable(with = HebeOptionalDateTimeSerializer::class) val answerAt: LocalDateTime? = null,
     @SerialName("From") @Serializable(with = HebeOptionalDateSerializer::class) val from: LocalDate? = null,
     @SerialName("To") @Serializable(with = HebeOptionalDateSerializer::class) val to: LocalDate? = null,
     @SerialName("Sender") val sender: RemoteEmployee? = null,

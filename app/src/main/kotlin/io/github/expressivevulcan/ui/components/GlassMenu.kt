@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -51,6 +52,8 @@ data class GlassMenuItem(
     val leading: (@Composable () -> Unit)? = null,
     val isDivider: Boolean = false,
     val unread: Boolean = false,
+    val count: Int? = null,
+    val tag: String? = null,
     val onClick: () -> Unit,
 ) {
     companion object {
@@ -87,12 +90,13 @@ fun menuPosition(anchor: IntRect, menu: IntSize, page: IntSize, gap: Int, margin
  * With [fromStart] it grows from the anchor's left edge.
  */
 @Composable
-fun GlassMenu(
+internal fun GlassMenu(
     expanded: Boolean,
     anchor: Rect,
     onDismiss: () -> Unit,
     items: List<GlassMenuItem>,
     fromStart: Boolean = false,
+    drag: MenuDrag? = null,
 ) {
     val progress by animateFloatAsState(if (expanded) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec())
     val hazeState = LocalPageOverlay.current.hazeState
@@ -145,17 +149,17 @@ fun GlassMenu(
                             .padding(6.dp)
                             .widthIn(min = MenuMinWidth - 12.dp),
                     ) {
-                        items.forEach { item ->
+                        items.forEachIndexed { index, item ->
                             if (item.isDivider) {
                                 HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                                return@forEach
+                                return@forEachIndexed
                             }
+                            val choose = { onDismiss(); item.onClick() }
                             MenuRow(
                                 item = item,
-                                onClick = {
-                                    item.onClick()
-                                    onDismiss()
-                                },
+                                onClick = choose,
+                                modifier = Modifier.menuTarget(drag, index, choose),
+                                hovered = drag?.hovered == index,
                             )
                         }
                     }
@@ -166,7 +170,7 @@ fun GlassMenu(
 }
 
 @Composable
-private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier = Modifier, hovered: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -175,6 +179,7 @@ private fun MenuRow(item: GlassMenuItem, onClick: () -> Unit, modifier: Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(ItemShape)
+            .then(if (hovered) Modifier.background(scheme.primaryContainer) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

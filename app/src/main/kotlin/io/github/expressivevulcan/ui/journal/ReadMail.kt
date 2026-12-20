@@ -152,8 +152,8 @@ private fun Letter(row: JournalEntry, starred: Boolean, busy: Boolean, onStar: (
 
 @Composable
 private fun RowScope.ResponseButton(icon: Int, label: Int, onClick: () -> Unit) {
-    FilledTonalButton(onClick, Modifier.weight(1f).heightIn(min = 54.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
+    GlassActionButton(onClick, Modifier.weight(1f).heightIn(min = 54.dp),
+        tonal = true, padding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
         Icon(painterResource(icon), null, Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(label), textAlign = TextAlign.Center)

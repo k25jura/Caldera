@@ -6,6 +6,7 @@ import io.github.expressivevulcan.hebe.MailAddress
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** Server snapshots are replaced independently. Drafts and user actions have separate lifetimes. */
 enum class Shelf { Inbox, Sent, Trash, Drafts, Contacts, Homework, Meetings, Announcements, Extra, Planned }
@@ -25,20 +26,36 @@ data class JournalEntry(
     val unread: Boolean = false,
     val withdrawn: Boolean = false,
     val answerRequired: Boolean = false,
+    @Embedded(prefix = "assignment_") val homework: HomeworkInfo? = null,
+)
+
+data class HomeworkInfo(
+    val subject: String? = null,
+    val assignedOn: LocalDate? = null,
+    val createdAt: LocalDateTime? = null,
+    val answerAt: LocalDateTime? = null,
+    val deadline: LocalDate? = null,
 )
 
 @Entity(tableName = "journal_flag")
 data class JournalFlag(@PrimaryKey val name: String)
 
 internal class JournalConverters {
+    @TypeConverter fun timestamp(value: LocalDateTime?): String? = value?.toString()
+    @TypeConverter fun timestamp(value: String?): LocalDateTime? = value?.let(LocalDateTime::parse)
     @TypeConverter fun addresses(value: List<MailAddress>) = Json.encodeToString(value)
     @TypeConverter fun addresses(value: String): List<MailAddress> = Json.decodeFromString(value)
     @TypeConverter fun files(value: List<Attachment>) = Json.encodeToString(value)
     @TypeConverter fun files(value: String): List<Attachment> = Json.decodeFromString(value)
 }
 
+data class MailboxCount(val shelf: Shelf, val total: Int)
+
 @Dao
 interface JournalDao {
+    @Query("SELECT shelf, COUNT(*) AS total FROM journal WHERE shelf IN ('Inbox','Sent','Drafts','Trash') GROUP BY shelf")
+    fun mailboxCounts(): Flow<List<MailboxCount>>
+
     @Query("SELECT * FROM journal WHERE shelf = :shelf ORDER BY date DESC, time DESC, title")
     fun observe(shelf: Shelf): Flow<List<JournalEntry>>
 

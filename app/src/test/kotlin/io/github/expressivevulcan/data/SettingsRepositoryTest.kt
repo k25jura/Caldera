@@ -64,7 +64,7 @@ class SettingsRepositoryTest {
     fun `each setting persists`() = runBlocking {
         repository.update { it.copy(themeMode = ThemeMode.Dark) }
         repository.update { it.copy(wallpaperColors = false) }
-        repository.update { it.copy(frostedGlass = false) }
+        repository.update { it.copy(frostedGlass = false, glassTransparency = 73) }
         repository.update { it.copy(syncOnOpen = false) }
 
         val settings = repository.settings.first()
@@ -72,6 +72,7 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.Dark, settings.themeMode)
         assertFalse(settings.wallpaperColors)
         assertFalse(settings.frostedGlass)
+        assertEquals(73, settings.glassTransparency)
         assertFalse(settings.syncOnOpen)
     }
 
