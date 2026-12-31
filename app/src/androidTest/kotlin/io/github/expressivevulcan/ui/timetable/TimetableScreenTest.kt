@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -34,6 +36,7 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import io.github.expressivevulcan.ui.home.reviewKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -113,7 +116,24 @@ class TimetableScreenTest {
         }
     }
 
-    /** Large text makes the switch taller, and the calendar has to move down with it rather than run under it. */
+    @Test
+    fun settledDayReviewsAllItsChangesWithoutTappingLessonsOrReviewingTomorrow() {
+        val changed = listOf(lesson(1, thursday, "Maths"), lesson(2, thursday, "Physics"), lesson(3, friday, "Biology"))
+            .map { it.copy(status = LessonStatus.Changed) }
+        val state = timetableUiState(changed, emptyList(), emptyList(), year, thursday, emptySet(), emptySet())
+        val read = java.util.concurrent.ConcurrentLinkedQueue<Set<String>>()
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    TimetableScreen(state, PaddingValues(14.dp), onMonthShown = {},
+                        unread = changed.map { it.reviewKey() }.toSet(), autoReviewDay = true, onReviewDay = { read.add(it) })
+                }
+            }
+        }
+        compose.waitUntil(5_000) { read.isNotEmpty() }
+        assertEquals(listOf(changed.take(2).map { it.reviewKey() }.toSet()), read.toList())
+    }
+
     @Test
     fun atLargeTextTheCalendarStartsAGapBelowTheSwitch() {
         show(state(), fontScale = LARGE_TEXT)
@@ -396,8 +416,9 @@ class TimetableScreenTest {
         val lesson = substitution("Geografia")
         showWith(lesson, listOf(presentAt(lesson)))
 
+        // The switch also says "Substitutions". Only the lesson row describes its status.
         compose.onNodeWithText("Substitute lesson").assertIsDisplayed()
-        compose.onAllNodesWithText(text(R.string.lesson_substituted), substring = true).assertCountEquals(0)
+            .assert(!hasText(text(R.string.lesson_substituted), substring = true))
     }
 
     @Test
@@ -412,7 +433,8 @@ class TimetableScreenTest {
     fun substitutionWithUnknownPlanSaysSubstitution() {
         showWith(substitution(null))
 
-        compose.onNodeWithText(text(R.string.lesson_substituted), substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Substitute lesson").assertIsDisplayed()
+            .assert(hasText(text(R.string.lesson_substituted), substring = true))
     }
 
     @Test

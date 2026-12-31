@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The home screen widget. From Android 12 it takes the wallpaper's colours instead. -->
+    <color name="widget_background">#F0EDF5</color>
+    <color name="widget_ink">#1B1B21</color>
+    <color name="widget_quiet">#46464F</color>
+    <color name="widget_accent">#0026CA</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_clover">#DFE1F9</color>
+    <color name="widget_on_clover">#181A2C</color>
+    <color name="widget_change">#BA1A1A</color>
+</resources>

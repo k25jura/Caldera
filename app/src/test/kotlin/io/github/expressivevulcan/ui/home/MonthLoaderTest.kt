@@ -50,6 +50,19 @@ class MonthLoaderTest {
     }
 
     @Test
+    fun `a year stops at two failures in a row and marks the rest failed`() = runTest {
+        val loader = loader()
+        val year = (1L..6L).map { november.plusMonths(it) }
+        answer = { it == year[1] }
+
+        loader.showAll(year)
+
+        assertEquals(year.take(4), started)
+        assertEquals(setOf(year[1]), loader.loads.value.loaded)
+        assertEquals(year.toSet() - year[1], loader.loads.value.failed)
+    }
+
+    @Test
     fun `a failed month is marked and fetched again when next shown`() = runTest {
         val loader = loader()
         answer = { false }

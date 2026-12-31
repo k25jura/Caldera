@@ -31,7 +31,7 @@ fun <T> Arrival(
         targetState = value,
         contentKey = kind,
         transitionSpec = {
-            (fadeIn(AppSpring.tab()) + slideInVertically(AppSpring.tab()) { rise })
+            (fadeIn(AppSpring.stackFade()) + slideInVertically(AppSpring.view()) { rise })
                 .togetherWith(fadeOut(AppSpring.stackFade()))
                 .using(null)
         },

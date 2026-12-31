@@ -6,18 +6,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -25,9 +26,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.AppSettings
 import io.github.expressivevulcan.data.NOTIFICATION_INTERVALS
 import io.github.expressivevulcan.data.NotificationSettings
 import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.ROW_ICON_TAG
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
@@ -85,16 +88,50 @@ class NotificationSectionTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(context.getString(id)))
     }
 
+    /** Each group starts folded. */
+    private fun openGroups() = listOf(R.string.notify_group_learning, R.string.notify_group_day, R.string.notify_group_school)
+        .forEach { row(it).performClick() }
+
+    private fun account(id: String, name: String, parent: Boolean) = StoredAccount(
+        id = id, pupilId = 1, unitId = 1, tenantUrl = "", loginId = null, pupilName = name, classDisplay = "3A",
+        databaseName = id, keyAlias = id, isParent = parent, picturePath = null, position = 0,
+    )
+
+    private fun showPage(vararg accounts: StoredAccount) = compose.setContent {
+        ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+            NotificationsSettings(SettingsUiState(AppSettings(), AppLanguage.English, supportsGlassAndWallpaper = true), {}, {}, accounts = accounts.toList(), activeAccountId = "a")
+        }
+    }
+
+    @Test
+    fun oneAccountHasNothingToPick() {
+        showPage(account("a", "Jan Kowalski", parent = false))
+
+        text(R.string.notify_master).assertIsDisplayed()
+        compose.onNodeWithTag("notify_account").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePickerNamesEachAccountShortlyWithItsRole() {
+        showPage(account("a", "Jan Kowalski", parent = false), account("b", "Anna Nowak", parent = true))
+
+        compose.onNodeWithText("Jan K.").assertIsDisplayed()
+        compose.onNodeWithTag("notify_account").performClick()
+        compose.onNodeWithText("Anna N.", substring = true).performClick()
+
+        compose.onNodeWithTag("notify_account").assert(hasText("Anna N."))
+        compose.onNodeWithTag("notify_account").assert(hasText(context.getString(R.string.account_role_parent), substring = true))
+    }
+
     @Test
     fun offByDefault() {
         show()
 
         text(R.string.notify_master).assertIsOff()
         text(R.string.notify_quiet_hours).assertIsOn()
-        text(R.string.notify_grades).assertIsOn()
-        text(R.string.notify_tests).assertIsOn()
-        text(R.string.notify_absences).assertIsOn()
-        text(R.string.notify_timetable).assertIsOn()
+        openGroups()
+        listOf(R.string.notify_grades, R.string.notify_tests, R.string.notify_absences, R.string.notify_timetable, R.string.notify_mail)
+            .forEach { row(it).assertIsOn() }
     }
 
     @Test
@@ -140,37 +177,39 @@ class NotificationSectionTest {
         show()
 
         text(R.string.notify_interval).assertIsNotEnabled()
+        openGroups()
         listOf(R.string.notify_grades, R.string.notify_tests, R.string.notify_absences, R.string.notify_timetable)
-            .forEach { text(it).assertIsNotEnabled() }
-        text(R.string.notify_master).assertIsEnabled()
+            .forEach { row(it).assertIsNotEnabled() }
+        row(R.string.notify_master).assertIsEnabled()
 
         text(R.string.notify_master).performClick()
 
-        text(R.string.notify_interval).assertIsEnabled()
-        text(R.string.notify_grades).assertIsEnabled()
+        row(R.string.notify_interval).assertIsEnabled()
+        row(R.string.notify_grades).assertIsEnabled()
     }
 
     @Test
-    fun categoriesSitInTheirOwnGroup() {
-        show()
+    fun aGroupShowsItsCategoriesOnlyWhileOpen() {
+        show(NotificationSettings(enabled = true, mail = false))
 
-        fun top(id: Int) = text(id).getUnclippedBoundsInRoot().top
-        fun bottom(id: Int) = text(id).getUnclippedBoundsInRoot().bottom
-        val inGroup = top(R.string.notify_behaviour) - bottom(R.string.notify_grades)
-        assertEquals(inGroup.value, (top(R.string.notify_absences) - bottom(R.string.notify_tests)).value, 0.01f)
-        assertEquals(inGroup.value, (top(R.string.notify_timetable) - bottom(R.string.notify_absences)).value, 0.01f)
-        // The label and the page's spacing push the categories away from the rows above them.
-        text(R.string.notify_what).assertIsDisplayed()
-        assertTrue(top(R.string.notify_grades) - bottom(R.string.notify_interval) > inGroup)
-        assertTrue(top(R.string.notify_what) >= bottom(R.string.notify_interval))
-        assertTrue(top(R.string.notify_grades) >= text(R.string.notify_what).getUnclippedBoundsInRoot().bottom)
+        text(R.string.notify_mail).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.notify_group_count, 3, 4)).assertExists()
+
+        row(R.string.notify_group_school).performClick()
+        row(R.string.notify_mail).assertIsOff().performClick()
+        assertTrue(settings.mail)
+
+        row(R.string.notify_group_school).performClick()
+        compose.waitForIdle()
+        text(R.string.notify_mail).assertDoesNotExist()
     }
 
     @Test
     fun newCategoriesAndQuietHoursCanBeChanged() {
         show(NotificationSettings(enabled = true))
 
-        listOf(R.string.notify_quiet_hours, R.string.notify_behaviour, R.string.notify_lucky_number, R.string.notify_school_info)
+        openGroups()
+        listOf(R.string.notify_quiet_hours, R.string.notify_behaviour, R.string.notify_lucky_number, R.string.notify_school_info, R.string.notify_homework)
             .forEach { id ->
                 row(id).assertIsOn().performClick()
                 text(id).assertIsOff()
@@ -181,8 +220,8 @@ class NotificationSectionTest {
     fun rowsHaveIcons() {
         show()
 
-        // The master switch, interval, quiet hours, and seven categories.
-        compose.onAllNodesWithTag(ROW_ICON_TAG, useUnmergedTree = true).assertCountEquals(10)
+        // The master switch, interval, quiet hours, and three groups.
+        compose.onAllNodesWithTag(ROW_ICON_TAG, useUnmergedTree = true).assertCountEquals(6)
     }
 
 }

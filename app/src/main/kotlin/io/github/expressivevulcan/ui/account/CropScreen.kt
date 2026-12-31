@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +58,7 @@ import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.data.centredFrame
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.pageHeaderFade
-import io.github.expressivevulcan.ui.components.ScreenMargin
+import io.github.expressivevulcan.ui.components.pageSides
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import kotlin.math.roundToInt
 
@@ -114,21 +118,21 @@ fun CropScreen(
                     .onSizeChanged { bottomRoom = it.height }
                     // Clear at the top, so the photo fades into the bar rather than stopping at an edge.
                     .background(Brush.verticalGradient(0f to Color.Transparent, BAR_FADE to page))
-                    .navigationBarsPadding()
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                     .padding(top = BarFade),
             ) {
                 Text(
                     stringResource(R.string.crop_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ScreenMargin, vertical = 12.dp),
+                    modifier = Modifier.padding(pageSides(top = 12.dp, bottom = 12.dp)),
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = ScreenMargin, vertical = 8.dp),
+                        .padding(pageSides(top = 8.dp, bottom = 8.dp)),
                 ) {
                     TextButton(onClick = { moved = null }, enabled = moved != null) { Text(stringResource(R.string.crop_reset)) }
                     Spacer(Modifier.weight(1f))

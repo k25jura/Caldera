@@ -20,8 +20,31 @@ class UpdateDeliveryTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun manualChecksBypassFreshResultsAndRecoverAfterFailure() = runBlocking {
+        var calls = 0
+        val source = object : UpdateSource {
+            override fun latest(): AppRelease? {
+                if (++calls == 3) throw IOException("offline")
+                return null
+            }
+            override suspend fun download(release: AppRelease, destination: File, progress: (Float?) -> Unit) =
+                error("No update available")
+        }
+        val updates = AppUpdates(context, source, "updates-test-${System.nanoTime()}")
+        updates.setAlerts(false)
+        updates.check()
+        updates.check()
+        assertEquals(1, calls)
+        repeat(5) {
+            updates.check(force = true)
+            assertEquals(if (calls == 3) UpdatePhase.CheckFailed else UpdatePhase.Idle, updates.state.value.phase)
+        }
+        assertEquals(6, calls)
+    }
+
+    @Test
     fun interruptedDownloadCanBeRetriedAndInvalidApkIsRejected() = runBlocking {
-        val source = FixtureSource(AppRelease("1.0.3", "QA", "", 4, null)) { _, file ->
+        val source = FixtureSource(AppRelease("1.1.1", "QA", "", 4, null)) { _, file ->
             file.writeText("fake")
             throw IOException("network disconnected")
         }
@@ -44,7 +67,7 @@ class UpdateDeliveryTest {
         check(context.packageName.endsWith(".qa"))
         val candidate = File(context.filesDir, "update-fixture.apk")
         check(candidate.isFile)
-        val release = AppRelease("1.0.3", "QA upgrade", "", candidate.length(), null)
+        val release = AppRelease("1.1.1", "QA upgrade", "", candidate.length(), null)
         val source = FixtureSource(release) { _, file -> candidate.copyTo(file, overwrite = true) }
         val stageForUi = arguments.getString("stageForUi") == "true"
         val updates = AppUpdates(context, source, if (stageForUi) "app_updates" else "update-fixture")

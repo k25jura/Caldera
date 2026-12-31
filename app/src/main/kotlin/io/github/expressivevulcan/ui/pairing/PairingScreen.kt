@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +68,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.ReadingWidth
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.ViewSwitch
@@ -115,10 +117,13 @@ private fun PairingContent(state: PairingUiState, onEvent: (PairingEvent) -> Uni
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .fillMaxWidth()
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(top = if (adding) ClearOfBackButton else 0.dp)
+            .wrapContentWidth()
+            .widthIn(max = ReadingWidth)
             .padding(24.dp),
     ) {
         if (!adding) {

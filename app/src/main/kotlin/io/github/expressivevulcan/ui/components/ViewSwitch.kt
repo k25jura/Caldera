@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.testTag
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.fine
+import kotlin.math.abs
 
 private val SwitchHeight = 44.dp
 
@@ -71,7 +74,7 @@ fun FloatingViewSwitch(switch: @Composable () -> Unit, modifier: Modifier = Modi
 fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
-    val position by animateFloatAsState(selected.toFloat(), AppSpring.view())
+    val position by animateFloatAsState(selected.toFloat(), AppSpring.indicator())
 
     Box(
         modifier
@@ -87,7 +90,14 @@ fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(1f / options.size)
-                    .graphicsLayer { translationX = size.width * position }
+                    .graphicsLayer {
+                        // Past the first or last option it presses into the end of the track and springs back.
+                        val last = options.lastIndex.toFloat()
+                        val inside = position.coerceIn(0f, last)
+                        translationX = size.width * inside
+                        scaleX = 1f - abs(position - inside).coerceAtMost(0.4f)
+                        transformOrigin = TransformOrigin(if (position > last) 1f else 0f, 0.5f)
+                    }
                     .clip(CircleShape)
                     .background(scheme.primary),
             )
@@ -127,10 +137,10 @@ fun ViewSwitch(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
 fun ViewSwitchContent(selected: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit) {
     val views = rememberSaveableStateHolder()
     // The same spring as the slide, so overlay content leaves in step with its view.
-    val position by animateFloatAsState(selected.toFloat(), AppSpring.view())
+    val position by animateFloatAsState(selected.toFloat(), AppSpring.view<Float>().fine())
     AnimatedContent(
         targetState = selected,
-        // The view spring is critically damped, so nothing overshoots into the neighbouring view.
+        // Both views move on one spring, so they stay side by side through the bounce.
         modifier = modifier.clipToBounds(),
         transitionSpec = {
             val direction = if (targetState > initialState) 1 else -1

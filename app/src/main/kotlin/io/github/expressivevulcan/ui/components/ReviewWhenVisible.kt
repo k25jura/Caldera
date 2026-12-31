@@ -10,7 +10,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
-/** Give the settled page time to be seen before clearing its indicators. */
+/** Counts [items] as seen once the page has arrived. The rows stay marked for the visit through [rememberFresh]. */
 @Composable
 internal fun <T> ReviewWhenVisible(items: Set<T>, enabled: Boolean, onReview: (Set<T>) -> Unit) {
     val owner = LocalLifecycleOwner.current

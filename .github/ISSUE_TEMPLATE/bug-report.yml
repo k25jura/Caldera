@@ -10,7 +10,7 @@ body:
     attributes:
       label: Caldera version
       description: Open Settings → About to see your version.
-      placeholder: 1.0.2.1
+      placeholder: 1.1.0
     validations:
       required: true
   - type: input

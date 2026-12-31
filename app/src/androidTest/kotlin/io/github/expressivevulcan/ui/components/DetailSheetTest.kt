@@ -101,6 +101,14 @@ class DetailSheetTest {
     }
 
     @Test
+    fun theSheetOpensOverItsRow() {
+        show()
+
+        val sheet = compose.onNodeWithTag("detail_sheet").fetchSemanticsNode().boundsInRoot
+        assertEquals(300f, sheet.top, 1f)
+    }
+
+    @Test
     fun aSheetNearTheBottomStaysOnThePage() {
         val height = compose.activity.resources.displayMetrics.heightPixels
         show(anchor = Rect(100f, height - 60f, 700f, height - 10f))

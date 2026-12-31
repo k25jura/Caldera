@@ -10,10 +10,25 @@ import androidx.compose.animation.core.tween
 
 /** The springs for movement the Material motion scheme has no name for. */
 object AppSpring {
-    /** Switching a view in place. It never overshoots, because the clip would cut the overshoot off. */
-    fun <T> view(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 450f)
+    /** Switching a view in place, and rows making room. Both views share the page colour, so the small bounce shows no edge. */
+    fun <T> view(): SpringSpec<T> = spring(dampingRatio = 0.8f, stiffness = 400f)
 
-    /** Moving between pages. Critically damped, so the nav indicator never runs past the first or last tab. */
+    /** The same pace with no bounce, for text that would run past its own line. */
+    fun <T> still(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 450f)
+
+    /** Something small arriving: a menu, a button changing shape, a prompt. It clearly overshoots and comes back. */
+    fun <T> pop(): SpringSpec<T> = spring(dampingRatio = 0.58f, stiffness = 420f)
+
+    /** The same leaving, which never goes past nothing. */
+    fun <T> popAway(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 620f)
+
+    /** A selection indicator landing on its place. */
+    fun <T> indicator(): SpringSpec<T> = spring(dampingRatio = 0.68f, stiffness = 380f)
+
+    /** The indicator under a finger: close behind it, with enough lag to feel like it has weight. */
+    fun <T> chase(): SpringSpec<T> = spring(dampingRatio = 0.82f, stiffness = 1_100f)
+
+    /** Labels opening and closing beside the nav indicator. */
     fun <T> nav(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 420f)
 
     /** A page settling, and everything that moves with one. It matches the pager's own fling, which never bounces. */
@@ -35,9 +50,15 @@ object AppSpring {
     /** A quick fade, for content giving way to other content in place. */
     fun <T> stackFade(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 520f)
 
-    /** A tab fading through to another, and the drift that comes with it. */
-    fun <T> tab(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = 340f)
+    /** One tab sliding off as the next slides on. No bounce: a whole page coming back reads as a stumble. */
+    fun tab(): SpringSpec<Float> = spring<Float>(dampingRatio = 1f, stiffness = 340f).fine()
 }
+
+/**
+ * For a value that is a fraction of something large, such as a page's width. A spring stops once it is within
+ * a hundredth of its end, which across a screen is a visible jump on the last frame.
+ */
+fun SpringSpec<Float>.fine(): SpringSpec<Float> = spring(dampingRatio, stiffness, visibilityThreshold = 0.0004f)
 
 /**
  * The one place motion runs on a clock rather than a spring. A back gesture seeks this timeline by the
@@ -55,15 +76,6 @@ object GestureTimeline {
     /** Tracks the finger across the page, with a soft start and finish. */
     fun <T> follow(): TweenSpec<T> = tween(MILLIS, easing = CubicBezierEasing(0.25f, 0.1f, 0.7f, 0.9f))
 
-    /** Keep the outgoing page readable until the previous page is visible. */
-    fun <T> fadeAway(): TweenSpec<T> = tween(
-        durationMillis = MILLIS - FADE_DELAY,
-        delayMillis = FADE_DELAY,
-        easing = CubicBezierEasing(0.2f, 0f, 0f, 1f),
-    )
-
     /** The whole timeline, fast at first: the page underneath comes most of its way while the finger is down. */
     fun <T> comeIn(): TweenSpec<T> = tween(MILLIS, easing = CubicBezierEasing(0.2f, 0.6f, 0.4f, 1f))
-
-    private const val FADE_DELAY = 145
 }

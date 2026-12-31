@@ -6,8 +6,8 @@
     <string name="update_version_label">Caldera %1$s доступна</string>
     <string name="update_view">Переглянути оновлення</string>
     <string name="update_later">Пізніше</string>
-    <string name="update_installed">Установлена версія %1$s</string>
-    <string name="update_last_checked">Остання перевірка %1$s</string>
+    <string name="update_installed">Установлена версія</string>
+    <string name="update_last_checked">Остання перевірка</string>
     <string name="update_checking">Перевірка оновлень…</string>
     <string name="update_percent">Завантаження · %1$d%%</string>
     <string name="update_downloading">Завантаження…</string>

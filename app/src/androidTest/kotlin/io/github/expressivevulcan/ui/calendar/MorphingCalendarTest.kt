@@ -3,6 +3,7 @@ package io.github.expressivevulcan.ui.calendar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -17,9 +18,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -42,16 +44,16 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.ThemeMode
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.components.RowNumber
+import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import io.github.expressivevulcan.ui.format.monthTitle
-import java.time.LocalDate
-import java.time.YearMonth
 
 private const val MID_FOLD_MILLIS = 120L
 private const val MAX_FOLD_DRIFT = 12f
@@ -642,5 +644,27 @@ class MorphingCalendarTest {
     fun theMonthNameStaysWhileFolded() {
         show()
         compose.onNodeWithText(monthTitle(YearMonth.from(today), InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.locales[0]), substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aPinnedMonthsLastDayOffScrollsClearOfTheBottom() {
+        val days = listOf(2, 9, 11, 23).associate { day ->
+            val date = LocalDate.of(2026, 11, day)
+            date to DayMarks(holiday = "Free $day", dayOff = DayOffRange("Free $day", date, date), hasTest = true, hasChange = true)
+        }
+        compose.setContent {
+            ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
+                PageScaffold(rememberHazeState()) {
+                    state = rememberCalendarState(today).also { it.pinned = true }
+                    MorphingCalendar(state, days, range, today, onMonthShown = {},
+                        modifier = Modifier.size(360.dp, 400.dp).testTag("month"))
+                }
+            }
+        }
+        compose.onNodeWithTag("month").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val last = compose.onNodeWithText("Free 23", substring = true).getBoundsInRoot().bottom
+        val month = compose.onNodeWithTag("month").getBoundsInRoot().bottom
+        assertTrue("The last day off ends at $last of $month", last <= month - 13.dp)
     }
 }

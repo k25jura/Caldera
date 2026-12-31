@@ -26,6 +26,7 @@ sealed interface SettingsEvent {
     data class SetWallpaperColors(val on: Boolean) : SettingsEvent
     data class SetAccent(val accent: AccentColor) : SettingsEvent
     data class SetFrostedGlass(val on: Boolean) : SettingsEvent
+    data class SetGlassTransparency(val percent: Int) : SettingsEvent
     data class SetLanguage(val language: AppLanguage) : SettingsEvent
     data class SetSyncOnOpen(val on: Boolean) : SettingsEvent
     data class SetMarkAllReadInToolbar(val on: Boolean) : SettingsEvent
@@ -52,6 +53,7 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
             is SettingsEvent.SetWallpaperColors -> update { it.copy(wallpaperColors = event.on) }
             is SettingsEvent.SetAccent -> update { it.copy(accentColor = event.accent) }
             is SettingsEvent.SetFrostedGlass -> update { it.copy(frostedGlass = event.on) }
+            is SettingsEvent.SetGlassTransparency -> update { it.copy(glassTransparency = event.percent) }
             is SettingsEvent.SetSyncOnOpen -> update { it.copy(syncOnOpen = event.on) }
             is SettingsEvent.SetMarkAllReadInToolbar -> update { it.copy(markAllReadInToolbar = event.on) }
             is SettingsEvent.SetNotifications -> update { it.copy(notifications = event.transform(it.notifications)) }

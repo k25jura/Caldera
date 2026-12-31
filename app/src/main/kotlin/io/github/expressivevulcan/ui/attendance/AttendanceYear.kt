@@ -170,7 +170,7 @@ fun attendanceYear(
 fun YearView(year: AttendanceYear, padding: PaddingValues, modifier: Modifier = Modifier) {
     Arrival(year.percent == null && year.months.isEmpty(), kind = { it }) { empty ->
         if (empty) {
-            PageMessage(stringResource(R.string.attendance_empty), padding, modifier)
+            PageMessage(stringResource(R.string.attendance_empty), padding, modifier, icon = R.drawable.ic_task_alt)
             return@Arrival
         }
         Column(

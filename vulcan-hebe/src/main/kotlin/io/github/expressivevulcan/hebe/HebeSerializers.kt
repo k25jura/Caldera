@@ -14,9 +14,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeParseException
 
 /**
@@ -62,19 +65,59 @@ internal object HebeOptionalDateSerializer : KSerializer<LocalDate?> {
     }
 }
 
-/** A wall-clock time such as `2026-09-18 10:00:00`; unreadable or missing is null, as nothing depends on it. */
+/**
+ * A wall-clock time in any of the shapes the API has used: `2026-09-18 10:00:00`, the same with a fraction,
+ * a `Z` or an offset, epoch milliseconds, or an object with `Timestamp` or `Date` and `Time`. A time that
+ * names its zone is moved to the school's. Unreadable or missing is null, as nothing depends on it.
+ */
 @OptIn(ExperimentalSerializationApi::class)
 internal object HebeOptionalDateTimeSerializer : KSerializer<LocalDateTime?> {
 
+    private val SCHOOL_ZONE: ZoneId = ZoneId.of("Europe/Warsaw")
+    private const val EPOCH_SECONDS_LIMIT = 100_000_000_000L
+    private const val MILLIS = 1000L
+    private val SHORT_OFFSET = Regex("([+-]\\d{2})(\\d{2})?$")
+
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("HebeDateTime", PrimitiveKind.STRING).nullable
 
-    override fun deserialize(decoder: Decoder): LocalDateTime? {
-        val text = ((decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive)?.contentOrNull ?: return null
-        return try {
-            LocalDateTime.parse(text.trim().replace(' ', 'T'))
-        } catch (_: DateTimeParseException) {
-            null
+    override fun deserialize(decoder: Decoder): LocalDateTime? =
+        readHebeDateTime((decoder as JsonDecoder).decodeJsonElement())
+
+    fun readHebeDateTime(element: JsonElement?): LocalDateTime? = when (element) {
+        is JsonPrimitive -> element.contentOrNull?.let(::parse)
+        is JsonObject -> parse(listOfNotNull(element.text("Date"), element.text("Time")).joinToString("T"))
+            ?: element.text("Timestamp")?.let(::parse)
+        else -> null
+    }
+
+    private fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+
+    private fun parse(raw: String): LocalDateTime? {
+        val text = raw.trim()
+        text.toLongOrNull()?.let { epoch ->
+            // Far more seconds than any school date has, so a number this size is milliseconds.
+            val millis = if (epoch >= EPOCH_SECONDS_LIMIT) epoch else epoch * MILLIS
+            return Instant.ofEpochMilli(millis).atZone(SCHOOL_ZONE).toLocalDateTime()
         }
+        val iso = text.replaceFirst(Regex("(?<=\\d)\\s+(?=\\d)"), "T").replace(" ", "")
+        return attempt { LocalDateTime.parse(iso) }
+            ?: attempt { zoned(iso) }
+            ?: attempt { LocalDate.parse(iso).atStartOfDay() }
+    }
+
+    private fun zoned(iso: String): LocalDateTime {
+        // Java wants +02:00, and the API has been seen to write +0200 and +02 as well.
+        val time = iso.substringAfter('T', "")
+        val fixed = if (SHORT_OFFSET.containsMatchIn(time) && !time.takeLast(6).matches(Regex("[+-]\\d{2}:\\d{2}"))) {
+            iso.replace(SHORT_OFFSET) { "${it.groupValues[1]}:${it.groupValues[2].ifEmpty { "00" }}" }
+        } else iso
+        return OffsetDateTime.parse(fixed).atZoneSameInstant(SCHOOL_ZONE).toLocalDateTime()
+    }
+
+    private inline fun <T> attempt(read: () -> T): T? = try {
+        read()
+    } catch (_: DateTimeParseException) {
+        null
     }
 
     override fun serialize(encoder: Encoder, value: LocalDateTime?) {

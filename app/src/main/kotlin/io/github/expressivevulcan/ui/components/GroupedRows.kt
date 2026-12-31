@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +94,18 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
     }
 }
 
+/** The fill of a row, and of the one whose page is open in the pane beside the list. Icons and arrows read on both. */
+@Composable
+internal fun rowFill(picked: Boolean): Color =
+    if (picked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+
+@Composable
+internal fun pickedInk(picked: Boolean): Color =
+    if (picked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+
+/** The same lift an unread mail has in its list. */
+private const val UNREAD_TINT = 0.105f
+
 @Composable
 fun GroupRow(
     position: RowPosition,
@@ -108,6 +122,7 @@ fun GroupRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     statusColor: Color = MaterialTheme.colorScheme.error,
+    detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     unread: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -123,7 +138,7 @@ fun GroupRow(
             .fillMaxWidth()
             .heightIn(min = 66.dp)
             .clip(shape)
-            .background(containerColor)
+            .background(if (unread && containerColor.isSpecified && containerColor.alpha == 1f) lerp(containerColor, MaterialTheme.colorScheme.primary, UNREAD_TINT) else containerColor)
             .then(if (onClick != null) Modifier.clickable(source, null, onClick = onClick) else Modifier)
             .then(
                 if (indicator is RowIndicator.Expand) {
@@ -145,7 +160,7 @@ fun GroupRow(
                 overflow = TextOverflow.Ellipsis,
             )
             subtitle?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = detailColor)
             }
             statusLine?.let {
                 Text(it, style = MaterialTheme.typography.labelMedium, color = statusColor)
@@ -154,20 +169,20 @@ fun GroupRow(
         trailing?.invoke()
         if (unread) UnreadDot()
         when (indicator) {
-            RowIndicator.Auto -> if (onClick != null) IndicatorArrow(0f)
+            RowIndicator.Auto -> if (onClick != null) IndicatorArrow(0f, detailColor)
             RowIndicator.None -> Unit
-            is RowIndicator.Expand -> IndicatorArrow(if (indicator.open) OPEN_ARROW else CLOSED_ARROW)
+            is RowIndicator.Expand -> IndicatorArrow(if (indicator.open) OPEN_ARROW else CLOSED_ARROW, detailColor)
         }
     }
 }
 
 @Composable
-private fun IndicatorArrow(degrees: Float) {
+private fun IndicatorArrow(degrees: Float, color: Color) {
     val rotation by animateFloatAsState(degrees, MaterialTheme.motionScheme.fastSpatialSpec())
     Icon(
         painter = painterResource(R.drawable.ic_chevron_right),
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        tint = color,
         modifier = Modifier.size(20.dp).rotate(rotation),
     )
 }

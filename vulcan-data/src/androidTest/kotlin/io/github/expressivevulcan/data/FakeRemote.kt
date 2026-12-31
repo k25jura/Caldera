@@ -1,6 +1,11 @@
 package io.github.expressivevulcan.data
 
 import io.github.expressivevulcan.hebe.Account
+import io.github.expressivevulcan.hebe.Bulletin
+import io.github.expressivevulcan.hebe.MailAddress
+import io.github.expressivevulcan.hebe.MailFolder
+import io.github.expressivevulcan.hebe.RemoteBulletin
+import io.github.expressivevulcan.hebe.RemoteMail
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Journal
 import io.github.expressivevulcan.hebe.Period
@@ -127,6 +132,19 @@ internal class FakeRemote : VulcanRemote {
 
     override suspend fun presenceMonths(account: Account, period: Period) = presenceMonthsAnswer(period)
 
+    var inbox: suspend () -> List<RemoteMail> = { emptyList() }
+    var justifyAnswer: suspend (Int, String) -> Unit = { _, _ -> }
+    var sendAnswer: suspend () -> Unit = {}
+    override suspend fun messages(account: Account, folder: MailFolder): List<RemoteMail> = inbox()
+    override suspend fun contacts(account: Account): List<MailAddress> = emptyList()
+    var bulletinsAnswer: (Bulletin) -> List<RemoteBulletin> = { emptyList() }
+    override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin> = bulletinsAnswer(kind)
+    override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) = sendAnswer()
+    var onRead: (String) -> Unit = {}
+    override suspend fun read(account: Account, key: String) = onRead(key)
+    var onTrash: (String) -> Unit = {}
+    override suspend fun trash(account: Account, key: String) = onTrash(key)
+    override suspend fun justify(account: Account, lesson: Int, reason: String) = justifyAnswer(lesson, reason)
     override suspend fun forgetDevice() {
         forgetCalls++
     }

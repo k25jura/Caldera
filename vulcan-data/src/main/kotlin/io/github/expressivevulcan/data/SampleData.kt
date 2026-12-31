@@ -16,6 +16,9 @@ import io.github.expressivevulcan.data.db.TermSummaryEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.db.JournalEntry
+import io.github.expressivevulcan.hebe.MailAddress
 import java.time.temporal.TemporalAdjusters
 
 /** A made-up pupil for previewing the app with no VULCAN account. Dates follow [today]. */
@@ -42,6 +45,34 @@ internal class SampleData(private val today: LocalDate) {
         journalStart = today.minusDays(60),
         journalEnd = today.plusDays(240),
         educators = listOf("Anna Nowak"),
+    )
+
+    private val teacher = MailAddress("sample-teacher", "Anna Nowak")
+    private val librarian = MailAddress("sample-library", "Maria Lis", "Biblioteka")
+    private val tutor = MailAddress("sample-tutor", "Marek Zieliński", "Fizyka")
+    val journal = listOf(
+        teacher.entry(), librarian.entry(), tutor.entry(),
+        MailAddress("sample-coach", "Karolina Maj", "Wychowanie fizyczne").entry(),
+        MailAddress("sample-office", "Sekretariat").entry(),
+        JournalEntry(Shelf.Inbox, "welcome", "Wycieczka klasowa",
+            "<p>Dzień dobry!</p><p>Zbiórka o <b>8:15</b> przed szkołą. Zabierzcie legitymacje.</p>" +
+                "<p>Do zobaczenia!<br><i>Anna Nowak</i></p>",
+            today, "12:30", people = listOf(teacher), unread = true),
+        JournalEntry(Shelf.Inbox, "books", "Kiermasz książek w bibliotece szkolnej",
+            "Zapraszamy na dużej przerwie.", today.minusDays(1), "14:05", people = listOf(librarian)),
+        JournalEntry(Shelf.Inbox, "lab", "Zajęcia w pracowni",
+            "Spotykamy się w sali 12.", today.minusDays(2), "08:40", people = listOf(tutor)),
+        JournalEntry(Shelf.Inbox, "club", "Koło matematyczne",
+            "W środę zaczynamy o godzinie 15:00.", today.minusDays(4), "15:50", people = listOf(teacher)),
+        JournalEntry(Shelf.Homework, "1", "Matematyka", "Rozwiąż zadania 3–5 ze strony 42.", today.plusDays(1), detail = teacher.name,
+            homework = io.github.expressivevulcan.data.db.HomeworkInfo("Matematyka", today, today.atTime(7, 36), deadline = today.plusDays(1))),
+        JournalEntry(Shelf.Homework, "2", "Fizyka", "Przygotuj wykres ruchu wahadła.", today.plusDays(3), detail = teacher.name,
+            answerRequired = true,
+            homework = io.github.expressivevulcan.data.db.HomeworkInfo("Fizyka", today, today.atTime(10, 15), deadline = today.plusDays(3))),
+        JournalEntry(Shelf.Meetings, "1", "Zebranie klasy 3A", "Plan wycieczki i konsultacje.", today.plusDays(5), "17:00", "Sala 12"),
+        JournalEntry(Shelf.Announcements, "1", "Kiermasz książek", "Zapraszamy do biblioteki na dużej przerwie.", today),
+        JournalEntry(Shelf.Planned, "1", "Fizyka", "Ruch drgający", today.plusDays(2), "10:00–10:45", teacher.name),
+        JournalEntry(Shelf.Extra, "1", "Koło matematyczne", "Zadania konkursowe", today.plusDays(1), "15:00–15:45", "Sala 6"),
     )
 
     val periods = listOf(

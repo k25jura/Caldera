@@ -22,7 +22,7 @@ import io.github.expressivevulcan.ui.format.lessonTimeRoom
 
 /**
  * A lesson as the Timetable and Today list it. [isFinished] plains a change that is over, and [showCheck]
- * adds the tick for a lesson with attendance.
+ * adds the tick for a lesson with attendance. [isCurrent] fills the row with the accent.
  */
 @Composable
 fun LessonRow(
@@ -34,9 +34,10 @@ fun LessonRow(
     modifier: Modifier = Modifier,
     showCheck: Boolean = false,
     unread: Boolean = false,
+    isCurrent: Boolean = false,
 ) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    val tint = lessonTint(lesson, isFinished)
+    val tint = lessonTint(lesson, isFinished, isCurrent)
     val colors = lessonColors(tint)
     GroupRow(
         position = rowPosition(index, count),
@@ -48,6 +49,7 @@ fun LessonRow(
         containerColor = colors.container,
         titleColor = colors.title,
         statusColor = colors.status,
+        detailColor = colors.detail,
         unread = unread,
         leading = { LessonGlyph(lesson, tint) },
         trailing = if (showCheck) {
@@ -55,7 +57,7 @@ fun LessonRow(
                 Icon(
                     painter = painterResource(R.drawable.ic_check_circle),
                     contentDescription = stringResource(R.string.lesson_finished),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isCurrent) colors.title else MaterialTheme.colorScheme.primary,
                 )
             }
         } else {

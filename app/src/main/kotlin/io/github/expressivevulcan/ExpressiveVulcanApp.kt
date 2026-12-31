@@ -18,6 +18,8 @@ import io.github.expressivevulcan.notifications.contained
 import io.github.expressivevulcan.notifications.forgetAll
 import io.github.expressivevulcan.notifications.keepScheduled
 import io.github.expressivevulcan.updates.AppUpdates
+import io.github.expressivevulcan.widget.LessonWidgets
+import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.Clock
 
 class ExpressiveVulcanApp : Application() {
 
@@ -86,12 +87,15 @@ class AppContainer(application: Application) {
     /** Nothing may read [AccountManager.activeRepository] until this turns true. */
     val accountsReady: StateFlow<Boolean> = ready.asStateFlow()
 
+    val widgets = LessonWidgets(application, clock, applicationScope, accounts, accountsReady)
+
     fun start() {
         AppUpdates.schedule(workManager)
         applicationScope.launch(Dispatchers.IO) {
             accounts.start()
             contained { settings.inheritAccountNotifications(accounts.accounts.first().map { it.id }) }
             ready.value = true
+            contained { widgets.start() }
             keepScheduled(
                 state = combine(settings.settings, accounts.accounts) { preferences, stored ->
                     preferences.notifications.copy(enabled = stored.any { preferences.notificationsFor(it.id).enabled }) to stored.isNotEmpty()

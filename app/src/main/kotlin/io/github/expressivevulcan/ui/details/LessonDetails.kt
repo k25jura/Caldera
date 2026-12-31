@@ -1,14 +1,18 @@
 package io.github.expressivevulcan.ui.details
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
+import io.github.expressivevulcan.data.db.lessonTopic
 import io.github.expressivevulcan.data.db.title
+import io.github.expressivevulcan.data.properName
 import io.github.expressivevulcan.ui.components.DetailRow
 import io.github.expressivevulcan.ui.components.DetailSheet
 import io.github.expressivevulcan.ui.format.attendanceLabel
@@ -16,6 +20,8 @@ import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.lessonTime
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDate
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
+import io.github.expressivevulcan.ui.theme.attendanceStyle
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -44,7 +50,7 @@ data class LessonDetails(
 )
 
 fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonDetails(
-    subject = lesson.title,
+    subject = lesson.title?.takeIf { it.isNotBlank() } ?: attendance?.title,
     date = lesson.date,
     position = lesson.position.takeIf { it > 0 },
     start = lesson.startTime,
@@ -61,14 +67,14 @@ fun lessonDetails(lesson: LessonEntity, attendance: AttendanceEntity?) = LessonD
     attendance = attendance?.status,
     presenceName = attendance?.presenceName,
     room = lesson.room,
-    teacher = lesson.teacherName,
+    teacher = lesson.teacherName?.let(::properName),
     replaced = lesson.plannedSubject,
-    topic = attendance?.topic,
+    topic = attendance?.lessonTopic,
 )
 
 /** For a past lesson that fell outside the cached timetable. */
 fun lessonDetails(attendance: AttendanceEntity) = LessonDetails(
-    subject = attendance.subjectName,
+    subject = attendance.title,
     date = attendance.date,
     position = attendance.position,
     start = attendance.startTime,
@@ -79,8 +85,8 @@ fun lessonDetails(attendance: AttendanceEntity) = LessonDetails(
     attendance = attendance.status,
     presenceName = attendance.presenceName,
     room = null,
-    teacher = attendance.teacherName,
-    topic = attendance.topic,
+    teacher = attendance.teacherName?.let(::properName),
+    topic = attendance.lessonTopic,
 )
 
 @Composable
@@ -100,11 +106,11 @@ fun LessonSheet(details: LessonDetails, anchor: Rect, onDismiss: () -> Unit) {
         title = details.subject.orEmpty(),
         subtitle = dayDescription(details.date, rememberLocale()),
         rows = listOfNotNull(
-            details.topic?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_topic), it) },
+            details.topic?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_topic), it, R.drawable.ic_menu_book) },
             when {
                 details.position != null && time != null -> stringResource(R.string.lesson_number_time, details.position, time)
                 else -> time
-            }?.let { DetailRow(stringResource(R.string.detail_time), it) },
+            }?.let { DetailRow(stringResource(R.string.detail_time), it, R.drawable.ic_schedule) },
             DetailRow(
                 stringResource(R.string.detail_status),
                 listOfNotNull(
@@ -112,13 +118,26 @@ fun LessonSheet(details: LessonDetails, anchor: Rect, onDismiss: () -> Unit) {
                     details.movedDate?.let { shortDate(it) },
                     details.replaced?.let { stringResource(R.string.lesson_replaced, it) },
                 ).joinToString(", "),
+                when (details.state) {
+                    LessonState.Planned -> R.drawable.ic_event_note
+                    LessonState.TookPlace -> R.drawable.ic_check_circle
+                    LessonState.Cancelled -> R.drawable.ic_cancel
+                    LessonState.Substituted -> R.drawable.ic_sync
+                    LessonState.Moved -> R.drawable.ic_forward
+                },
+                when (details.state) {
+                    LessonState.Planned, LessonState.TookPlace -> Color.Unspecified
+                    LessonState.Cancelled -> MaterialTheme.colorScheme.error
+                    LessonState.Substituted, LessonState.Moved -> LocalAppTokens.current.onChangeContainer
+                },
             ),
-            details.reason?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_reason), it) },
+            details.reason?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_reason), it, R.drawable.ic_info) },
             details.attendance?.let {
-                DetailRow(stringResource(R.string.detail_attendance), details.presenceName ?: attendanceLabel(it))
+                val style = attendanceStyle(it)
+                DetailRow(stringResource(R.string.detail_attendance), details.presenceName ?: attendanceLabel(it), style.icon, style.color)
             },
-            details.room?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_room), it) },
-            details.teacher?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_teacher), it) },
+            details.room?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_room), it, R.drawable.ic_door) },
+            details.teacher?.takeIf { it.isNotBlank() }?.let { DetailRow(stringResource(R.string.detail_teacher), it, R.drawable.ic_person) },
         ),
         onDismiss = onDismiss,
     )

@@ -106,13 +106,6 @@ fun weekdayName(date: LocalDate): String = date.dayOfWeek.getDisplayName(TextSty
 
 @Composable
 @ReadOnlyComposable
-fun dayChip(date: LocalDate): String {
-    val locale = appLocale()
-    return "${date.dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale)} ${date.dayOfMonth}"
-}
-
-@Composable
-@ReadOnlyComposable
 fun syncTime(instant: Instant): String =
     DateTimeFormatter.ofPattern("d MMM HH:mm", appLocale()).withZone(ZoneId.systemDefault()).format(instant)
 

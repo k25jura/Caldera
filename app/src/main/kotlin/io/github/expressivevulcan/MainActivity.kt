@@ -22,6 +22,7 @@ import io.github.expressivevulcan.notifications.Notifier
 import io.github.expressivevulcan.notifications.OpenRequest
 import io.github.expressivevulcan.notifications.openRequest
 import io.github.expressivevulcan.ui.components.LocalGlassEnabled
+import io.github.expressivevulcan.ui.components.LocalGlassTransparency
 import io.github.expressivevulcan.ui.navigation.AppNavigation
 import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
 import io.github.expressivevulcan.updates.AppUpdates
@@ -44,6 +45,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         container.applicationScope.launch { container.updates.check() }
+    }
+
+    // Leaving for the home screen, where the widget may still have the language or the hour from before.
+    override fun onStop() {
+        super.onStop()
+        container.applicationScope.launch { container.widgets.refresh() }
     }
 
     // Removing the splash re-applies the XML theme's bar icons, so the theme sets them again after.
@@ -83,7 +90,10 @@ class MainActivity : AppCompatActivity() {
                     languageTag = LocalConfiguration.current.locales[0].toLanguageTag(),
                     systemBarsKey = splashRemoved,
                 ) {
-                    CompositionLocalProvider(LocalGlassEnabled provides loaded.frostedGlass) {
+                    CompositionLocalProvider(
+                        LocalGlassEnabled provides loaded.frostedGlass,
+                        LocalGlassTransparency provides loaded.glassTransparency / 100f,
+                    ) {
                         AppNavigation(
                             container,
                             onReady = { contentReady = true },

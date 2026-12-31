@@ -19,14 +19,16 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import io.github.expressivevulcan.ui.components.LocalPageHeaderAlpha
+import io.github.expressivevulcan.ui.components.LocalPane
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.GestureTimeline
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
+import io.github.expressivevulcan.ui.theme.fine
 
 /** How dark the page underneath gets while another sits on it. */
 private const val UNDER_DIM = 0.45f
-private const val GESTURE_UNDER_DIM = 0.28f
-private val GestureCorner = 32.dp
+private const val GESTURE_UNDER_DIM = 0.6f
+private val GestureCorner = 36.dp
 
 /**
  * Which way the stack is moving. NavDisplay asks for a transition spec just before the pages compose
@@ -60,25 +62,30 @@ internal class StackMotion {
  */
 @Composable
 internal fun <T : Any> rememberLeavingPageDecorator(motion: StackMotion): NavEntryDecorator<T> =
-    remember(motion) { NavEntryDecorator { entry -> LeavingPage(motion) { entry.Content() } } }
+    remember(motion) { NavEntryDecorator { entry ->
+            // Two pages side by side move as the one card their scene makes of them.
+            if (LocalPane.current == null) LeavingPage(motion) { entry.Content() } else entry.Content()
+        }
+    }
 
+/** The same for what a scene makes of several pages. */
 @Composable
-private fun LeavingPage(motion: StackMotion, content: @Composable () -> Unit) {
+internal fun LeavingPage(motion: StackMotion, content: @Composable () -> Unit) {
     val transition = LocalNavAnimatedContentScope.current.transition
     val leaving = transition.targetState == EnterExitState.PostExit
     // Each runs on the same transition and spec as the movement it stands for, so they arrive together.
     // 1 while a page is off its resting place: how far it has slid, how dim the page under it is.
     val away = transition.animateFloat(
-        transitionSpec = { if (motion.gesture) GestureTimeline.comeIn() else AppSpring.stack() },
+        transitionSpec = { if (motion.gesture) GestureTimeline.comeIn() else AppSpring.stack<Float>().fine() },
     ) { if (it == EnterExitState.Visible) 0f else 1f }
     val shrunk = transition.animateFloat(
-        transitionSpec = { if (motion.gesture) GestureTimeline.head(GESTURE_SHRINK_PART) else AppSpring.stack() },
+        transitionSpec = { if (motion.gesture) GestureTimeline.head(GESTURE_SHRINK_PART) else AppSpring.stack<Float>().fine() },
     ) { if (it == EnterExitState.Visible) 0f else 1f }
     val slid = transition.animateFloat(
-        transitionSpec = { if (motion.gesture) GestureTimeline.follow() else AppSpring.stack() },
+        transitionSpec = { if (motion.gesture) GestureTimeline.follow() else AppSpring.stack<Float>().fine() },
     ) { if (it == EnterExitState.Visible) 0f else 1f }
     val scrim = MaterialTheme.colorScheme.scrim
-    val headerOpacity = remember(away) { { 1f - 0.65f * away.value.coerceIn(0f, 1f) } }
+    val headerOpacity = remember(away) { { if (motion.gesture) 1f else 1f - 0.65f * away.value.coerceIn(0f, 1f) } }
     Box(
         Modifier
             .guardLeavingPage(leaving)
@@ -96,7 +103,8 @@ private fun LeavingPage(motion: StackMotion, content: @Composable () -> Unit) {
                 drawContent()
                 // Underneath is the page leaving on a push, and the page returning on a pop.
                 val under = if (motion.popping) transition.targetState == EnterExitState.Visible else transition.targetState == EnterExitState.PostExit
-                val dim = if (under) away.value * (if (motion.gesture) GESTURE_UNDER_DIM else UNDER_DIM) else 0f
+                // Swiped, it clears with the finger, not with its own quicker drift.
+                val dim = if (!under) 0f else if (motion.gesture) slid.value * GESTURE_UNDER_DIM else away.value * UNDER_DIM
                 if (dim > 0f) drawRect(scrim, alpha = dim)
             },
         propagateMinConstraints = true,

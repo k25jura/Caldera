@@ -162,4 +162,14 @@ class TimetableUiStateTest {
     fun `with no lessons ahead it opens today`() {
         assertEquals(monday, state(listOf(lesson(1, monday.minusDays(1)))).initialDate)
     }
+
+    @Test
+    fun `an assembly marked only as attendance is a lesson named by its topic`() {
+        val assembly = presence(4, AttendanceStatus.Present).copy(subjectName = null, topic = "Spotkanie świąteczne.")
+        val events = listOf(lesson(5)).withEvents(listOf(assembly, assembly.copy(id = 5, position = 5), assembly.copy(id = 6, position = 6, topic = " ")))
+        assertEquals(listOf(5 to "Matematyka", 4 to "Spotkanie świąteczne"), events.map { it.position to it.subjectName })
+        val details = io.github.expressivevulcan.ui.details.lessonDetails(events.last(), assembly)
+        assertEquals("Spotkanie świąteczne", details.subject)
+        assertEquals(null, details.topic)
+    }
 }

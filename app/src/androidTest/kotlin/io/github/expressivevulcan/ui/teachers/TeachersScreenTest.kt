@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -111,6 +112,8 @@ class TeachersScreenTest {
         compose.onNodeWithTag("teachers_list").performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.2f) }
 
         compose.onNodeWithTag("teachers_search").assertIsDisplayed()
+        compose.onNodeWithTag("teachers_search").performTextReplacement("Subject")
+        compose.onNodeWithText("Teacher 0").assertIsDisplayed()
     }
 
     @Test

@@ -27,8 +27,20 @@ class CalendarState(initial: LocalDate) {
     /** 0 is the week line and 1 is the whole month. One value drives the entire morph. */
     internal val expansion = Animatable(0f)
 
+    /** In a wide window the month always stands open beside the days. It isn't a sheet there, so nothing opens or closes it. */
+    internal var pinned by mutableStateOf(false)
+
+    /** How much of a month shows, which every part of the calendar draws by. */
+    internal val morph: Float get() = if (pinned) 1f else expansion.value
+
     // Derived, so a drag rebuilds nothing until it crosses the halfway point.
-    val isOpen: Boolean by derivedStateOf { expansion.targetValue >= OPEN_POINT }
+    private val pulledOpen: Boolean by derivedStateOf { expansion.targetValue >= OPEN_POINT }
+
+    /** The month is open as a sheet over the page. */
+    val isOpen: Boolean get() = !pinned && pulledOpen
+
+    /** A whole month shows, as a sheet or for good. */
+    internal val showsMonth: Boolean get() = pinned || pulledOpen
 
     fun select(date: LocalDate) {
         selected = date

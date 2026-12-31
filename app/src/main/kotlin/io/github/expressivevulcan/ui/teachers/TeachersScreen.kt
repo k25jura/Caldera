@@ -1,31 +1,37 @@
 package io.github.expressivevulcan.ui.teachers
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,41 +43,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.account.AccountAvatar
-import io.github.expressivevulcan.ui.components.GlassSurface
+import io.github.expressivevulcan.ui.components.EmptyState
+import io.github.expressivevulcan.ui.components.GlassActionButton
+import io.github.expressivevulcan.ui.components.GlassSearchField
 import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.LocalPageOverlay
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.components.pageSides
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.journal.roleText
 import io.github.expressivevulcan.ui.shell.initialsOf
 
 private val RowGap = 5.dp
 private val SearchMargin = 12.dp
-private val SearchShape = RoundedCornerShape(28.dp)
 
 /** The field, its glass edge and the margin below it, plus the gap above it, so the last row can scroll clear. */
 private val ClearOfSearch = 92.dp
@@ -83,13 +87,24 @@ private const val ListTraversal = 1f
 /**
  * The teachers named on this pupil's lessons and grades, then the rest of the school's staff. A section
  * shows only when it has rows, so a school list that has not synced is never read as an empty school.
- * While [lists] is null, Room has not answered yet and the page shows nothing under the title.
+ * While [lists] is null, Room has not answered yet and the page shows that it is loading.
  *
  * The search floats in glass at the bottom. It slides away while the list moves down and comes back as
  * soon as it moves up, and it stays while the list is at its top, while it holds a query or has focus.
  */
 @Composable
-fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun TeachersScreen(
+    lists: TeacherLists?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onMail: ((String) -> Unit)? = null,
+    existing: Set<String> = emptySet(),
+    onAdd: ((List<String>) -> Unit)? = null,
+) {
+    var selected by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val picker = if (onAdd == null) null else TeacherSelection(existing, selected) { key ->
+        selected = if (key in selected) selected - key else selected + key
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(lists, query) { lists?.search(query) }
     val listState = rememberLazyListState()
@@ -135,24 +150,23 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
                 .nestedScroll(followScroll)
                 .testTag("teachers_list"),
         ) {
-            if (shown == null) return@LazyColumn
+            if (shown == null) {
+                item(key = "loading") {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                }
+                return@LazyColumn
+            }
             if (shown.yours.isEmpty() && shown.others.isEmpty()) {
                 item {
-                    Text(
-                        stringResource(R.string.teachers_none),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    )
+                    val empty = if (query.isNotBlank()) R.string.journal_no_match else R.string.teachers_none
+                    EmptyState(stringResource(empty), R.drawable.ic_person, Modifier.fillParentMaxHeight())
                 }
             }
-            section(R.string.teachers_yours, "yours", shown.yours)
-            section(R.string.teachers_everyone, "others", shown.others)
+            section(R.string.teachers_yours, "yours", shown.yours, onMail, picker)
+            section(R.string.teachers_everyone, "others", shown.others, onMail, picker)
         }
         if (shown != null) {
             val visible = atTop || !scrolledAway || query.isNotEmpty() || focused
-            val hazeState = LocalPageOverlay.current.hazeState
             val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
             PageOverlaySlot {
                 AnimatedVisibility(
@@ -166,61 +180,81 @@ fun TeachersScreen(lists: TeacherLists?, onBack: () -> Unit, modifier: Modifier 
                             traversalIndex = SearchTraversal
                         },
                 ) {
-                    SearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        hazeState = hazeState,
-                        modifier = Modifier
-                            .windowInsetsPadding(bottomInsets)
-                            .padding(start = ScreenMargin, end = ScreenMargin, bottom = SearchMargin)
-                            .onFocusChanged { focused = it.hasFocus },
-                    )
+                    Row(
+                        Modifier.windowInsetsPadding(bottomInsets.only(WindowInsetsSides.Bottom))
+                            .padding(pageSides(bottom = SearchMargin)),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassSearchField(
+                            query, {
+                                query = it
+                                listState.requestScrollToItem(0)
+                            }, stringResource(if (picker == null) R.string.teachers_search else R.string.journal_search),
+                            Modifier.weight(1f),
+                            fieldModifier = Modifier.testTag("teachers_search").onFocusChanged { focused = it.hasFocus },
+                        )
+                        if (onAdd != null) {
+                            GlassActionButton(
+                                { onAdd(selected) },
+                                Modifier.heightIn(min = 56.dp),
+                                buttonModifier = Modifier.testTag("add_recipients"),
+                                enabled = selected.isNotEmpty(),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp))
+                                Text(if (selected.isEmpty()) stringResource(R.string.journal_add)
+                                    else stringResource(R.string.journal_add_selected, selected.size),
+                                    modifier = Modifier.padding(start = 5.dp)
+                                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec(), Alignment.CenterStart),
+                                    maxLines = 1)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, hazeState: HazeState, modifier: Modifier = Modifier) {
-    val clear = Color.Transparent
-    GlassSurface(hazeState, SearchShape, modifier.fillMaxWidth()) {
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.teachers_search)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-            // The glass is the field's container, so the field itself draws neither fill nor line.
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = clear,
-                unfocusedContainerColor = clear,
-                focusedIndicatorColor = clear,
-                unfocusedIndicatorColor = clear,
-            ),
-            modifier = Modifier.fillMaxWidth().testTag("teachers_search"),
-        )
-    }
-}
+private data class TeacherSelection(
+    val existing: Set<String>,
+    val selected: List<String>,
+    val toggle: (String) -> Unit,
+)
 
-private fun LazyListScope.section(title: Int, prefix: String, rows: List<TeacherRow>) {
+private fun LazyListScope.section(title: Int, prefix: String, rows: List<TeacherRow>, onMail: ((String) -> Unit)?, picker: TeacherSelection?) {
     if (rows.isEmpty()) return
     item(key = "$prefix-label") { SectionLabel(stringResource(title), Modifier.padding(top = RowGap)) }
     // Each row is its own item, so a long staff list is composed only as it scrolls into view.
-    itemsIndexed(rows, key = { _, teacher -> "$prefix:${teacher.name}" }) { index, teacher ->
-        TeacherItem(teacher, rowPosition(index, rows.size))
+    itemsIndexed(rows, key = { _, teacher -> "$prefix:${teacher.addressKey ?: teacher.name}" }) { index, teacher ->
+        TeacherItem(teacher, rowPosition(index, rows.size), onMail, picker)
     }
 }
 
 @Composable
-private fun TeacherItem(teacher: TeacherRow, position: RowPosition) {
+private fun TeacherItem(teacher: TeacherRow, position: RowPosition, onMail: ((String) -> Unit)?, picker: TeacherSelection?) {
+    val key = teacher.addressKey
+    val canAdd = key != null && picker != null && key !in picker.existing
+    val checked = key != null && picker != null && (key in picker.existing || key in picker.selected)
     GroupRow(
         position = position,
-        onClick = null,
+        onClick = if (canAdd) ({ picker.toggle(key) }) else null,
+        containerColor = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         title = teacher.name,
-        subtitle = teacher.subjects.joinToString(", ").ifEmpty { teacher.role },
+        subtitle = teacher.subjects.joinToString(", ").ifEmpty { teacher.role ?: roleText(teacher.mailRole, teacher.pupil) },
         // The name beside it says who it is, so the initials would only be read out twice.
         leading = { AccountAvatar(initialsOf(teacher.name), null, 40.dp, Modifier.clearAndSetSemantics {}) },
+        trailing = if (key != null && picker != null) ({
+            IconToggleButton(checked, { picker.toggle(key) }, enabled = canAdd) {
+                Icon(painterResource(if (checked) R.drawable.ic_check_circle_fill else R.drawable.ic_radio_button_unchecked),
+                    stringResource(if (checked) R.string.journal_deselect else R.string.journal_select, teacher.name))
+            }
+        }) else if (onMail == null) null else ({
+            IconButton({ onMail(teacher.name) }) {
+                Icon(painterResource(R.drawable.ic_mail), stringResource(R.string.journal_mail_teacher, teacher.name),
+                    tint = MaterialTheme.colorScheme.primary)
+            }
+        }),
         indicator = RowIndicator.None,
     )
 }

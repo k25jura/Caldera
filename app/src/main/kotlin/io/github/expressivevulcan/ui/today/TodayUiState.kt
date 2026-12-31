@@ -9,10 +9,10 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.takesPlace
 import io.github.expressivevulcan.ui.grades.isUnread
-import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.timetable.isOver
-import java.time.LocalDate
+import io.github.expressivevulcan.ui.timetable.withEvents
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.TemporalAdjusters
 
@@ -43,6 +43,7 @@ data class TodayUiState(
     val pupilNumber: Int? = null,
     val unreadTests: Set<String> = emptySet(),
     val unreadChanges: Set<String> = emptySet(),
+    val unreadAttendance: Set<String> = emptySet(),
 ) {
     /** Whether today's lucky number is this pupil's own. */
     val isLucky: Boolean
@@ -82,7 +83,7 @@ fun todayWindow(today: LocalDate): ClosedRange<LocalDate> {
 }
 
 fun todayUiState(
-    lessons: List<LessonEntity>,
+    timetable: List<LessonEntity>,
     grades: List<GradeEntity>,
     exams: List<ExamEntity>,
     attendance: List<AttendanceEntity>,
@@ -91,27 +92,32 @@ fun todayUiState(
     now: LocalDateTime,
     read: Set<Int>,
     pupilNumber: Int? = null,
-    reviewedUpdates: Set<String> = emptySet(),
 ): TodayUiState {
     val today = now.toLocalDate()
+    val lessons = timetable.withEvents(attendance)
     val upcoming = lessons.filterNot { it.isOver(now) }.sortedWith(compareBy({ it.date }, { it.position }))
     val hero = hero(lessons, upcoming, daysOff, now)
     val window = todayWindow(today)
+    // Keep a useful timetable after the bell, including on holidays and at the end of term.
+    val schedule = upcoming.filter { it.date == today }.ifEmpty {
+        val next = upcoming.firstOrNull { it.takesPlace }?.date
+        if (next != null) upcoming.filter { it.date == next }
+        else lessons.filter { it.date == today }.sortedBy { it.position }
+    }
 
     return TodayUiState(
         date = today,
         now = now,
         hero = hero,
         luckyNumber = luckyNumber,
-        lessons = upcoming.filter { it.date == today },
+        lessons = schedule,
         tests = exams.filter { it.deadline in window }.sortedWith(compareBy({ it.deadline }, { it.id })),
         newGrades = grades
             .filter { it.isUnread(read, today) }
             .sortedWith(NEWEST_FIRST),
         attendance = attendance
             .filter { (it.date == today || it.date < today && it.observedChangeOn == today) &&
-                it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked &&
-                it.reviewKey() !in reviewedUpdates }
+                it.status != AttendanceStatus.Present && it.status != AttendanceStatus.Unmarked }
             .sortedWith(compareByDescending<AttendanceEntity> { it.date }.thenBy(nullsLast()) { it.position }),
         // Yesterday too, so a change running past midnight stays until it ends, under yesterday's header.
         changes = upcomingChanges(

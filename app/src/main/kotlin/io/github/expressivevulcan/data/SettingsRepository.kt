@@ -20,6 +20,7 @@ data class AppSettings(
     val wallpaperColors: Boolean = true,
     val accentColor: AccentColor = AccentColor.VulcanBlue,
     val frostedGlass: Boolean = true,
+    val glassTransparency: Int = 65,
     val syncOnOpen: Boolean = true,
     val notifications: NotificationSettings = NotificationSettings(),
     val accountNotifications: Map<String, Set<String>> = emptyMap(),
@@ -36,9 +37,17 @@ data class AppSettings(
             behaviour = "behaviour" in flags,
             luckyNumber = "lucky_number" in flags,
             schoolInfo = "school_info" in flags,
+            // Flags saved before these existed say nothing about them.
+            mail = "mail" in flags || JOURNAL_KNOWN !in flags,
+            homework = "homework" in flags || JOURNAL_KNOWN !in flags,
+            meetings = "meetings" in flags || JOURNAL_KNOWN !in flags,
+            announcements = "announcements" in flags || JOURNAL_KNOWN !in flags,
         )
     }
 }
+
+/** Marks an account's flags as written by a version that knows the mail and school page categories. */
+private const val JOURNAL_KNOWN = "journal_known"
 
 /** The minutes between background checks that Settings offers. */
 val NOTIFICATION_INTERVALS = listOf(15, 30, 60)
@@ -53,6 +62,10 @@ data class NotificationSettings(
     val behaviour: Boolean = true,
     val luckyNumber: Boolean = true,
     val schoolInfo: Boolean = true,
+    val mail: Boolean = true,
+    val homework: Boolean = true,
+    val meetings: Boolean = true,
+    val announcements: Boolean = true,
     val quietHours: Boolean = true,
     val quietStartsAt: LocalTime = LocalTime.of(22, 0),
     val quietEndsAt: LocalTime = LocalTime.of(6, 0),
@@ -93,6 +106,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         if (behaviour) add("behaviour")
         if (luckyNumber) add("lucky_number")
         if (schoolInfo) add("school_info")
+        add(JOURNAL_KNOWN)
+        if (mail) add("mail")
+        if (homework) add("homework")
+        if (meetings) add("meetings")
+        if (announcements) add("announcements")
     }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
@@ -102,6 +120,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[WALLPAPER_COLORS] = updated.wallpaperColors
             preferences[ACCENT_COLOR] = updated.accentColor.name
             preferences[FROSTED_GLASS] = updated.frostedGlass
+            preferences[GLASS_TRANSPARENCY] = updated.glassTransparency.coerceIn(0, 100)
             preferences[SYNC_ON_OPEN] = updated.syncOnOpen
             preferences[MARK_ALL_READ_IN_TOOLBAR] = updated.markAllReadInToolbar
             val notifications = updated.notifications
@@ -114,6 +133,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             preferences[NOTIFY_BEHAVIOUR] = notifications.behaviour
             preferences[NOTIFY_LUCKY_NUMBER] = notifications.luckyNumber
             preferences[NOTIFY_SCHOOL_INFO] = notifications.schoolInfo
+            preferences[NOTIFY_MAIL] = notifications.mail
+            preferences[NOTIFY_HOMEWORK] = notifications.homework
+            preferences[NOTIFY_MEETINGS] = notifications.meetings
+            preferences[NOTIFY_ANNOUNCEMENTS] = notifications.announcements
             preferences[NOTIFY_QUIET_HOURS] = notifications.quietHours
             preferences[NOTIFY_QUIET_START] = notifications.quietStartsAt.toSecondOfDay() / 60
             preferences[NOTIFY_QUIET_END] = notifications.quietEndsAt.toSecondOfDay() / 60
@@ -127,6 +150,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             wallpaperColors = this[WALLPAPER_COLORS] ?: defaults.wallpaperColors,
             accentColor = AccentColor.entries.firstOrNull { it.name == this[ACCENT_COLOR] } ?: defaults.accentColor,
             frostedGlass = this[FROSTED_GLASS] ?: defaults.frostedGlass,
+            glassTransparency = this[GLASS_TRANSPARENCY]?.coerceIn(0, 100) ?: defaults.glassTransparency,
             syncOnOpen = this[SYNC_ON_OPEN] ?: defaults.syncOnOpen,
             markAllReadInToolbar = this[MARK_ALL_READ_IN_TOOLBAR] ?: defaults.markAllReadInToolbar,
             notifications = notificationSettings(),
@@ -148,6 +172,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             behaviour = this[NOTIFY_BEHAVIOUR] ?: defaults.behaviour,
             luckyNumber = this[NOTIFY_LUCKY_NUMBER] ?: defaults.luckyNumber,
             schoolInfo = this[NOTIFY_SCHOOL_INFO] ?: defaults.schoolInfo,
+            mail = this[NOTIFY_MAIL] ?: defaults.mail,
+            homework = this[NOTIFY_HOMEWORK] ?: defaults.homework,
+            meetings = this[NOTIFY_MEETINGS] ?: defaults.meetings,
+            announcements = this[NOTIFY_ANNOUNCEMENTS] ?: defaults.announcements,
             quietHours = this[NOTIFY_QUIET_HOURS] ?: defaults.quietHours,
             quietStartsAt = quietTime(NOTIFY_QUIET_START, defaults.quietStartsAt),
             quietEndsAt = quietTime(NOTIFY_QUIET_END, defaults.quietEndsAt),
@@ -163,6 +191,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val WALLPAPER_COLORS = booleanPreferencesKey("wallpaper_colors")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FROSTED_GLASS = booleanPreferencesKey("frosted_glass")
+        val GLASS_TRANSPARENCY = intPreferencesKey("glass_transparency")
         val SYNC_ON_OPEN = booleanPreferencesKey("sync_on_open")
         val MARK_ALL_READ_IN_TOOLBAR = booleanPreferencesKey("mark_all_read_in_toolbar")
         val NOTIFY_ENABLED = booleanPreferencesKey("notify_enabled")
@@ -174,6 +203,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         val NOTIFY_BEHAVIOUR = booleanPreferencesKey("notify_behaviour")
         val NOTIFY_LUCKY_NUMBER = booleanPreferencesKey("notify_lucky_number")
         val NOTIFY_SCHOOL_INFO = booleanPreferencesKey("notify_school_info")
+        val NOTIFY_MAIL = booleanPreferencesKey("notify_mail")
+        val NOTIFY_HOMEWORK = booleanPreferencesKey("notify_homework")
+        val NOTIFY_MEETINGS = booleanPreferencesKey("notify_meetings")
+        val NOTIFY_ANNOUNCEMENTS = booleanPreferencesKey("notify_announcements")
         val NOTIFY_QUIET_HOURS = booleanPreferencesKey("notify_quiet_hours")
         val NOTIFY_QUIET_START = intPreferencesKey("notify_quiet_start_minute")
         val NOTIFY_QUIET_END = intPreferencesKey("notify_quiet_end_minute")

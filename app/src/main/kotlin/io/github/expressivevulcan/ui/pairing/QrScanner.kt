@@ -77,6 +77,7 @@ fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier, onFailed:
 }
 
 // The proxy is closed on every path: no image, a failed read, a finished scan and a stopped scanner.
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 private fun analyse(
     proxy: ImageProxy,
     scanner: BarcodeScanner,

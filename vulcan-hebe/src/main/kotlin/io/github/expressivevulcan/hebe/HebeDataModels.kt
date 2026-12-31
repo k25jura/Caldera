@@ -151,6 +151,8 @@ data class RemoteAttendance(
     @SerialName("TimeSlot") val timeSlot: RemoteTimeSlot? = null,
     @SerialName("Subject") val subject: RemoteSubject? = null,
     @SerialName("TeacherPrimary") val teacherPrimary: RemoteEmployee? = null,
+    @SerialName("LessonClassId") val lessonClassId: Int? = null,
+    @SerialName("JustificationStatus") val justificationStatus: Int? = null,
     @SerialName("PresenceType") val presenceType: RemotePresenceType? = null,
     @SerialName("Distribution") val distribution: RemoteDistribution? = null,
 )
@@ -194,7 +196,7 @@ data class RemoteNoteCategory(
     @SerialName("Name") val name: String? = null,
 )
 
-/** `Positive` is left out: it was false on rows that award points, so it says nothing about them. */
+/** Some schools return Positive=false even on awards. Prefer the sign of nonzero points. */
 @Serializable
 data class RemoteNote(
     @SerialName("Id") val id: Int,
@@ -203,6 +205,7 @@ data class RemoteNote(
     val validAt: LocalDate? = null,
     @SerialName("Points") val points: Int? = null,
     @SerialName("Content") val content: String? = null,
+    @SerialName("Positive") val positive: Boolean? = null,
     @SerialName("Category") val category: RemoteNoteCategory? = null,
     @SerialName("Creator") val creator: RemoteEmployee? = null,
 )

@@ -67,11 +67,11 @@ class HomeShellTest {
     private var teachersOpened = 0
     private var infoOpened = 0
 
-    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList(), markAllReadInToolbar: Boolean = false) {
+    private fun show(daysOff: List<DayOffEntity>, hasInfo: Boolean = false, syncing: Boolean = false, grades: List<GradeEntity> = emptyList(), markAllReadInToolbar: Boolean = false, updates: DiaryUpdates = DiaryUpdates()) {
         compose.setContent {
             ExpressiveVulcanTheme(ThemeMode.Dark, wallpaperColors = false, languageTag = "en") {
                 HomeShell(
-                    state(daysOff, hasInfo, syncing, grades),
+                    state(daysOff, hasInfo, syncing, grades).copy(updates = updates),
                     onEvent = { events += it },
                     onOpenAccount = {},
                     onOpenTeachers = { teachersOpened++ },
@@ -84,12 +84,16 @@ class HomeShellTest {
 
     @Test
     fun theToolbarCanMarkTheAccountReadInsteadOfRefreshing() {
-        show(emptyList(), markAllReadInToolbar = true)
+        val updates = DiaryUpdates(tests = setOf("test:1"))
+        show(emptyList(), markAllReadInToolbar = true, updates = updates)
 
         compose.onNodeWithContentDescription(context.getString(R.string.today_mark_all_read)).performClick()
         compose.runOnIdle {
-            org.junit.Assert.assertEquals(listOf(HomeEvent.MarkAllRead(DiaryUpdates())), events)
+            org.junit.Assert.assertEquals(listOf(HomeEvent.MarkAllRead(updates)), events)
         }
+        // With nothing left to read the button goes back to refreshing, without waiting for the database.
+        compose.onNodeWithContentDescription(context.getString(R.string.action_refresh)).performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(HomeEvent.Refresh, events.last()) }
     }
 
     @Test

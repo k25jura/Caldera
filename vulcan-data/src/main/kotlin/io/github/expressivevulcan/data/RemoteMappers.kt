@@ -18,7 +18,6 @@ import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.hebe.Account
 import io.github.expressivevulcan.hebe.ConstituentUnit
 import io.github.expressivevulcan.hebe.Journal
-import io.github.expressivevulcan.hebe.Login
 import io.github.expressivevulcan.hebe.Period
 import io.github.expressivevulcan.hebe.Pupil
 import io.github.expressivevulcan.hebe.RemoteAttendance
@@ -37,6 +36,8 @@ import io.github.expressivevulcan.hebe.RemoteTermSummary
 import io.github.expressivevulcan.hebe.RemoteTimeSlot
 import io.github.expressivevulcan.hebe.RemoteVacation
 import io.github.expressivevulcan.hebe.SchoolUnit
+import io.github.expressivevulcan.hebe.MailAddress
+import io.github.expressivevulcan.hebe.Login
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -78,6 +79,10 @@ internal fun Account.toEntity(tenantUrl: String) = AccountEntity(
     constituentName = cleanSchoolName(constituentUnit?.name),
     constituentAddress = constituentUnit?.address,
     constituentPatron = constituentUnit?.patron,
+    boxKey = mailbox?.key,
+    boxName = mailbox?.name,
+    pupilLoginId = pupil.loginId,
+    questionnaireRoot = links?.questionnaires,
 )
 
 internal fun Account.toPeriodEntities(): List<PeriodEntity> {
@@ -87,7 +92,9 @@ internal fun Account.toPeriodEntities(): List<PeriodEntity> {
 
 internal fun AccountEntity.toRemote(periods: List<PeriodEntity>) = Account(
     unit = SchoolUnit(id = unitId, symbol = unitSymbol, restUrl = restUrl),
-    pupil = Pupil(id = pupilId),
+    pupil = Pupil(id = pupilId, loginId = pupilLoginId),
+    login = Login(loginId, loginRole),
+    mailbox = if (boxKey != null && boxName != null) MailAddress(boxKey, boxName) else null,
     periods = periods.map { it.toRemote() },
     constituentUnit = constituentId?.let { ConstituentUnit(it) },
     journal = Journal(journalStart, journalEnd, pupilNumber),
@@ -224,6 +231,8 @@ internal fun List<RemoteAttendance>.toAttendanceEntities() = map {
         subjectName = it.subject?.name,
         topic = it.topic,
         teacherName = it.teacherPrimary?.displayName,
+        lessonClassId = it.lessonClassId,
+        justificationStatus = it.justificationStatus,
         presenceName = it.presenceType?.name,
         presenceSymbol = it.presenceType?.symbol,
         status = it.presenceType.toStatus(),
@@ -283,6 +292,7 @@ internal fun List<RemoteNote>.toBehaviourEntities(terms: List<Period>, current: 
         comment = note.content,
         teacherName = note.creator?.displayName,
         createdAt = date,
+        positive = note.points?.takeIf { it != 0 }?.let { it > 0 } ?: note.positive,
     )
 }
 

@@ -17,8 +17,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
+import kotlin.math.roundToInt
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,6 +52,7 @@ import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.rowShape
+import io.github.expressivevulcan.ui.components.LocalGlassTransparency
 import io.github.expressivevulcan.ui.theme.seed
 
 @Composable
@@ -55,47 +63,66 @@ fun AppearanceSettings(
     modifier: Modifier = Modifier,
 ) {
     val settings = state.settings
-    SubPageScaffold(stringResource(R.string.settings_appearance), onBack, modifier) {
-        LazyColumn(
-            contentPadding = pageContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item {
-                val count = if (state.supportsGlassAndWallpaper) 4 else 2
-                RowGroup {
-                    ThemeRow(settings.themeMode, rowPosition(0, count)) { onEvent(SettingsEvent.SetTheme(it)) }
-                    if (state.supportsGlassAndWallpaper) {
-                        SwitchRow(
-                            icon = R.drawable.ic_tune,
-                            title = R.string.settings_wallpaper,
-                            subtitle = R.string.settings_wallpaper_desc,
-                            checked = settings.wallpaperColors,
-                            position = rowPosition(1, count),
-                        ) { onEvent(SettingsEvent.SetWallpaperColors(it)) }
-                        SwitchRow(
-                            icon = R.drawable.ic_blur_on,
-                            title = R.string.settings_glass,
-                            subtitle = R.string.settings_glass_desc,
-                            checked = settings.frostedGlass,
-                            position = rowPosition(2, count),
-                        ) { onEvent(SettingsEvent.SetFrostedGlass(it)) }
+    // Let the header show the result while dragging. Only persist a finished gesture.
+    val transparency = remember(settings.glassTransparency) {
+        SliderState(value = settings.glassTransparency.toFloat(), trackRange = 0f..100f)
+    }
+    CompositionLocalProvider(LocalGlassTransparency provides transparency.value / 100f) {
+        SubPageScaffold(stringResource(R.string.settings_appearance), onBack, modifier) {
+            LazyColumn(
+                contentPadding = pageContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item {
+                    val count = if (state.supportsGlassAndWallpaper) 4 else 2
+                    RowGroup {
+                        ThemeRow(settings.themeMode, rowPosition(0, count)) { onEvent(SettingsEvent.SetTheme(it)) }
+                        if (state.supportsGlassAndWallpaper) {
+                            SwitchRow(
+                                icon = R.drawable.ic_tune,
+                                title = R.string.settings_wallpaper,
+                                subtitle = R.string.settings_wallpaper_desc,
+                                checked = settings.wallpaperColors,
+                                position = rowPosition(1, count),
+                            ) { onEvent(SettingsEvent.SetWallpaperColors(it)) }
+                            SwitchRow(
+                                icon = R.drawable.ic_blur_on,
+                                title = R.string.settings_glass,
+                                subtitle = R.string.settings_glass_desc,
+                                checked = settings.frostedGlass,
+                                position = rowPosition(2, count),
+                            ) { onEvent(SettingsEvent.SetFrostedGlass(it)) }
+                            AnimatedVisibility(settings.frostedGlass) {
+                                val label = stringResource(R.string.glass_transparency)
+                                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    rowShape(rowPosition(2, count))).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                                    Text("$label · ${transparency.value.roundToInt()}%", style = MaterialTheme.typography.titleSmall)
+                                    Slider(
+                                        state = transparency,
+                                        onValueChange = { transparency.value = it },
+                                        onValueChangeFinished = { onEvent(SettingsEvent.SetGlassTransparency(transparency.value.roundToInt())) },
+                                        modifier = Modifier.testTag("glass_transparency").semantics { contentDescription = label },
+                                    )
+                                }
+                            }
+                        }
+                        AccentRow(
+                            selected = settings.accentColor,
+                            enabled = !(state.supportsGlassAndWallpaper && settings.wallpaperColors),
+                            position = rowPosition(count - 1, count),
+                        ) { onEvent(SettingsEvent.SetAccent(it)) }
                     }
-                    AccentRow(
-                        selected = settings.accentColor,
-                        enabled = !(state.supportsGlassAndWallpaper && settings.wallpaperColors),
-                        position = rowPosition(count - 1, count),
-                    ) { onEvent(SettingsEvent.SetAccent(it)) }
                 }
-            }
-            item {
-                SwitchRow(
-                    icon = R.drawable.ic_task_alt,
-                    title = R.string.settings_toolbar_read,
-                    subtitle = R.string.settings_toolbar_read_desc,
-                    checked = settings.markAllReadInToolbar,
-                    position = RowPosition.Only,
-                ) { onEvent(SettingsEvent.SetMarkAllReadInToolbar(it)) }
+                item {
+                    SwitchRow(
+                        icon = R.drawable.ic_done_all,
+                        title = R.string.settings_toolbar_read,
+                        subtitle = R.string.settings_toolbar_read_desc,
+                        checked = settings.markAllReadInToolbar,
+                        position = RowPosition.Only,
+                    ) { onEvent(SettingsEvent.SetMarkAllReadInToolbar(it)) }
+                }
             }
         }
     }

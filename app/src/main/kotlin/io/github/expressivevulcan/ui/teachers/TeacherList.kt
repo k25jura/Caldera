@@ -1,14 +1,24 @@
 package io.github.expressivevulcan.ui.teachers
 
+import io.github.expressivevulcan.data.MailRole
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.TeacherEntity
+import io.github.expressivevulcan.data.properName
 import java.text.Normalizer
 import java.util.Locale
 
 /** One teacher as the page shows them. [role] is VULCAN's description, null for a name only lessons give. */
-data class TeacherRow(val name: String, val subjects: List<String>, val role: String?)
+data class TeacherRow(
+    val name: String,
+    val subjects: List<String>,
+    val role: String?,
+    val addressKey: String? = null,
+    /** Set in the address book for someone who is not a teacher. */
+    val mailRole: MailRole? = null,
+    val pupil: String? = null,
+)
 
 /** [yours] teach this pupil, [others] are the rest of the school's staff. */
 data class TeacherLists(val yours: List<TeacherRow>, val others: List<TeacherRow>)
@@ -34,7 +44,7 @@ fun teacherLists(
         val key = nameKey(name)
         named.getOrPut(key) { name }
         val subjectName = subject?.collapsed().orEmpty()
-        if (subjectName.isNotEmpty()) subjects.getOrPut(key) { mutableMapOf() }.putIfAbsent(plain(subjectName), subjectName)
+        if (subjectName.isNotEmpty()) subjects.getOrPut(key) { mutableMapOf() }.putIfAbsent(searchText(subjectName), subjectName)
     }
     lessons.filter { it.status == LessonStatus.Planned }.forEach { note(it.teacherName, it.subjectName) }
     grades.forEach { note(it.teacherName, it.subjectName) }
@@ -66,10 +76,10 @@ fun teacherLists(
 
 /** Keeps the rows whose name or subjects contain every word of [query], ignoring case and diacritics. */
 fun TeacherLists.search(query: String): TeacherLists {
-    val words = plain(query).split(' ').filter { it.isNotEmpty() }
+    val words = searchText(query).split(' ').filter { it.isNotEmpty() }
     if (words.isEmpty()) return this
     fun TeacherRow.matches(): Boolean {
-        val text = plain((listOf(name) + subjects).joinToString(" "))
+        val text = searchText((listOfNotNull(name, role) + subjects).joinToString(" "))
         return words.all { it in text }
     }
     return TeacherLists(yours.filter { it.matches() }, others.filter { it.matches() })
@@ -80,17 +90,17 @@ fun TeacherLists.search(query: String): TeacherLists {
  * spaces, so the same person matches whichever order or spacing the name arrives in.
  */
 fun nameKey(name: String): String =
-    plain(name).split(' ').filter { it.isNotEmpty() }.sorted().joinToString(" ")
+    searchText(name).split(' ').filter { it.isNotEmpty() }.sorted().joinToString(" ")
 
 /** A teacher before it becomes a row. [subjects] maps the plain form of each subject to its spelling. */
 private data class Listed(val name: String, val role: String?, val surname: String?, val subjects: Map<String, String>) {
-    fun row() = TeacherRow(name, subjects.toSortedMap().values.toList(), role)
+    fun row() = TeacherRow(properName(name), subjects.toSortedMap().values.toList(), role)
 }
 
 private val MARKS = Regex("\\p{Mn}+")
 private val SPACES = Regex("\\s+")
 
-private fun plain(text: String): String =
+internal fun searchText(text: String): String =
     Normalizer.normalize(text.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(MARKS, "")
         .replace("ł", "l")
@@ -99,4 +109,4 @@ private fun plain(text: String): String =
 private fun String.collapsed(): String = trim().replace(SPACES, " ")
 
 private fun Collection<Listed>.sortedBySurname(): List<TeacherRow> =
-    sortedWith(compareBy({ plain(it.surname ?: it.name.substringAfterLast(' ')) }, { nameKey(it.name) })).map { it.row() }
+    sortedWith(compareBy({ searchText(it.surname ?: it.name.substringAfterLast(' ')) }, { nameKey(it.name) })).map { it.row() }

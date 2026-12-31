@@ -42,6 +42,7 @@
     <string name="tab_tests">Sprawdziany</string>
     <string name="tab_teachers">Nauczyciele</string>
     <string name="action_more_pages">Więcej stron</string>
+    <string name="nav_more">Więcej</string>
     <string name="calendar_today">Dziś</string>
     <string name="calendar_previous_month">Poprzedni miesiąc</string>
     <string name="calendar_next_month">Następny miesiąc</string>
@@ -53,6 +54,7 @@
     <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Zmiana w planie</string>
     <string name="calendar_test">Sprawdzian</string>
+    <string name="calendar_new">Nowe</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_open_account">Konto</string>
@@ -60,6 +62,7 @@
     <string name="action_account_page">Strona konta</string>
     <string name="action_switch_account">Zmień konto</string>
     <string name="account_role_pupil">Uczeń</string>
+    <string name="account_role_parent">Rodzic</string>
     <string name="account_role_parent_of">Rodzic ucznia: %1$s</string>
     <string name="action_refresh">Odśwież</string>
     <string name="action_sign_out">Wyloguj się</string>
@@ -67,14 +70,14 @@
     <string name="action_cancel">Anuluj</string>
     <string name="action_save">Zapisz</string>
 
-    <string name="sign_out_title">Wylogować się?</string>
-    <string name="sign_out_body">Konto: %1$s. Spowoduje to usunięcie danych zapisanych dla tego konta na tym telefonie. Jeśli żadne inne konto tutaj nie korzysta z tego samego loginu, usunięty zostanie też klucz tego urządzenia i do ponownego połączenia potrzebny będzie nowy token.</string>
+    <string name="sign_out_title">Wylogować i usunąć dane tego konta?</string>
 
     <string name="sample_banner">Przykładowe dane</string>
     <string name="last_synced">Zaktualizowano %1$s</string>
     <string name="never_synced">Jeszcze nie zaktualizowano</string>
 
     <string name="failure_network">Brak połączenia. Pokazuję zapisane dane.</string>
+    <string name="failure_server_down">Serwer szkoły nie odpowiada. Pokazuję zapisane dane.</string>
     <string name="failure_server_busy">VULCAN przeciążony. Pokazuję zapisane dane.</string>
     <string name="failure_bad_response">VULCAN przesłał nieoczekiwane dane: %1$s</string>
     <string name="failure_not_paired">Urządzenie rozłączone. Wyloguj się i połącz.</string>
@@ -111,10 +114,10 @@
     <string name="crop_photo_description">Zdjęcie pod kołem kadrowania</string>
 
     <string name="settings_title">Ustawienia</string>
+    <string name="pane_pick_message">Wybierz wiadomość</string>
+    <string name="pane_pick_section">Wybierz sekcję</string>
     <string name="settings_appearance">Wygląd</string>
     <string name="settings_appearance_summary">Motyw, akcent, szkło</string>
-    <string name="settings_sync_data">Synchronizacja i dane</string>
-    <string name="settings_sync_summary">Synchronizacja po otwarciu</string>
     <string name="settings_on">Włączone</string>
     <string name="settings_off">Wyłączone</string>
     <string name="theme_system">System</string>
@@ -158,6 +161,14 @@
     <string name="notify_behaviour">Nowe uwagi i punkty zachowania</string>
     <string name="notify_lucky_number">Szczęśliwy numerek</string>
     <string name="notify_school_info">Nowe informacje szkolne</string>
+    <string name="notify_mail">Nowe wiadomości</string>
+    <string name="notify_homework">Nowe zadania domowe</string>
+    <string name="notify_meetings">Zebrania</string>
+    <string name="notify_announcements">Nowe ogłoszenia</string>
+    <string name="notify_group_learning">Oceny i zadania</string>
+    <string name="notify_group_day">Dzień w szkole</string>
+    <string name="notify_group_school">Wiadomości i szkoła</string>
+    <string name="notify_group_count">Włączone: %1$d z %2$d</string>
     <string name="notify_grade_edited">Zmieniono ocenę: %1$s</string>
     <string name="notify_grade_changes">Zmiany ocen</string>
     <string name="notify_timetable_withdrawn">Cofnięto zmianę w planie</string>
@@ -262,7 +273,7 @@
     <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Przewidywana</string>
     <string name="grades_final">Końcowa</string>
-    <string name="today_current">%1$s, obecna lekcja:</string>
+    <string name="today_now">Teraz</string>
     <string name="today_next_class">Następna lekcja, %1$s</string>
     <string name="today_mark_all_read">Oznacz wszystkie jako przeczytane</string>
     <string name="today_header_today">Dziś, %1$s</string>
@@ -271,6 +282,9 @@
     <string name="today_no_lessons">%1$s, brak lekcji</string>
     <string name="today_lucky_number">Szczęśliwy numerek</string>
     <string name="today_lucky_yours">Masz szczęście!</string>
+    <string name="widget_description">Najbliższa lekcja, sala i szczęśliwy numerek</string>
+    <string name="widget_no_account">Otwórz aplikację, aby dodać konto</string>
+    <string name="widget_sample_subject">Matematyka</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Lekcje</string>
     <string name="today_chip_tests">Sprawdziany</string>

@@ -6,17 +6,27 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.VulcanDatabase
+import io.github.expressivevulcan.hebe.Bulletin
+import io.github.expressivevulcan.hebe.MailAddress
 import io.github.expressivevulcan.hebe.RemoteAttendance
+import io.github.expressivevulcan.hebe.RemoteBulletin
 import io.github.expressivevulcan.hebe.RemoteChange
 import io.github.expressivevulcan.hebe.RemoteExam
 import io.github.expressivevulcan.hebe.RemoteGrade
 import io.github.expressivevulcan.hebe.RemoteGradeColumn
 import io.github.expressivevulcan.hebe.RemoteLesson
 import io.github.expressivevulcan.hebe.RemoteLuckyNumber
+import io.github.expressivevulcan.hebe.RemoteMail
 import io.github.expressivevulcan.hebe.RemoteNote
 import io.github.expressivevulcan.hebe.RemotePresenceType
 import io.github.expressivevulcan.hebe.RemoteSchoolInfo
 import io.github.expressivevulcan.hebe.RemoteSubject
+import java.net.SocketTimeoutException
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,12 +35,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.net.SocketTimeoutException
-import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class ChangeDetectorTest {
@@ -112,6 +116,37 @@ class ChangeDetectorTest {
         remote.examsAnswer = { listOf(exam(1)) }
 
         assertEquals(listOf(ChangeKind.Tests to listOf("Matematyka")), syncAndCollect().summary())
+    }
+
+    private fun mail(id: String, read: String? = null) =
+        RemoteMail(id, id, sender = MailAddress("t", "Nowak Anna [AN] - P - (SP1)"), subject = "Subject $id", read = read)
+
+    @Test
+    fun newMailIsReportedUnlessItWasAlreadyRead() = runBlocking {
+        remote.account = remote.account.copy(mailbox = MailAddress("own", "Jan"))
+        remote.inbox = { listOf(mail("old")) }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        remote.inbox = { listOf(mail("old"), mail("new"), mail("seen", read = "2026-10-28")) }
+        val item = syncAndCollect().single { it.kind == ChangeKind.Mail }.items.single()
+
+        assertEquals("Anna Nowak", item.subject)
+        assertEquals("Subject new", item.detail)
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+    }
+
+    @Test
+    fun aShelfThatNeverLoadedHasNoFirstRunYet() = runBlocking {
+        remote.bulletinsAnswer = { throw java.net.SocketTimeoutException() }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        // What was there all along is not news just because the first try failed.
+        val homework = RemoteBulletin(id = 1, content = "Page 12", subject = maths, deadline = today.plusDays(2))
+        remote.bulletinsAnswer = { if (it == Bulletin.Homework) listOf(homework) else emptyList() }
+        assertEquals(emptyList<Changes>(), syncAndCollect())
+
+        remote.bulletinsAnswer = { if (it == Bulletin.Homework) listOf(homework, homework.copy(id = 2, content = "Page 13")) else emptyList() }
+        assertEquals(listOf(ChangeKind.Homework to listOf("Matematyka")), syncAndCollect().summary())
     }
 
     @Test

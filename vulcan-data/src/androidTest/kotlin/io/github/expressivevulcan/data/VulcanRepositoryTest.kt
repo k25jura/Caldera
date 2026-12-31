@@ -35,6 +35,9 @@ import io.github.expressivevulcan.hebe.RemoteVacation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import io.github.expressivevulcan.data.db.JournalEntry
+import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.hebe.MailAddress
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
@@ -290,6 +293,136 @@ class VulcanRepositoryTest {
         repository.sync()
 
         assertEquals(listOf(400), gradeIds())
+    }
+
+    @Test
+    fun readMarksDoNotWaitForNetworkSync() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        remote.gradesAnswer = {
+            entered.complete(Unit)
+            gate.await()
+            emptyList()
+        }
+        paired()
+        val sync = async { repository.sync() }
+        entered.await()
+        try {
+            kotlinx.coroutines.withTimeout(3_000) {
+                repository.markDiaryRead(setOf(7), setOf("lesson"))
+                assertEquals(setOf(7), repository.readGrades.first())
+                assertEquals(setOf("lesson"), repository.readUpdates.first())
+            }
+        } finally {
+            gate.complete(Unit)
+        }
+        sync.await()
+    }
+
+    @Test
+    fun onlyAGuardianCanRequestAnUnexcusedLessonOnce() = runBlocking {
+        remote.attendanceAnswer = { _, _ -> listOf(presence(123).copy(lessonClassId = 987)) }
+        val attempts = mutableListOf<Pair<Int, String>>()
+        remote.justifyAnswer = { id, reason -> attempts.add(id to reason) }
+        remote.account = remote.account.copy(login = io.github.expressivevulcan.hebe.Login(5, "Uczen"))
+        paired()
+        repository.sync()
+        val row = repository.attendance.first().single()
+        assertTrue(runCatching { repository.journal.justify(row, "Reason") }.isFailure)
+        assertTrue(attempts.isEmpty())
+        remote.account = remote.account.copy(login = io.github.expressivevulcan.hebe.Login(6, "Opiekun"))
+        paired()
+        repository.sync()
+        repository.journal.justify(row, "Reason")
+        assertTrue(runCatching { repository.journal.justify(row, "Reason") }.isFailure)
+        assertEquals(listOf(987 to "Reason"), attempts)
+        assertEquals(row, repository.attendance.first().single())
+    }
+
+    @Test
+    fun failedMailRefreshAndSendKeepInboxAndDraft() = runBlocking {
+        val address = MailAddress("own", "Jan")
+        val sender = MailAddress("teacher", "Anna Nowak")
+        remote.account = remote.account.copy(mailbox = address)
+        remote.inbox = { listOf(io.github.expressivevulcan.hebe.RemoteMail("1", "key", sender = sender, subject = "Test")) }
+        paired()
+        repository.sync()
+        val inbox = repository.journal.entries(Shelf.Inbox)
+        assertTrue(inbox.first().single().unread)
+        val draft = JournalEntry(Shelf.Drafts, "local", "Test", "Answer", people = listOf(sender))
+        repository.journal.saveDraft(draft)
+        remote.inbox = { throw SocketTimeoutException() }
+        remote.sendAnswer = { throw SocketTimeoutException() }
+        repository.sync()
+        assertEquals("key", inbox.first().single().id)
+        assertTrue(runCatching { repository.journal.send(draft) }.isFailure)
+        assertEquals("Answer", repository.journal.entries(Shelf.Drafts).first().single().body)
+        assertTrue(repository.journal.entries(Shelf.Sent).first().isEmpty())
+    }
+
+    @Test
+    fun bulkMailFlagsAndPartialTrashOnlyChangeAcceptedRows() = runBlocking {
+        val sender = MailAddress("teacher", "Anna Nowak")
+        remote.account = remote.account.copy(mailbox = MailAddress("own", "Jan"))
+        remote.inbox = { listOf("1", "2").map { id ->
+            io.github.expressivevulcan.hebe.RemoteMail(id, id, sender = sender, subject = "Test $id")
+        } }
+        paired()
+        repository.sync()
+        val journal = repository.journal
+        val rows = journal.entries(Shelf.Inbox).first()
+        val receipts = mutableListOf<String>()
+        remote.onRead = { receipts += it }
+        journal.markRead(rows, true)
+        journal.star(rows.map { it.id }, true)
+        assertTrue(journal.flags.first().containsAll(listOf("read:1", "read:2", "star:1", "star:2")))
+        journal.markRead(rows, false)
+        assertTrue(journal.flags.first().containsAll(listOf("unread:1", "unread:2")))
+        journal.markRead(rows, true)
+        assertFalse("unread:1" in journal.flags.first())
+        assertEquals(listOf("1", "2"), receipts.sorted())
+        remote.onTrash = { if (it == "2") throw SocketTimeoutException() }
+        journal.trash(Shelf.Inbox, "1")
+        assertTrue(runCatching { journal.trash(Shelf.Inbox, "2") }.isFailure)
+        assertEquals("2", journal.entries(Shelf.Inbox).first().single().id)
+        assertEquals("1", journal.entries(Shelf.Trash).first().single().id)
+        assertTrue(runCatching { journal.trash(Shelf.Trash, "1") }.isFailure)
+    }
+
+    @Test
+    fun markingMoreThanOneSqliteBatchReadKeepsOtherMailFlags() = runBlocking {
+        repository.loadSampleData()
+        val journal = repository.journal
+        val rows = List(1_100) { JournalEntry(Shelf.Inbox, "batch-$it", "Mail", unread = true) }
+        val ids = rows.map { it.id }
+        journal.star(ids, true)
+        journal.markRead(rows, false)
+        journal.flag("star:other", true)
+        journal.markRead(rows, true)
+        journal.star(ids, false)
+        val flags = journal.flags.first()
+        assertTrue(ids.all { "read:$it" in flags && "unread:$it" !in flags && "star:$it" !in flags })
+        assertTrue("star:other" in flags)
+    }
+
+    @Test
+    fun draftsAndPrivateFlagsSurviveRefreshAndClearOnSignOut() = runBlocking {
+        repository.loadSampleData()
+        val journal = repository.journal
+        val draft = JournalEntry(Shelf.Drafts, "local", "Test", "First\nSecond",
+            people = listOf(MailAddress("teacher", "Anna Nowak")))
+        journal.saveDraft(draft)
+        journal.flag("done:1", true)
+        journal.refresh(Shelf.Inbox)
+        val saved = journal.entries(Shelf.Drafts).first().single()
+        assertEquals(draft.people, saved.people)
+        assertEquals(draft.body, saved.body)
+        journal.send(saved)
+        assertTrue(journal.entries(Shelf.Drafts).first().isEmpty())
+        assertEquals("Test", journal.entries(Shelf.Sent).first().single().title)
+        repository.signOut()
+        assertTrue(journal.entries(Shelf.Sent).first().isEmpty())
+        assertTrue(journal.flags.first().isEmpty())
     }
 
     @Test
@@ -900,6 +1033,32 @@ class VulcanRepositoryTest {
         repository.sync()
 
         assertEquals(listOf(10L, 20L), waited)
+    }
+
+    @Test
+    fun aServerThatIsDownIsNotCalledForEveryDomain() = runBlocking {
+        paired()
+        remote.goOffline()
+
+        repository.sync()
+
+        // The account had its three tries and grades one more; nothing after that waits for a timeout.
+        assertEquals(3, remote.accountsCalls)
+        assertEquals(1, remote.gradesCalls)
+        assertEquals(0, remote.timetableCalls)
+        assertEquals(0, remote.vacationsCalls)
+        SyncDomain.entries.forEach { assertEquals("$it", SyncFailure.Network, status(it).failure) }
+    }
+
+    @Test
+    fun aServerBackAfterOneFailureIsSyncedInFull() = runBlocking {
+        answerEverything()
+        paired()
+        remote.accountsAnswer = { throw IOException("blip") }
+
+        repository.sync()
+
+        SyncDomain.entries.forEach { assertEquals("$it", null, status(it).failure) }
     }
 
     private fun groupedLesson(id: Int, date: LocalDate) =

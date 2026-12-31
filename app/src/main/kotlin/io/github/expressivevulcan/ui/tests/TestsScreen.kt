@@ -18,23 +18,24 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.ui.components.ReviewWhenVisible
-import io.github.expressivevulcan.ui.home.reviewKey
-import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
 import io.github.expressivevulcan.ui.calendar.weekOf
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.SectionLabel
+import io.github.expressivevulcan.ui.components.rememberFresh
 import io.github.expressivevulcan.ui.components.rowPosition
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.TestSheet
 import io.github.expressivevulcan.ui.format.dayDescription
 import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.theme.testTypeColor
 import java.time.LocalDate
 import java.time.YearMonth
@@ -52,6 +53,7 @@ fun TestsScreen(
     autoReviewDay: Boolean = false,
     onReviewDay: (Set<String>) -> Unit = {},
 ) {
+    val fresh = rememberFresh(unread)
     val calendar = rememberCalendarState(state.initialDate)
     var open by remember { mutableStateOf<OpenTest?>(null) }
 
@@ -75,7 +77,7 @@ fun TestsScreen(
             days = state.weeks[monday].orEmpty(),
             selected = calendar.selected,
             padding = padding,
-            unread = unread,
+            unread = fresh,
             onOpen = { exam, anchor ->
                 open = OpenTest(exam, anchor)
                 if (exam.reviewKey() in unread) onReview(exam.reviewKey())
@@ -96,7 +98,7 @@ private fun WeekPage(
 ) {
     Arrival(days.isEmpty(), kind = { it }) { empty ->
         if (empty) {
-            PageMessage(stringResource(R.string.tests_empty_week), padding)
+            PageMessage(stringResource(R.string.tests_empty_week), padding, icon = R.drawable.ic_assignment)
             return@Arrival
         }
         val list = rememberLazyListState()

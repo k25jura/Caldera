@@ -29,3 +29,10 @@ Enable USB debugging and check that `adb devices` lists the phone as `device`. A
 ```
 
 On Windows use `.\gradlew.bat`. The QA package is `io.github.expressivevulcan.qa` and keeps its own accounts and settings. For the optional real-server test, see the [live test instructions](hebe-protocol.md#live-test).
+
+If you already use QA, run device tests in a separate package so they cannot reset your QA accounts, drafts or preferences. The following commands build and run `io.github.expressivevulcan.device.qa`. Keep the test device unlocked for the UI tests.
+
+```sh
+./gradlew -PcalderaIsolatedQa=true :app:assembleQa :app:assembleQaAndroidTest
+./gradlew -PcalderaIsolatedQa=true :app:connectedQaAndroidTest
+```

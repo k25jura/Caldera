@@ -6,6 +6,7 @@ import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.takesPlace
+import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.calendar.DayMarks
 import io.github.expressivevulcan.ui.calendar.dayMarks
 import java.time.DayOfWeek
@@ -45,7 +46,7 @@ fun timetableUiState(
     attendance: List<AttendanceEntity> = emptyList(),
     now: LocalDateTime = today.atStartOfDay(),
 ): TimetableUiState {
-    val days = lessons.groupBy { it.date }
+    val days = lessons.withEvents(attendance).groupBy { it.date }.mapValues { (_, day) -> day.sortedBy { it.position } }
     return TimetableUiState(
         range = range,
         initialDate = (days.keys.filter { it >= today }.minOrNull() ?: today).coerceIn(range.start, range.endInclusive),
@@ -57,6 +58,32 @@ fun timetableUiState(
         monthsFailed = monthsFailed,
         attendance = attendance.mapNotNull { row -> row.position?.let { (row.date to it) to row } }.toMap(),
     )
+}
+
+/**
+ * VULCAN leaves an assembly or a school event out of the timetable and only marks it as attendance, so without
+ * this the day would read as having no lessons.
+ */
+fun List<LessonEntity>.withEvents(attendance: List<AttendanceEntity>): List<LessonEntity> {
+    val taken = mapTo(mutableSetOf()) { it.date to it.position }
+    val events = attendance.mapNotNull { row ->
+        val position = row.position ?: return@mapNotNull null
+        if (!row.subjectName.isNullOrBlank() || row.title == null || !taken.add(row.date to position)) return@mapNotNull null
+        LessonEntity(
+            id = -row.id,
+            date = row.date,
+            startTime = row.startTime,
+            endTime = row.endTime,
+            position = position,
+            subjectName = row.title,
+            teacherName = row.teacherName,
+            room = null,
+            groupName = row.groupName,
+            status = LessonStatus.Planned,
+            note = null,
+        )
+    }
+    return if (events.isEmpty()) this else this + events
 }
 
 fun TimetableUiState.attendanceFor(lesson: LessonEntity): AttendanceEntity? = attendance[lesson.date to lesson.position]
@@ -71,6 +98,13 @@ fun LessonEntity.isOver(now: LocalDateTime): Boolean {
         date != today -> date < today
         else -> endTime?.let { it <= now.toLocalTime() } == true
     }
+}
+
+/** Going on at [now], which takes both its times to know. */
+fun LessonEntity.isCurrent(now: LocalDateTime): Boolean {
+    val start = startTime ?: return false
+    val end = endTime ?: return false
+    return takesPlace && date == now.toLocalDate() && start <= now.toLocalTime() && now.toLocalTime() < end
 }
 
 /**

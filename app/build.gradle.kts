@@ -5,7 +5,7 @@ plugins {
 }
 
 val updateRepository = providers.gradleProperty("calderaReleaseRepository").orElse("k25jura/Caldera").get()
-val releaseVersionCode = 103
+val releaseVersionCode = 104
 require(updateRepository.matches(Regex("[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"))) {
     "calderaReleaseRepository must be a GitHub owner/repository"
 }
@@ -19,7 +19,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = releaseVersionCode
-        versionName = "1.0.2.1"
+        versionName = "1.1.0"
         buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,7 +37,8 @@ android {
         }
         create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".qa"
+            // Opt in for isolated device tests when the tester already uses Caldera QA.
+            applicationIdSuffix = if (providers.gradleProperty("calderaIsolatedQa").orNull == "true") ".device.qa" else ".qa"
             matchingFallbacks += "debug"
         }
     }
@@ -63,7 +64,7 @@ if (providers.gradleProperty("calderaQaNext").orNull == "true") {
     androidComponents.onVariants(androidComponents.selector().withBuildType("qa")) { variant ->
         variant.outputs.forEach {
             it.versionCode.set(releaseVersionCode + 1)
-            it.versionName.set("1.0.3")
+            it.versionName.set("1.1.1")
         }
     }
 }
