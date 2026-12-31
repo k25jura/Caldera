@@ -137,7 +137,8 @@ internal class FakeRemote : VulcanRemote {
     var sendAnswer: suspend () -> Unit = {}
     override suspend fun messages(account: Account, folder: MailFolder): List<RemoteMail> = inbox()
     override suspend fun contacts(account: Account): List<MailAddress> = emptyList()
-    override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin> = emptyList()
+    var bulletinsAnswer: (Bulletin) -> List<RemoteBulletin> = { emptyList() }
+    override suspend fun bulletins(account: Account, kind: Bulletin, from: LocalDate, to: LocalDate): List<RemoteBulletin> = bulletinsAnswer(kind)
     override suspend fun send(account: Account, to: List<MailAddress>, subject: String, body: String, thread: String?) = sendAnswer()
     var onRead: (String) -> Unit = {}
     override suspend fun read(account: Account, key: String) = onRead(key)

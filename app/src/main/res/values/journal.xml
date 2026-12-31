@@ -11,6 +11,9 @@
     <string name="journal_unstar">Remove star</string>
     <string name="journal_starred">Starred</string>
     <string name="journal_reply">Reply</string>
+    <string name="journal_role_pupil">Pupil</string>
+    <string name="journal_role_parent">Parent</string>
+    <string name="journal_role_parent_of">Parent of %1$s</string>
     <string name="journal_forward">Forward</string>
     <string name="journal_withdrawn">Message withdrawn</string>
     <string name="journal_recipient">Find a recipient</string>
@@ -78,9 +81,10 @@
     <string name="journal_selected">Selected: %1$d</string>
     <string name="journal_mark_read">Mark as read</string>
     <string name="journal_move_trash">Move to trash</string>
-    <string name="journal_trash_confirm">Move the selected messages to trash?</string>
-    <string name="journal_discard_selected">Discard selected drafts?</string>
+    <string name="journal_trash_confirm">Move to trash?</string>
+    <string name="journal_discard_selected">Discard these drafts?</string>
     <string name="journal_discard_many">Discard</string>
+    <string name="journal_delete">Delete</string>
     <string name="journal_trash_error">Some messages could not be moved. Refresh to check their status.</string>
     <string name="journal_action_error">Could not save your changes.</string>
     <string name="journal_unavailable">This message is no longer available</string>

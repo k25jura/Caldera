@@ -21,8 +21,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.JournalEntry
 import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.person
 import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.components.*
+import io.github.expressivevulcan.ui.components.PanePart
+import io.github.expressivevulcan.ui.components.currentPane
+import io.github.expressivevulcan.ui.components.pageSides
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.shell.initialsOf
 import kotlinx.coroutines.flow.map
@@ -58,7 +62,7 @@ internal fun ReadMail(
         onBack = onBack,
         header = {
             val haze = LocalPageOverlay.current.hazeState
-            GlassCircleButton(R.drawable.ic_arrow_back, stringResource(R.string.action_back), onBack, haze,
+            if (currentPane().part != PanePart.Detail) GlassCircleButton(R.drawable.ic_arrow_back, stringResource(R.string.action_back), onBack, haze,
                 Modifier.align(Alignment.CenterStart))
             if (row != null && shelf != Shelf.Trash) {
                 GlassSurface(haze, CircleShape, Modifier.align(Alignment.CenterEnd)) {
@@ -78,7 +82,7 @@ internal fun ReadMail(
         },
         bottomBar = {
             if (row != null && !row.withdrawn) {
-                Row(Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp),
+                Row(Modifier.fillMaxWidth().padding(pageSides(bottom = 12.dp)),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (shelf == Shelf.Inbox && row.people.isNotEmpty()) {
                         ResponseButton(R.drawable.ic_reply, R.string.journal_reply) { onCompose(row, false) }
@@ -120,14 +124,14 @@ private fun Letter(row: JournalEntry, starred: Boolean, busy: Boolean, onStar: (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val label = row.correspondent()
-            AccountAvatar(initialsOf(row.people.firstOrNull()?.name ?: label), null, 46.dp, Modifier.clearAndSetSemantics {})
+            AccountAvatar(initialsOf(row.people.firstOrNull()?.person()?.name ?: label), null, 46.dp, Modifier.clearAndSetSemantics {})
             Column(Modifier.weight(1f)) {
                 if (row.shelf == Shelf.Sent) {
                     Text(stringResource(R.string.journal_to), style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant)
                 }
                 Text(label, style = MaterialTheme.typography.titleMedium)
-                row.people.singleOrNull()?.group?.takeIf { it.isNotBlank() }?.let {
+                row.people.singleOrNull()?.roleLabel()?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }

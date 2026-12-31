@@ -1,34 +1,35 @@
 package io.github.expressivevulcan.ui.teachers
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.animation.animateContentSize
-import io.github.expressivevulcan.ui.components.GlassActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
-import io.github.expressivevulcan.ui.components.EmptyState
-import io.github.expressivevulcan.ui.components.GlassSearchField
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,25 +49,29 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.account.AccountAvatar
+import io.github.expressivevulcan.ui.components.EmptyState
+import io.github.expressivevulcan.ui.components.GlassActionButton
+import io.github.expressivevulcan.ui.components.GlassSearchField
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.RowIndicator
 import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
+import io.github.expressivevulcan.ui.components.pageSides
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.journal.roleText
 import io.github.expressivevulcan.ui.shell.initialsOf
 
 private val RowGap = 5.dp
@@ -82,7 +87,7 @@ private const val ListTraversal = 1f
 /**
  * The teachers named on this pupil's lessons and grades, then the rest of the school's staff. A section
  * shows only when it has rows, so a school list that has not synced is never read as an empty school.
- * While [lists] is null, Room has not answered yet and the page shows nothing under the title.
+ * While [lists] is null, Room has not answered yet and the page shows that it is loading.
  *
  * The search floats in glass at the bottom. It slides away while the list moves down and comes back as
  * soon as it moves up, and it stays while the list is at its top, while it holds a query or has focus.
@@ -145,7 +150,12 @@ fun TeachersScreen(
                 .nestedScroll(followScroll)
                 .testTag("teachers_list"),
         ) {
-            if (shown == null) return@LazyColumn
+            if (shown == null) {
+                item(key = "loading") {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                }
+                return@LazyColumn
+            }
             if (shown.yours.isEmpty() && shown.others.isEmpty()) {
                 item {
                     val empty = if (query.isNotBlank()) R.string.journal_no_match else R.string.teachers_none
@@ -171,8 +181,8 @@ fun TeachersScreen(
                         },
                 ) {
                     Row(
-                        Modifier.windowInsetsPadding(bottomInsets)
-                            .padding(start = ScreenMargin, end = ScreenMargin, bottom = SearchMargin),
+                        Modifier.windowInsetsPadding(bottomInsets.only(WindowInsetsSides.Bottom))
+                            .padding(pageSides(bottom = SearchMargin)),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -231,7 +241,7 @@ private fun TeacherItem(teacher: TeacherRow, position: RowPosition, onMail: ((St
         onClick = if (canAdd) ({ picker.toggle(key) }) else null,
         containerColor = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         title = teacher.name,
-        subtitle = teacher.subjects.joinToString(", ").ifEmpty { teacher.role },
+        subtitle = teacher.subjects.joinToString(", ").ifEmpty { teacher.role ?: roleText(teacher.mailRole, teacher.pupil) },
         // The name beside it says who it is, so the initials would only be read out twice.
         leading = { AccountAvatar(initialsOf(teacher.name), null, 40.dp, Modifier.clearAndSetSemantics {}) },
         trailing = if (key != null && picker != null) ({

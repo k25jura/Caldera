@@ -1035,6 +1035,32 @@ class VulcanRepositoryTest {
         assertEquals(listOf(10L, 20L), waited)
     }
 
+    @Test
+    fun aServerThatIsDownIsNotCalledForEveryDomain() = runBlocking {
+        paired()
+        remote.goOffline()
+
+        repository.sync()
+
+        // The account had its three tries and grades one more; nothing after that waits for a timeout.
+        assertEquals(3, remote.accountsCalls)
+        assertEquals(1, remote.gradesCalls)
+        assertEquals(0, remote.timetableCalls)
+        assertEquals(0, remote.vacationsCalls)
+        SyncDomain.entries.forEach { assertEquals("$it", SyncFailure.Network, status(it).failure) }
+    }
+
+    @Test
+    fun aServerBackAfterOneFailureIsSyncedInFull() = runBlocking {
+        answerEverything()
+        paired()
+        remote.accountsAnswer = { throw IOException("blip") }
+
+        repository.sync()
+
+        SyncDomain.entries.forEach { assertEquals("$it", null, status(it).failure) }
+    }
+
     private fun groupedLesson(id: Int, date: LocalDate) =
         lesson(id, date).copy(distribution = RemoteDistribution("JA 2"))
 

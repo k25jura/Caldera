@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LessonWidget.kt counts how many fit by the same number. -->
+    <dimen name="widget_row">26dp</dimen>
+</resources>

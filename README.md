@@ -25,10 +25,12 @@ Caldera runs on **Android 8.0 or later**. Open the app and choose **Preview with
 
 Starting with 1.0.2, **Account → Updates** checks for new releases. You can review the release notes, download the APK, and confirm the update in Android's installer.
 
-If you are on 1.0.2, install 1.0.2.1 from GitHub Releases. The in-app updater in 1.0.2 only recognises three-part version numbers. Install the APK over the existing app to keep your data.
+If you are on 1.0.2, update from **Account → Updates** or install the latest APK from GitHub Releases. Install the APK over the existing app to keep your data.
 
 ## Inside the app
 
+- **Landscape and tablets** get a side rail and two panes, such as the month beside the day or a list beside the opened page.
+- **The home screen widget** shows the current or next lesson, its room, the lessons after it and the lucky number.
 - **Timetable** shows lessons by day, including substitutions, cancellations and room changes.
 - **Navigation** lets you tap More to open the page list, or hold More or the account avatar and slide to a choice. Lift your finger to open it. You can use the same gesture on the mail folder button.
 - **Grades and attendance** show individual entries, subject averages and attendance summaries. Swipe across the view switch to change tabs. You can also check tests, behaviour notes, school information and the lucky number when your school supplies them.
@@ -71,7 +73,7 @@ Use JDK 21, Android SDK Platform 37 and the Gradle wrapper included in this repo
 
 Gradle writes the APK to `app/build/outputs/apk/release/app-release.apk`. Local release builds use the build machine's Android debug keystore. To test your own build alongside a downloaded release, run `./gradlew :app:installQa`. The QA app has its own package and data.
 
-In-app updates need a publicly readable GitHub Releases repository. The default is `k25jura/Caldera`. Set `-PcalderaReleaseRepository=owner/public-repo` at build time to use a separate release repository. Publish stable, versioned tags with an APK such as `Caldera-1.0.3.apk`. Use the same package and signing certificate as the installed app and increase the APK's version code.
+In-app updates need a publicly readable GitHub Releases repository. The default is `k25jura/Caldera`. Set `-PcalderaReleaseRepository=owner/public-repo` at build time to use a separate release repository. Publish stable, versioned tags with an APK such as `Caldera-1.1.1.apk`. Use the same package and signing certificate as the installed app and increase the APK's version code.
 
 ## Issues and maintenance
 

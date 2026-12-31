@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.attendance
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,38 +29,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.Orientation
-import io.github.expressivevulcan.ui.components.swipeStep
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.ui.home.reviewKey
-import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
+import io.github.expressivevulcan.data.db.title
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.components.FloatingViewSwitch
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
+import io.github.expressivevulcan.ui.components.firstPaneWidth
+import io.github.expressivevulcan.ui.components.rememberFresh
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.components.swipeStep
 import io.github.expressivevulcan.ui.components.trackBounds
 import io.github.expressivevulcan.ui.details.LessonSheet
 import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
 import io.github.expressivevulcan.ui.format.attendanceLabel
 import io.github.expressivevulcan.ui.format.lessonTime
+import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.attendanceStyle
-import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import java.time.YearMonth
 
 @Composable
@@ -76,11 +80,13 @@ fun AttendanceScreen(
     autoReviewDay: Boolean = false,
     onReviewDay: (Set<String>) -> Unit = {},
 ) {
+    val fresh = rememberFresh(unread)
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
     // Above the switch, because the calendar leaves composition while Year is showing.
     val calendar = rememberCalendarState(state.initialDate)
     val spec = AppSpring.sheetClose<Float>()
+    val split = firstPaneWidth()
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
@@ -98,7 +104,7 @@ fun AttendanceScreen(
                 options = listOf(stringResource(R.string.attendance_view_calendar), stringResource(R.string.attendance_view_year)),
                 selected = view,
                 onSelect = { view = it },
-                modifier = Modifier.padding(start = start, end = end, top = top),
+                modifier = Modifier.padding(start = start + (split ?: 0.dp), end = end, top = top),
             )
         },
         // Child day and month pagers get first refusal. The switch itself always changes views.
@@ -106,59 +112,66 @@ fun AttendanceScreen(
             view = (view + it).coerceIn(0, 1)
         },
     ) { belowSwitch ->
-        ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
-            if (shown == 0) {
-                CalendarPage(
-                    calendar = calendar,
-                    paging = CalendarPaging.Day,
-                    range = state.range,
-                    initialDate = state.initialDate,
-                    today = state.today,
-                    marks = state.marks,
-                    contentPadding = PaddingValues(start = start, end = end, top = belowSwitch, bottom = bottom),
-                    onMonthShown = onMonthShown,
-                    visibleDay = { date ->
-                        val rows = (state.pageFor(date) as? AttendancePage.Entries)?.rows.orEmpty()
-                        ReviewWhenVisible(rows.map { it.reviewKey() }.filter { it in unread }.toSet(),
-                            autoReviewDay && view == 0, onReviewDay)
-                    },
-                ) { date, padding ->
-                    Column(Modifier.fillMaxSize()) {
-                        Legend(state.legend(calendar.shownMonth), Modifier.padding(start = start, end = end, top = 6.dp))
-                        Arrival(state.pageFor(date), kind = { it::class }, Modifier.weight(1f)) { page ->
-                            when (page) {
-                                is AttendancePage.Entries -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-                                    item {
-                                        RowGroup {
-                                            page.rows.forEachIndexed { index, row ->
-                                                val key = row.reviewKey()
-                                                AttendanceRow(row, index, page.rows.size, key in unread, onJustify, requested) { anchor ->
-                                                    val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
-                                                    open = OpenLesson(details, anchor)
-                                                    if (key in unread) onReview(key)
-                                                }
+        val days: @Composable (@Composable (@Composable () -> Unit) -> Unit) -> Unit = { beside ->
+            CalendarPage(
+                calendar = calendar,
+                paging = CalendarPaging.Day,
+                range = state.range,
+                initialDate = state.initialDate,
+                today = state.today,
+                marks = state.marks,
+                contentPadding = PaddingValues(start = start, end = end, top = belowSwitch, bottom = bottom),
+                onMonthShown = onMonthShown,
+                monthTop = top,
+                beside = beside,
+                visibleDay = { date ->
+                    val rows = (state.pageFor(date) as? AttendancePage.Entries)?.rows.orEmpty()
+                    ReviewWhenVisible(rows.map { it.reviewKey() }.filter { it in unread }.toSet(),
+                        autoReviewDay && view == 0, onReviewDay)
+                },
+            ) { date, padding ->
+                Column(Modifier.fillMaxSize()) {
+                    Legend(state.legend(calendar.shownMonth), Modifier.padding(start = start, end = end, top = 6.dp))
+                    Arrival(state.pageFor(date), kind = { it::class }, Modifier.weight(1f)) { page ->
+                        when (page) {
+                            is AttendancePage.Entries -> LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                                item {
+                                    RowGroup {
+                                        page.rows.forEachIndexed { index, row ->
+                                            val key = row.reviewKey()
+                                            AttendanceRow(row, index, page.rows.size, key in fresh, onJustify, requested) { anchor ->
+                                                val details = state.lessonFor(row)?.let { lessonDetails(it, row) } ?: lessonDetails(row)
+                                                open = OpenLesson(details, anchor)
+                                                if (key in unread) onReview(key)
                                             }
                                         }
                                     }
                                 }
-                                is AttendancePage.Holiday -> PageMessage(page.name, padding)
-                                AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding, icon = R.drawable.ic_task_alt)
-                                AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
-                                AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    LoadingIndicator()
-                                }
+                            }
+                            is AttendancePage.Holiday -> PageMessage(page.name, padding)
+                            AttendancePage.NothingMarked -> PageMessage(stringResource(R.string.attendance_nothing_marked), padding, icon = R.drawable.ic_task_alt)
+                            AttendancePage.NotLoaded -> PageMessage(stringResource(R.string.timetable_month_failed), padding)
+                            AttendancePage.Loading -> Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                LoadingIndicator()
                             }
                         }
                     }
                 }
-            } else {
-                // Starts its scroll below the switch's gap, so the year scrolled up stops short of the switch.
-                YearView(
-                    year = state.year,
-                    padding = PaddingValues(start = start, end = end, bottom = bottom),
-                    modifier = Modifier.padding(top = belowSwitch).testTag("attendance_year"),
-                )
             }
+        }
+        val year: @Composable (Dp) -> Unit = { yearTop ->
+            // Starts its scroll below the switch's gap, so the year scrolled up stops short of the switch.
+            YearView(
+                year = state.year,
+                padding = PaddingValues(start = start, end = end, bottom = bottom),
+                modifier = Modifier.padding(top = yearTop).testTag("attendance_year"),
+            )
+        }
+        if (split == null) {
+            ViewSwitchContent(view, Modifier.fillMaxSize()) { shown -> if (shown == 0) days { it() } else year(belowSwitch) }
+        } else {
+            // The month stays where it is, and the year takes the place of the day beside it.
+            days { day -> ViewSwitchContent(view, Modifier.fillMaxSize()) { shown -> if (shown == 0) day() else year(0.dp) } }
         }
     }
     open?.let { LessonSheet(it.details, it.anchor, onDismiss = { open = null }) }
@@ -194,7 +207,7 @@ private fun AttendanceRow(row: AttendanceEntity, index: Int, count: Int, unread:
         position = rowPosition(index, count),
         onClick = { onOpen(bounds.value) },
         unread = unread,
-        title = row.subjectName.orEmpty(),
+        title = row.title.orEmpty(),
         subtitle = when {
             row.position != null && time != null -> stringResource(R.string.lesson_number_time, row.position!!, time)
             else -> time

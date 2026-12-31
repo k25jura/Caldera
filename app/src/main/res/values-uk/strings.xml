@@ -42,6 +42,7 @@
     <string name="tab_tests">Тести</string>
     <string name="tab_teachers">Вчителі</string>
     <string name="action_more_pages">Більше сторінок</string>
+    <string name="nav_more">Ще</string>
     <string name="calendar_today">Сьогодні</string>
     <string name="calendar_previous_month">Попередній місяць</string>
     <string name="calendar_next_month">Наступний місяць</string>
@@ -53,6 +54,7 @@
     <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Зміна в розкладі</string>
     <string name="calendar_test">Тест</string>
+    <string name="calendar_new">Нове</string>
 
     <string name="action_back">Назад</string>
     <string name="action_open_account">Обліковий запис</string>
@@ -60,6 +62,7 @@
     <string name="action_account_page">Сторінка облікового запису</string>
     <string name="action_switch_account">Змінити обліковий запис</string>
     <string name="account_role_pupil">Учень</string>
+    <string name="account_role_parent">Батьки</string>
     <string name="account_role_parent_of">Батьки учня: %1$s</string>
     <string name="action_refresh">Оновити</string>
     <string name="action_sign_out">Вийти</string>
@@ -67,14 +70,14 @@
     <string name="action_cancel">Скасувати</string>
     <string name="action_save">Зберегти</string>
 
-    <string name="sign_out_title">Вийти?</string>
-    <string name="sign_out_body">Обліковий запис: %1$s. Це видалить дані, збережені для цього облікового запису на цьому телефоні. Якщо жоден інший обліковий запис тут не використовує той самий логін, ключ цього пристрою також буде видалено, і для повторного підключення знадобиться новий токен.</string>
+    <string name="sign_out_title">Вийти й видалити дані цього акаунта?</string>
 
     <string name="sample_banner">Приклад даних</string>
     <string name="last_synced">Оновлено %1$s</string>
     <string name="never_synced">Ще не оновлено</string>
 
     <string name="failure_network">Немає зв\'язку. Показано збережені дані.</string>
+    <string name="failure_server_down">Сервер школи не відповідає. Показано збережені дані.</string>
     <string name="failure_server_busy">VULCAN зайнятий. Показано збережені дані.</string>
     <string name="failure_bad_response">VULCAN надіслав неочікувані дані: %1$s</string>
     <string name="failure_not_paired">Пристрій відключено. Увійдіть знову.</string>
@@ -111,10 +114,10 @@
     <string name="crop_photo_description">Фото під колом обрізання</string>
 
     <string name="settings_title">Налаштування</string>
+    <string name="pane_pick_message">Виберіть повідомлення</string>
+    <string name="pane_pick_section">Виберіть розділ</string>
     <string name="settings_appearance">Вигляд</string>
     <string name="settings_appearance_summary">Тема, акцент, скло</string>
-    <string name="settings_sync_data">Синхронізація та дані</string>
-    <string name="settings_sync_summary">Синхронізація під час запуску</string>
     <string name="settings_on">Увімкнено</string>
     <string name="settings_off">Вимкнено</string>
     <string name="theme_system">Система</string>
@@ -158,6 +161,14 @@
     <string name="notify_behaviour">Нові записи про поведінку</string>
     <string name="notify_lucky_number">Щасливе число</string>
     <string name="notify_school_info">Нові повідомлення від школи</string>
+    <string name="notify_mail">Нова пошта</string>
+    <string name="notify_homework">Нові домашні завдання</string>
+    <string name="notify_meetings">Батьківські збори</string>
+    <string name="notify_announcements">Нові оголошення</string>
+    <string name="notify_group_learning">Оцінки й завдання</string>
+    <string name="notify_group_day">Шкільний день</string>
+    <string name="notify_group_school">Пошта й новини школи</string>
+    <string name="notify_group_count">Увімкнено %1$d із %2$d</string>
     <string name="notify_grade_edited">Оцінку змінено: %1$s</string>
     <string name="notify_grade_changes">Зміни оцінок</string>
     <string name="notify_timetable_withdrawn">Зміну в розкладі скасовано</string>
@@ -262,7 +273,7 @@
     <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Прогнозована</string>
     <string name="grades_final">Підсумкова</string>
-    <string name="today_current">%1$s, поточний урок:</string>
+    <string name="today_now">Зараз</string>
     <string name="today_next_class">Наступний урок, %1$s</string>
     <string name="today_mark_all_read">Позначити всі як прочитані</string>
     <string name="today_header_today">Сьогодні, %1$s</string>
@@ -271,6 +282,9 @@
     <string name="today_no_lessons">%1$s, уроків немає</string>
     <string name="today_lucky_number">Щасливий номер</string>
     <string name="today_lucky_yours">Тобі пощастило!</string>
+    <string name="widget_description">Наступний урок, кабінет і щасливий номер</string>
+    <string name="widget_no_account">Відкрийте застосунок, щоб додати обліковий запис</string>
+    <string name="widget_sample_subject">Математика</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Уроки</string>
     <string name="today_chip_tests">Тести</string>

@@ -10,16 +10,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.isInputValid
 import androidx.compose.material3.rememberTimePickerState
@@ -29,13 +26,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -46,12 +48,18 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.data.registry.StoredAccount
 import io.github.expressivevulcan.data.NOTIFICATION_INTERVALS
 import io.github.expressivevulcan.data.NotificationSettings
+import io.github.expressivevulcan.data.registry.StoredAccount
+import io.github.expressivevulcan.ui.account.AccountAvatar
+import io.github.expressivevulcan.ui.components.CardDivider
 import io.github.expressivevulcan.ui.components.DropdownOption
 import io.github.expressivevulcan.ui.components.DropdownRow
+import io.github.expressivevulcan.ui.components.ExpandingCard
+import io.github.expressivevulcan.ui.components.GlassMenu
+import io.github.expressivevulcan.ui.components.GlassMenuItem
 import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.Prompt
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.RowIcon
 import io.github.expressivevulcan.ui.components.RowIndicator
@@ -60,6 +68,8 @@ import io.github.expressivevulcan.ui.components.SectionLabel
 import io.github.expressivevulcan.ui.components.SubPageScaffold
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.rowPosition
+import io.github.expressivevulcan.ui.components.trackBounds
+import io.github.expressivevulcan.ui.shell.initialsOf
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -128,22 +138,9 @@ fun NotificationsSettings(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            if (selected != null) {
-                item {
-                    DropdownRow(
-                        title = stringResource(R.string.account_title),
-                        selected = selected.id,
-                        options = accounts.map { account ->
-                            val name = if (account.isParent == true) {
-                                stringResource(R.string.account_role_parent_of, account.pupilName)
-                            } else account.pupilName
-                            DropdownOption(account.id, listOfNotNull(name, account.classDisplay).joinToString(" · "))
-                        },
-                        onSelect = { selectedId = it },
-                        position = RowPosition.Only,
-                        enabled = accounts.size > 1,
-                    )
-                }
+            // With one account there is nothing to pick.
+            if (selected != null && accounts.size > 1) {
+                item { AccountPicker(accounts, selected) { selectedId = it } }
             }
             notificationSection(
                 settings = notifications.copy(
@@ -183,6 +180,47 @@ fun NotificationsSettings(
             },
         )
     }
+}
+
+/** Whose notifications these are. The whole row opens the list. */
+@Composable
+private fun AccountPicker(accounts: List<StoredAccount>, selected: StoredAccount, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val bounds = remember { mutableStateOf(Rect.Zero) }
+    GroupRow(
+        position = RowPosition.Only,
+        onClick = { open = true },
+        title = shortName(selected.pupilName),
+        subtitle = selected.roleAndClass(),
+        leading = { AccountAvatar(initialsOf(selected.pupilName), selected.picturePath, 40.dp, Modifier.clearAndSetSemantics {}) },
+        indicator = RowIndicator.Expand(open),
+        modifier = Modifier.trackBounds(bounds).testTag("notify_account"),
+    )
+    GlassMenu(
+        expanded = open,
+        anchor = bounds.value,
+        onDismiss = { open = false },
+        items = accounts.map { account ->
+            GlassMenuItem(
+                listOfNotNull(shortName(account.pupilName), account.roleAndClass()).joinToString(" · "),
+                selected = account.id == selected.id,
+                leading = { AccountAvatar(initialsOf(account.pupilName), account.picturePath, 28.dp, Modifier.clearAndSetSemantics {}) },
+                onClick = { onSelect(account.id) },
+            )
+        },
+    )
+}
+
+@Composable
+private fun StoredAccount.roleAndClass(): String? = listOfNotNull(
+    isParent?.let { stringResource(if (it) R.string.account_role_parent else R.string.account_role_pupil) },
+    classDisplay?.takeIf { it.isNotBlank() },
+).joinToString(", ").ifEmpty { null }
+
+/** "Jan Maria Kowalski" as "Jan K.", which is enough to tell the accounts on one phone apart. */
+internal fun shortName(name: String): String {
+    val parts = name.trim().split(Regex("\\s+"))
+    return if (parts.size < 2) parts.first() else "${parts.first()} ${parts.last().first()}."
 }
 
 /**
@@ -235,15 +273,74 @@ fun LazyListScope.notificationSection(
         }
     }
     item { SectionLabel(stringResource(R.string.notify_what)) }
-    item {
+    item(key = "notify_groups") {
         RowGroup {
-            NotificationSwitchRow(R.string.notify_grades, null, settings.grades, rowPosition(0, 7), enabled, R.drawable.ic_star) { on -> onChange { it.copy(grades = on) } }
-            NotificationSwitchRow(R.string.notify_behaviour, null, settings.behaviour, rowPosition(1, 7), enabled, R.drawable.ic_person) { on -> onChange { it.copy(behaviour = on) } }
-            NotificationSwitchRow(R.string.notify_tests, null, settings.tests, rowPosition(2, 7), enabled, R.drawable.ic_assignment) { on -> onChange { it.copy(tests = on) } }
-            NotificationSwitchRow(R.string.notify_absences, null, settings.absences, rowPosition(3, 7), enabled, R.drawable.ic_event_busy) { on -> onChange { it.copy(absences = on) } }
-            NotificationSwitchRow(R.string.notify_timetable, null, settings.timetable, rowPosition(4, 7), enabled, R.drawable.ic_calendar_month) { on -> onChange { it.copy(timetable = on) } }
-            NotificationSwitchRow(R.string.notify_lucky_number, null, settings.luckyNumber, rowPosition(5, 7), enabled, R.drawable.ic_tag) { on -> onChange { it.copy(luckyNumber = on) } }
-            NotificationSwitchRow(R.string.notify_school_info, null, settings.schoolInfo, rowPosition(6, 7), enabled, R.drawable.ic_info) { on -> onChange { it.copy(schoolInfo = on) } }
+            NOTIFICATION_GROUPS.forEachIndexed { index, group ->
+                NotificationGroup(group, settings, rowPosition(index, NOTIFICATION_GROUPS.size), onChange)
+            }
+        }
+    }
+}
+
+private class NotificationChoice(
+    val title: Int,
+    val icon: Int,
+    val isOn: (NotificationSettings) -> Boolean,
+    val set: (NotificationSettings, Boolean) -> NotificationSettings,
+)
+
+private class NotificationChoices(val title: Int, val icon: Int, val choices: List<NotificationChoice>)
+
+private val NOTIFICATION_GROUPS = listOf(
+    NotificationChoices(R.string.notify_group_learning, R.drawable.ic_star, listOf(
+        NotificationChoice(R.string.notify_grades, R.drawable.ic_star, { it.grades }, { all, on -> all.copy(grades = on) }),
+        NotificationChoice(R.string.notify_tests, R.drawable.ic_assignment, { it.tests }, { all, on -> all.copy(tests = on) }),
+        NotificationChoice(R.string.notify_homework, R.drawable.ic_menu_book, { it.homework }, { all, on -> all.copy(homework = on) }),
+        NotificationChoice(R.string.notify_behaviour, R.drawable.ic_person, { it.behaviour }, { all, on -> all.copy(behaviour = on) }),
+    )),
+    NotificationChoices(R.string.notify_group_day, R.drawable.ic_calendar_month, listOf(
+        NotificationChoice(R.string.notify_timetable, R.drawable.ic_calendar_month, { it.timetable }, { all, on -> all.copy(timetable = on) }),
+        NotificationChoice(R.string.notify_absences, R.drawable.ic_event_busy, { it.absences }, { all, on -> all.copy(absences = on) }),
+        NotificationChoice(R.string.notify_lucky_number, R.drawable.ic_tag, { it.luckyNumber }, { all, on -> all.copy(luckyNumber = on) }),
+    )),
+    NotificationChoices(R.string.notify_group_school, R.drawable.ic_mail, listOf(
+        NotificationChoice(R.string.notify_mail, R.drawable.ic_mail, { it.mail }, { all, on -> all.copy(mail = on) }),
+        NotificationChoice(R.string.notify_announcements, R.drawable.ic_campaign, { it.announcements }, { all, on -> all.copy(announcements = on) }),
+        NotificationChoice(R.string.notify_school_info, R.drawable.ic_info, { it.schoolInfo }, { all, on -> all.copy(schoolInfo = on) }),
+        NotificationChoice(R.string.notify_meetings, R.drawable.ic_groups, { it.meetings }, { all, on -> all.copy(meetings = on) }),
+    )),
+)
+
+/** One line until it is opened, saying how much of it is on. It can be opened to look even while everything is off. */
+@Composable
+private fun NotificationGroup(
+    group: NotificationChoices,
+    settings: NotificationSettings,
+    position: RowPosition,
+    onChange: ((NotificationSettings) -> NotificationSettings) -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    ExpandingCard(
+        position = position,
+        open = open,
+        header = {
+            GroupRow(
+                position = RowPosition.Only,
+                onClick = { open = !open },
+                title = stringResource(group.title),
+                subtitle = stringResource(R.string.notify_group_count, group.choices.count { it.isOn(settings) }, group.choices.size),
+                leading = { RowIcon(group.icon) },
+                indicator = RowIndicator.Expand(open),
+                containerColor = Color.Transparent,
+                modifier = Modifier.dimmed(settings.enabled, disable = false),
+            )
+        },
+    ) {
+        group.choices.forEach { choice ->
+            CardDivider()
+            NotificationSwitchRow(choice.title, null, choice.isOn(settings), RowPosition.Only, settings.enabled, choice.icon, Color.Transparent) { on ->
+                onChange { choice.set(it, on) }
+            }
         }
     }
 }
@@ -270,26 +367,19 @@ private fun QuietTimeDialog(title: String, initial: LocalTime, other: LocalTime,
     val time = LocalTime.of(state.hour, state.minute)
     val matchesOther = state.isInputValid && time == other
     val haptics = LocalHapticFeedback.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TimeInput(state = state)
-                if (matchesOther) Text(stringResource(R.string.notify_quiet_different_times), color = MaterialTheme.colorScheme.error)
-            }
+    Prompt(
+        title = title,
+        action = stringResource(R.string.action_save),
+        enabled = state.isInputValid && !matchesOther,
+        onCancel = onDismiss,
+        onConfirm = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            onSave(time)
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onSave(time)
-                },
-                enabled = state.isInputValid && !matchesOther,
-            ) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+    ) {
+        TimeInput(state = state, modifier = Modifier.align(Alignment.CenterHorizontally))
+        if (matchesOther) Text(stringResource(R.string.notify_quiet_different_times), color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable
@@ -300,6 +390,7 @@ private fun NotificationSwitchRow(
     position: RowPosition,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     onChange: (Boolean) -> Unit,
 ) {
     GroupRow(
@@ -310,6 +401,7 @@ private fun NotificationSwitchRow(
         leading = icon?.let { { RowIcon(it) } },
         trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         indicator = RowIndicator.None,
+        containerColor = containerColor,
         modifier = Modifier
             .dimmed(enabled)
             .semantics(mergeDescendants = true) {
@@ -321,9 +413,10 @@ private fun NotificationSwitchRow(
 
 /** Draws a row at reduced alpha while [enabled] is false, and has TalkBack read it as disabled. */
 @Composable
-private fun Modifier.dimmed(enabled: Boolean): Modifier {
+private fun Modifier.dimmed(enabled: Boolean, disable: Boolean = true): Modifier {
     val alpha by animateFloatAsState(if (enabled) 1f else DISABLED_ALPHA, MaterialTheme.motionScheme.defaultEffectsSpec())
     // A row that is not clickable is not merged by itself, so the disabled flag needs a node that holds its text.
+    if (!disable) return alpha(alpha)
     return alpha(alpha).semantics(mergeDescendants = !enabled) { if (!enabled) disabled() }
 }
 

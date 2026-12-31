@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.TextAutoSize
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.calendar.PageMessage
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.components.GradeText
 import io.github.expressivevulcan.ui.components.GroupRow
 import io.github.expressivevulcan.ui.components.rowPosition
@@ -30,13 +32,14 @@ import io.github.expressivevulcan.ui.components.rowPosition
 private val GradeColumn = 92.dp
 
 @Composable
-fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Modifier = Modifier) {
+fun TermResults(results: List<TermResult>, padding: PaddingValues, modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState()) {
     Arrival(results.isEmpty(), kind = { it }) { empty ->
         if (empty) {
             PageMessage(stringResource(R.string.grades_empty), padding, modifier, icon = R.drawable.ic_star)
             return@Arrival
         }
         LazyColumn(
+            state = state,
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = modifier.fillMaxSize(),

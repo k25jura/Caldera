@@ -2,15 +2,18 @@ package io.github.expressivevulcan.ui.calendar
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import io.github.expressivevulcan.ui.components.EmptyState
-import io.github.expressivevulcan.R
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -30,17 +33,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.ui.components.EmptyState
+import io.github.expressivevulcan.ui.components.SectionLabel
+import io.github.expressivevulcan.ui.components.firstPaneWidth
+import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.theme.AppSpring
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 
 private const val DAYS_IN_WEEK = 7
 
@@ -71,8 +83,14 @@ fun CalendarPage(
     modifier: Modifier = Modifier,
     pickDays: Boolean = true,
     visibleDay: @Composable (LocalDate) -> Unit = {},
+    /** Where the month starts when it stands beside the days, which a view switch is over. */
+    monthTop: Dp = contentPadding.calculateTopPadding(),
+    /** Wraps the days beside such a month, for a page that has another view to put there. */
+    beside: @Composable (days: @Composable () -> Unit) -> Unit = { it() },
     page: @Composable (date: LocalDate, padding: PaddingValues) -> Unit,
 ) {
+    val split = firstPaneWidth()
+    calendar.pinned = split != null
     val unit = if (paging == CalendarPaging.Day) ChronoUnit.DAYS else ChronoUnit.WEEKS
     val first = if (paging == CalendarPaging.Day) range.start else weekOf(range.start).first()
     val pageCount = unit.between(first, range.endInclusive).toInt() + 1
@@ -306,30 +324,63 @@ fun CalendarPage(
         )
     }
 
-    MorphingCalendar(
+    // The day the pager is at, part ways between two while it moves, for the circle to go along with it. A jump has
+    // no such day, as it skips the pages between, and neither does a drag of the week.
+    val dayPosition: () -> Double? = remember(pager, first) {
+        {
+            if (paging == CalendarPaging.Day && jumps == 0 && holds == 0 && weekDrag == null && standIns.isEmpty()) {
+                first.toEpochDay() + position().toDouble()
+            } else {
+                null
+            }
+        }
+    }
+
+    val month: @Composable (Modifier) -> Unit = { place -> MorphingCalendar(
         state = calendar,
         marks = marks,
         range = range,
         today = today,
         onMonthShown = onMonthShown,
-        modifier = Modifier.padding(top = top),
+        modifier = place,
         pickDays = pickDays,
         weekOffset = weekOffset,
         weekCarried = weekCarried,
         pageDrag = pageDrag,
+        dayPosition = dayPosition,
+    ) }
+    val start = contentPadding.calculateStartPadding(direction)
+    val rows = PaddingValues(
+        start = start,
+        end = contentPadding.calculateEndPadding(direction),
+        top = 6.dp,
+        bottom = contentPadding.calculateBottomPadding(),
     )
-    HorizontalPager(
-        state = pager,
-        modifier = modifier.fillMaxSize().padding(top = top + CalendarClosedHeight).clipToBounds(),
-    ) { index ->
-        page(
-            standIns[index] ?: dateOf(index),
-            PaddingValues(
-                start = contentPadding.calculateStartPadding(direction),
-                end = contentPadding.calculateEndPadding(direction),
-                top = 6.dp,
-                bottom = contentPadding.calculateBottomPadding(),
-            ),
-        )
+    if (split == null) {
+        month(Modifier.padding(top = top))
+        HorizontalPager(
+            state = pager,
+            modifier = modifier.fillMaxSize().padding(top = top + CalendarClosedHeight).clipToBounds(),
+        ) { index -> page(standIns[index] ?: dateOf(index), rows) }
+        return
+    }
+    val locale = rememberLocale()
+    Row(modifier.fillMaxSize()) {
+        month(Modifier.width(split).padding(start = start, top = monthTop))
+        Box(Modifier.weight(1f).fillMaxHeight().padding(top = top).clipToBounds()) {
+            beside {
+                HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
+                    val date = dateOf(index)
+                    // A week's page heads each of its days itself.
+                    if (paging == CalendarPaging.Week) page(date, rows) else Column(Modifier.fillMaxSize()) {
+                        SectionLabel(
+                            weekdayDayMonth(date, locale).replaceFirstChar { it.titlecase(locale) },
+                            Modifier.padding(start = start).semantics { heading() },
+                        )
+                        Box(Modifier.weight(1f)) { page(date, rows) }
+                    }
+                }
+            }
+        }
     }
 }

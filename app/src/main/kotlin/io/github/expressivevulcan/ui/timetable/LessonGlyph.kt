@@ -17,6 +17,7 @@ import io.github.expressivevulcan.ui.components.RowNumber
 fun LessonGlyph(lesson: LessonEntity, tint: LessonTint, modifier: Modifier = Modifier) {
     val tone = when {
         lesson.isStruckOut -> GlyphTone.Error
+        tint == LessonTint.Current -> GlyphTone.OnAccent
         tint == LessonTint.Changed -> GlyphTone.Change
         else -> GlyphTone.Primary
     }

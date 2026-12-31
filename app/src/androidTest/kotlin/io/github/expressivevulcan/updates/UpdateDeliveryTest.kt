@@ -44,7 +44,7 @@ class UpdateDeliveryTest {
 
     @Test
     fun interruptedDownloadCanBeRetriedAndInvalidApkIsRejected() = runBlocking {
-        val source = FixtureSource(AppRelease("1.0.3", "QA", "", 4, null)) { _, file ->
+        val source = FixtureSource(AppRelease("1.1.1", "QA", "", 4, null)) { _, file ->
             file.writeText("fake")
             throw IOException("network disconnected")
         }
@@ -67,7 +67,7 @@ class UpdateDeliveryTest {
         check(context.packageName.endsWith(".qa"))
         val candidate = File(context.filesDir, "update-fixture.apk")
         check(candidate.isFile)
-        val release = AppRelease("1.0.3", "QA upgrade", "", candidate.length(), null)
+        val release = AppRelease("1.1.1", "QA upgrade", "", candidate.length(), null)
         val source = FixtureSource(release) { _, file -> candidate.copyTo(file, overwrite = true) }
         val stageForUi = arguments.getString("stageForUi") == "true"
         val updates = AppUpdates(context, source, if (stageForUi) "app_updates" else "update-fixture")

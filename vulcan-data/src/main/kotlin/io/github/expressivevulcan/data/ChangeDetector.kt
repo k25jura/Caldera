@@ -5,20 +5,23 @@ import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.NotifiedEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
+import io.github.expressivevulcan.data.db.Shelf
 import io.github.expressivevulcan.data.db.SyncDomain
 import io.github.expressivevulcan.data.db.VulcanDatabase
 import io.github.expressivevulcan.data.db.isAbsence
-import kotlinx.coroutines.flow.first
-import org.json.JSONArray
+import io.github.expressivevulcan.data.db.title
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 
 // Append categories to preserve the notification IDs of already posted alerts.
-enum class ChangeKind { Grades, Tests, Absences, Timetable, Behaviour, LuckyNumber, SchoolInfo }
+enum class ChangeKind { Grades, Tests, Absences, Timetable, Behaviour, LuckyNumber, SchoolInfo, Mail, Homework, Meetings, Announcements }
 
 enum class ChangeRevision { Edited, Withdrawn }
 
-internal val ChangeKind.domain: SyncDomain
+/** Null for a kind that lives in the journal, see [shelf]. */
+internal val ChangeKind.domain: SyncDomain?
     get() = when (this) {
         ChangeKind.Grades -> SyncDomain.Grades
         ChangeKind.Tests -> SyncDomain.Exams
@@ -27,6 +30,16 @@ internal val ChangeKind.domain: SyncDomain
         ChangeKind.Behaviour -> SyncDomain.Behaviour
         ChangeKind.LuckyNumber -> SyncDomain.LuckyNumber
         ChangeKind.SchoolInfo -> SyncDomain.SchoolInfo
+        ChangeKind.Mail, ChangeKind.Homework, ChangeKind.Meetings, ChangeKind.Announcements -> null
+    }
+
+internal val ChangeKind.shelf: Shelf?
+    get() = when (this) {
+        ChangeKind.Mail -> Shelf.Inbox
+        ChangeKind.Homework -> Shelf.Homework
+        ChangeKind.Meetings -> Shelf.Meetings
+        ChangeKind.Announcements -> Shelf.Announcements
+        else -> null
     }
 
 /**
@@ -75,6 +88,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private val schoolInfoDao = database.schoolInfoDao()
     private val syncStatusDao = database.syncStatusDao()
     private val notifiedDao = database.notifiedDao()
+    private val journalDao = database.journalDao()
 
     /** A row that a kind watches. A [quiet] one is stored without being reported. */
     private class Row(
@@ -101,9 +115,10 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
 
     private suspend fun detect(kind: ChangeKind): Changes? {
         // After a failure the rows are older than the sync, and the next good one will judge them.
-        val status = syncStatusDao.get(kind.domain)
-        val syncedAt = status?.lastSuccessAt ?: return null
-        if (status.failure != null) return null
+        val status = kind.domain?.let { syncStatusDao.get(it) ?: return null }
+        if (status != null && (status.lastSuccessAt == null || status.failure != null)) return null
+        // A shelf keeps its rows through a failure, so it only has to have been filled once.
+        if (kind.shelf?.let { journalDao.flagged(loadedFlag(it)) } == false) return null
         val known = notifiedDao.records(kind.name).associateBy { it.key }
         val today = LocalDate.now(clock)
         val current = rows(kind, today)
@@ -127,6 +142,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
             }
         }
         val withdrawals = if (kind == ChangeKind.Timetable) {
+            val syncedAt = checkNotNull(status?.lastSuccessAt)
             val window = timetableWindow(syncedAt.atZone(clock.zone).toLocalDate())
             timetableWithdrawals(known.values, current, maxOf(today, window.start)..window.endInclusive)
         } else emptyList()
@@ -154,6 +170,29 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
             ChangeKind.SchoolInfo -> schoolInfoDao.observeAll().first().map {
                 Row(it.id.toString(), ChangeItem(it.topic, date = it.date, detail = it.content.ifBlank { null }))
             }
+            ChangeKind.Mail -> mail()
+            ChangeKind.Homework -> bulletins(Shelf.Homework).map {
+                val subject = it.homework?.subject?.ifBlank { null }
+                val task = it.body.ifBlank { it.title }.takeIf { text -> text.isNotBlank() && text != subject }
+                Row(it.id, ChangeItem(subject ?: it.title, date = it.date, detail = task), quiet = it.date?.isBefore(today) == true)
+            }
+            ChangeKind.Meetings -> bulletins(Shelf.Meetings).map {
+                Row(it.id, ChangeItem(it.title, date = it.date, detail = it.detail.ifBlank { null }), quiet = it.date?.isBefore(today) == true)
+            }
+            ChangeKind.Announcements -> bulletins(Shelf.Announcements).map {
+                Row(it.id, ChangeItem(it.title, date = it.date, detail = it.body.ifBlank { null }?.takeIf { text -> text != it.title }))
+            }
+        }
+    }
+
+    private suspend fun bulletins(shelf: Shelf) = journalDao.observe(shelf).first()
+
+    // Mail read here or in the school's own app before the check is no news.
+    private suspend fun mail(): List<Row> {
+        val flags = journalDao.flags().first().toSet()
+        return bulletins(Shelf.Inbox).map {
+            val read = !it.unread || "read:${it.id}" in flags
+            Row(it.id, ChangeItem(it.people.firstOrNull()?.person()?.name, detail = it.title.ifBlank { null }), quiet = read || it.withdrawn)
         }
     }
 
@@ -222,7 +261,7 @@ internal class ChangeDetector(private val database: VulcanDatabase, private val 
     private suspend fun absences(term: PeriodEntity?, today: LocalDate): List<Row> {
         val start = attendanceStart(term, today)
         return attendanceDao.all().filter { it.status.isAbsence }.map {
-            val item = ChangeItem(it.subjectName, date = it.date, position = it.position, detail = it.presenceName)
+            val item = ChangeItem(it.title, date = it.date, position = it.position, detail = it.presenceName)
             Row("${it.id}|${it.date}", item, quiet = it.date < start)
         }
     }

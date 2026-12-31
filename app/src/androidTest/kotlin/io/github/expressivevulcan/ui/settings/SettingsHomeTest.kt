@@ -79,11 +79,15 @@ class SettingsHomeTest {
     }
 
     @Test
-    fun homeListsFourCategories() {
+    fun homeHoldsTheSettingsThatWouldBeAloneOnAPage() {
         assertRow(R.string.settings_appearance, text(R.string.settings_appearance_summary))
         compose.onNodeWithText(text(R.string.settings_notifications)).assertExists()
-        assertRow(R.string.settings_sync_data, text(R.string.settings_sync_summary))
         compose.onNodeWithText(text(R.string.settings_language)).assertExists()
+
+        val before = runBlocking { container.settings.settings.first().syncOnOpen }
+        compose.onNodeWithText(text(R.string.settings_sync_open)).performClick()
+        compose.waitUntil(WAIT_MILLIS) { runBlocking { container.settings.settings.first().syncOnOpen != before } }
+        assertTitle(R.string.settings_title)
     }
 
     @Test
@@ -97,7 +101,7 @@ class SettingsHomeTest {
         waitForNotificationsSubtitle(shown)
     }
 
-    /** The Sync row also says "Off", so the subtitle is looked up on the Notifications row alone. */
+    /** Looked up on the Notifications row alone. */
     private fun waitForNotificationsSubtitle(subtitle: Int) {
         val row: SemanticsMatcher = hasText(text(R.string.settings_notifications)) and hasText(text(subtitle))
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
@@ -108,8 +112,6 @@ class SettingsHomeTest {
         listOf(
             R.string.settings_appearance,
             R.string.settings_notifications,
-            R.string.settings_sync_data,
-            R.string.settings_language,
         ).forEach { title ->
             compose.onNodeWithText(text(title)).performClick()
             assertTitle(title)
@@ -145,12 +147,12 @@ class SettingsHomeTest {
 
     @Test
     fun subPageSurvivesRecreation() {
-        compose.onNodeWithText(text(R.string.settings_sync_data)).performClick()
-        assertTitle(R.string.settings_sync_data)
+        compose.onNodeWithText(text(R.string.settings_notifications)).performClick()
+        assertTitle(R.string.settings_notifications)
 
         compose.activityRule.scenario.recreate()
 
-        assertTitle(R.string.settings_sync_data)
+        assertTitle(R.string.settings_notifications)
     }
 
     private fun setNotifications(on: Boolean) {

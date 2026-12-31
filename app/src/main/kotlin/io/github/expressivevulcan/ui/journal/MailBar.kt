@@ -1,20 +1,19 @@
 package io.github.expressivevulcan.ui.journal
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.ui.layout.onSizeChanged
-import io.github.expressivevulcan.data.db.Shelf
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -22,7 +21,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.Shelf
 import io.github.expressivevulcan.ui.components.*
+import io.github.expressivevulcan.ui.components.pageSides
+import io.github.expressivevulcan.ui.theme.AppSpring
 
 @Composable
 internal fun MailBar(
@@ -39,17 +41,17 @@ internal fun MailBar(
     counts: Map<Shelf, Int>,
 ) {
     val haze = LocalPageOverlay.current.hazeState
-    val motion = MaterialTheme.motionScheme
-    val searchProgress by animateFloatAsState(if (searching) 1f else 0f, motion.defaultSpatialSpec())
-    val menuProgress by animateFloatAsState(if (expanded) 1f else 0f, motion.defaultSpatialSpec())
+    val searchProgress by animateFloatAsState(if (searching) 1f else 0f, AppSpring.indicator())
+    val menuProgress by animateFloatAsState(if (expanded) 1f else 0f, AppSpring.indicator())
     val density = LocalDensity.current
     var folderWidth by remember { mutableStateOf(116.dp) }
     val drag = remember { MenuDrag() }
     // Both side controls keep their natural size while the field travels over them.
-    val progress = searchProgress.coerceIn(0f, 1f)
-    val menu = menuProgress.coerceIn(0f, 1f)
+    val progress = searchProgress.coerceAtMost(1f)
+    val menu = menuProgress
+    val shown = (1f - menu).coerceIn(0f, 1f)
     Box(
-        Modifier.fillMaxWidth().padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp)
+        Modifier.fillMaxWidth().padding(pageSides(bottom = 12.dp))
             .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -57,7 +59,7 @@ internal fun MailBar(
             GlassSurface(haze, CircleShape, Modifier
                 .onSizeChanged { folderWidth = with(density) { it.width.toDp() } }
                 .graphicsLayer {
-                    alpha = (1 - 2 * progress).coerceAtLeast(0f) * (1 - menu)
+                    alpha = (1 - 2 * progress).coerceIn(0f, 1f) * shown
                     translationX = -size.width * progress * .3f
                 }) {
                 val description = stringResource(R.string.journal_folders)
@@ -79,7 +81,7 @@ internal fun MailBar(
             }
             GlassActionButton(onCompose, Modifier.align(Alignment.CenterEnd).size(56.dp)
                 .graphicsLayer {
-                    alpha = (1 - 2 * progress).coerceAtLeast(0f) * (1 - menu)
+                    alpha = (1 - 2 * progress).coerceIn(0f, 1f) * shown
                     translationX = size.width * progress * .32f
                     translationY = size.height * menu * .45f
                 }, padding = PaddingValues(0.dp)) {
@@ -89,7 +91,7 @@ internal fun MailBar(
         GlassSearchField(
             query, onQuery, stringResource(R.string.journal_search),
             Modifier.padding(start = (folderWidth + 8.dp) * (1f - progress), end = 66.dp * (1f - progress))
-                .graphicsLayer { alpha = 1 - menu; translationY = size.height * menu * .5f },
+                .graphicsLayer { alpha = shown; translationY = size.height * menu * .5f },
             fieldModifier = Modifier.testTag("mail_search").onFocusChanged { if (it.hasFocus) onSearch() },
             onClose = if (searching) onClose else null,
         )

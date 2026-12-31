@@ -36,6 +36,8 @@ internal fun MailScreen(
     onCompose: (JournalEntry?) -> Unit,
     onRead: (JournalEntry) -> Unit,
     onBack: () -> Unit,
+    /** The message open beside the list. */
+    open: String? = null,
 ) {
     var folder by rememberSaveable { mutableStateOf(Mailbox.Inbox) }
     val shelf = folder.shelf
@@ -211,7 +213,7 @@ internal fun MailScreen(
                     val picked = row.id in ids
                     MailRow(
                         row, rowPosition(index, rows.size), row.isUnread(flags), row.starred(flags),
-                        picked, selecting, modifier = Modifier.animateItem(),
+                        picked, selecting, modifier = Modifier.animateItem(), open = row.id == open,
                         onToggle = { toggle(row.id) },
                         onOpen = {
                             focus.clearFocus()

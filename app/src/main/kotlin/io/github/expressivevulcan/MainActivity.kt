@@ -47,6 +47,12 @@ class MainActivity : AppCompatActivity() {
         container.applicationScope.launch { container.updates.check() }
     }
 
+    // Leaving for the home screen, where the widget may still have the language or the hour from before.
+    override fun onStop() {
+        super.onStop()
+        container.applicationScope.launch { container.widgets.refresh() }
+    }
+
     // Removing the splash re-applies the XML theme's bar icons, so the theme sets them again after.
     private var splashRemoved by mutableStateOf(false)
 

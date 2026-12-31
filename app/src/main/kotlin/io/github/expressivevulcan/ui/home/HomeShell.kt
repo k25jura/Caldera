@@ -4,23 +4,33 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +52,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -54,28 +63,35 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
-import androidx.compose.foundation.gestures.Orientation
-import io.github.expressivevulcan.ui.components.swipeStep
 import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.attendance.AttendanceScreen
 import io.github.expressivevulcan.ui.components.AvatarButton
+import io.github.expressivevulcan.ui.components.ControlsFade
 import io.github.expressivevulcan.ui.components.FloatingNavPill
-import io.github.expressivevulcan.ui.components.RefreshablePage
 import io.github.expressivevulcan.ui.components.GlassCircleButton
 import io.github.expressivevulcan.ui.components.GlassMenu
 import io.github.expressivevulcan.ui.components.GlassMenuItem
-import io.github.expressivevulcan.ui.components.MenuDrag
-import io.github.expressivevulcan.ui.components.menuTrigger
-import io.github.expressivevulcan.ui.components.PillMenu
 import io.github.expressivevulcan.ui.components.GlassSurface
-import io.github.expressivevulcan.ui.components.LocalTabAlpha
-import io.github.expressivevulcan.ui.components.LocalTabRise
+import io.github.expressivevulcan.ui.components.LocalFreshRound
+import io.github.expressivevulcan.ui.components.LocalPane
+import io.github.expressivevulcan.ui.components.LocalTabShift
+import io.github.expressivevulcan.ui.components.MenuDrag
 import io.github.expressivevulcan.ui.components.MoreNavButton
 import io.github.expressivevulcan.ui.components.NavPillItem
+import io.github.expressivevulcan.ui.components.NavRail
 import io.github.expressivevulcan.ui.components.PageScaffold
+import io.github.expressivevulcan.ui.components.Pane
+import io.github.expressivevulcan.ui.components.PillMenu
+import io.github.expressivevulcan.ui.components.RefreshablePage
 import io.github.expressivevulcan.ui.components.ScreenMargin
+import io.github.expressivevulcan.ui.components.isWide
+import io.github.expressivevulcan.ui.components.menuTrigger
+import io.github.expressivevulcan.ui.components.navRailWidth
 import io.github.expressivevulcan.ui.components.pageContentPadding
 import io.github.expressivevulcan.ui.components.pageHeaderFade
+import io.github.expressivevulcan.ui.components.railHasLabels
+import io.github.expressivevulcan.ui.components.swipeStep
+import io.github.expressivevulcan.ui.components.windowPane
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.weekdayDayMonth
 import io.github.expressivevulcan.ui.grades.GradesScreen
@@ -100,7 +116,15 @@ enum class HomeTab(
 }
 
 private val BannerHeight = 40.dp
-private val TabRise = 18.dp
+private val RailMargin = 8.dp
+/** Without bars over the page, its edges only have to clear the system's. */
+private val WideFade = 10.dp
+/** The banner sits in the middle of the second pane, which is about this much of the page. */
+private const val BANNER_SHARE = 0.5f
+
+private class TabHeading {
+    var direction = 1f
+}
 
 @Composable
 fun HomeShell(
@@ -124,6 +148,25 @@ fun HomeShell(
     markAllReadInToolbar: Boolean = false,
     reviewVisibleItems: Boolean = true,
 ) {
+    // The database takes a moment to hear that something was seen, and a badge must not wait for it.
+    var seen by remember { mutableStateOf(DiaryUpdates()) }
+    var freshRound by remember { mutableIntStateOf(0) }
+    val updates = remember(state.updates, seen) { state.updates - seen }
+    val send = onEvent
+    val onEvent: (HomeEvent) -> Unit = remember(send) {
+        { event ->
+            when (event) {
+                is HomeEvent.MarkGradesRead -> seen += DiaryUpdates(grades = event.ids.toSet())
+                is HomeEvent.MarkUpdatesRead -> seen += DiaryUpdates(tests = event.keys.toSet())
+                is HomeEvent.MarkAllRead -> {
+                    seen += event.updates
+                    freshRound++
+                }
+                else -> Unit
+            }
+            send(event)
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(HomeTab.Today) }
     val haptics = LocalHapticFeedback.current
     val selectTab: (HomeTab) -> Unit = { selected ->
@@ -158,12 +201,29 @@ fun HomeShell(
     val onToday = tab == HomeTab.Today
     val title = if (onToday) weekdayDayMonth(state.today.date, locale).replaceFirstChar { it.titlecase(locale) } else stringResource(tab.title)
     val subtitle = state.today.holiday.takeIf { onToday }
+    val wide = isWide()
+    val window = windowPane()
+    val railSpace = window.start + RailMargin + navRailWidth()
+    val toolbarMarksRead = markAllReadInToolbar && updates.any
+    val onToolbarAction = {
+        if (toolbarMarksRead) onEvent(HomeEvent.MarkAllRead(updates)) else onEvent(HomeEvent.Refresh)
+    }
+    val onSwipeAccount: (Int) -> Unit = { step ->
+        val accounts = state.shell.accounts
+        val current = accounts.indexOfFirst { it.id == state.shell.activeAccountId }
+        if (current >= 0 && accounts.size > 1) {
+            onEvent(HomeEvent.SwitchAccount(accounts[(current + step + accounts.size) % accounts.size].id))
+        }
+    }
+    var moreAnchor by remember { mutableStateOf(Rect.Zero) }
+    val moreUnread = mailUnread + updates.tests.size + updates.schoolInfo.size
 
     PageScaffold(
         hazeState = hazeState,
         modifier = modifier,
+        fade = if (wide) WideFade else ControlsFade,
         chrome = {
-            HomeTopBar(
+            if (!wide) HomeTopBar(
                 title = title,
                 subtitle = subtitle,
                 shell = state.shell,
@@ -175,21 +235,57 @@ fun HomeShell(
                     switcherAnchor = bounds
                     switcherOpen = true
                 },
-                markAllReadInToolbar = markAllReadInToolbar,
-                onToolbarAction = {
-                    if (markAllReadInToolbar) onEvent(HomeEvent.MarkAllRead(state.updates))
-                    else onEvent(HomeEvent.Refresh)
-                },
-                onSwipeAccount = { step ->
-                    val accounts = state.shell.accounts
-                    val current = accounts.indexOfFirst { it.id == state.shell.activeAccountId }
-                    if (current >= 0 && accounts.size > 1) {
-                        onEvent(HomeEvent.SwitchAccount(accounts[(current + step + accounts.size) % accounts.size].id))
-                    }
-                },
+                markAllReadInToolbar = toolbarMarksRead,
+                onToolbarAction = onToolbarAction,
+                onSwipeAccount = onSwipeAccount,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
-            Row(
+            if (wide) {
+                NavRail(
+                    items = pillTabs.map { it.navItem(updates) },
+                    selectedIndex = pillTabs.indexOf(tab).takeIf { it >= 0 },
+                    onSelect = { selectTab(pillTabs[it]) },
+                    more = tab.takeIf { it.isExtra }?.navItem(updates),
+                    moreLabel = stringResource(R.string.action_more_pages),
+                    moreUnread = moreUnread,
+                    onMore = { moreAnchor = it; moreOpen = true },
+                    onHoldMore = { moreAnchor = it; moreDrag.start(); moreOpen = true },
+                    moreModifier = Modifier.menuTrigger(moreDrag),
+                    actionIcon = if (toolbarMarksRead) R.drawable.ic_done_all else R.drawable.ic_refresh,
+                    actionLabel = stringResource(if (toolbarMarksRead) R.string.today_mark_all_read else R.string.action_refresh),
+                    onAction = onToolbarAction,
+                    hazeState = hazeState,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical))
+                        .padding(start = window.start + RailMargin, top = RailMargin, bottom = RailMargin),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HomeAvatar(state.shell, accountDrag, onOpenAccount, onSwipeAccount) { bounds ->
+                            switcherAnchor = bounds
+                            switcherOpen = true
+                        }
+                        if (railHasLabels()) Text(
+                            state.shell.pupilName,
+                            Modifier.weight(1f).clearAndSetSemantics {},
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                // Over the second pane, whose list scrolls clear of it.
+                banner?.let {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                            .padding(end = window.end + ScreenMargin, bottom = RailMargin)
+                            .fillMaxWidth(BANNER_SHARE),
+                    ) { Banner(it, hazeState) }
+                }
+            } else Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
@@ -198,24 +294,20 @@ fun HomeShell(
                     .padding(horizontal = ScreenMargin, vertical = 12.dp),
             ) {
                 FloatingNavPill(
-                    items = pillTabs.map { it.navItem(state) },
+                    items = pillTabs.map { it.navItem(updates) },
                     selectedIndex = pillTabs.indexOf(tab).takeIf { it >= 0 },
                     onSelect = { selectTab(pillTabs[it]) },
                     hazeState = hazeState,
-                    modifier = Modifier.weight(1f).testTag("tab_bar").swipeStep(Orientation.Horizontal) {
-                        val current = pillTabs.indexOf(tab)
-                        val target = if (current != -1) current + it else if (it > 0) 0 else pillTabs.lastIndex
-                        pillTabs.getOrNull(target)?.let(selectTab)
-                    },
+                    modifier = Modifier.weight(1f).testTag("tab_bar"),
                 )
                 MoreNavButton(
-                    selected = tab.takeIf { it.isExtra }?.navItem(state),
+                    selected = tab.takeIf { it.isExtra }?.navItem(updates),
                     contentDescription = stringResource(R.string.action_more_pages),
                     onClick = { moreOpen = true },
                     modifier = Modifier.menuTrigger(moreDrag),
                     onHold = { moreDrag.start(); moreOpen = true },
                     hazeState = hazeState,
-                    unread = mailUnread > 0 || state.updates.tests.isNotEmpty() || state.updates.schoolInfo.isNotEmpty(),
+                    unread = moreUnread,
                 )
             }
             GlassMenu(
@@ -230,53 +322,68 @@ fun HomeShell(
             PillMenu(
                 expanded = moreOpen,
                 drag = moreDrag,
+                fromStart = wide,
+                beside = moreAnchor.takeIf { wide },
                 onDismiss = { moreOpen = false },
                 items = buildList {
                     add(GlassMenuItem(stringResource(R.string.journal_mail), R.drawable.ic_mail,
                         count = mailUnread.takeIf { it > 0 }, onClick = onOpenMail))
                     add(GlassMenuItem(stringResource(R.string.journal_homework), R.drawable.ic_menu_book, onClick = onHomework))
                     extraTabs.forEach { page ->
-                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, unread = page.hasUnread(state), onClick = { selectTab(page) }))
+                        add(GlassMenuItem(stringResource(page.title), page.icon, selected = page == tab, count = page.unread(updates).takeIf { it > 0 }, onClick = { selectTab(page) }))
                     }
                     add(GlassMenuItem(stringResource(R.string.journal_school), R.drawable.ic_school, onClick = onSchool))
                     add(GlassMenuItem(stringResource(R.string.tab_teachers), R.drawable.ic_person, onClick = onOpenTeachers))
                     // With no rows the page would only be empty.
                     if (state.shell.school.hasInfo) {
-                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, unread = state.updates.schoolInfo.isNotEmpty(), onClick = onOpenSchoolInfo))
+                        add(GlassMenuItem(stringResource(R.string.account_school_info), R.drawable.ic_info, count = updates.schoolInfo.size.takeIf { it > 0 }, onClick = onOpenSchoolInfo))
                     }
-                    if (state.updates.keys.isNotEmpty() || state.updates.grades.isNotEmpty()) {
+                    if (updates.any) {
                         add(GlassMenuItem.Divider)
                         add(GlassMenuItem(stringResource(R.string.today_mark_all_read), R.drawable.ic_done_all,
-                            onClick = { onEvent(HomeEvent.MarkAllRead(state.updates)) }))
+                            onClick = { onEvent(HomeEvent.MarkAllRead(updates)) }))
                     }
                 },
             )
         },
     ) {
-        val padding = pageContentPadding(extraTop = if (banner != null) BannerHeight else 0.dp)
+        val bannerRoom = if (banner != null) BannerHeight else 0.dp
+        val padding = if (!wide) pageContentPadding(extraTop = bannerRoom) else PaddingValues(
+            start = ScreenMargin,
+            end = window.end + ScreenMargin,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + RailMargin,
+            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ScreenMargin + bannerRoom,
+        )
+        val pane = if (wide) Pane(window.width - railSpace, end = window.end) else null
         RefreshablePage(state.shell.isSyncing, { onEvent(HomeEvent.Refresh) }) {
-            // The tab and its floating content share one opacity and position, even if another tab
-            // is selected before this one settles.
+            // Which way the tabs move, noted by the spec just before both of them compose with it.
+            val heading = remember { TabHeading() }
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                transitionSpec = {
+                    heading.direction = if (targetState > initialState) 1f else -1f
+                    // Each tab slides itself below, so its floating content can read the same offset.
+                    EnterTransition.None togetherWith ExitTransition.None
+                },
+                modifier = Modifier.padding(start = if (wide) railSpace else 0.dp),
                 label = "tab",
             ) { shown ->
-                val progress = transition.animateFloat(transitionSpec = { AppSpring.tab() }, label = "tab") {
-                    if (it == EnterExitState.Visible) 1f else 0f
+                // Kept from when this tab last set off, so another switch doesn't turn it round half way.
+                val direction = remember(transition.targetState) { heading.direction }
+                val shift = transition.animateFloat(transitionSpec = { AppSpring.tab() }, label = "tab shift") {
+                    when (it) {
+                        EnterExitState.PreEnter -> direction
+                        EnterExitState.Visible -> 0f
+                        EnterExitState.PostExit -> -direction
+                    }
                 }
-                val rise = with(LocalDensity.current) { TabRise.toPx() }
-                val drift = transition.animateFloat(transitionSpec = { AppSpring.tab() }, label = "tab rise") {
-                    if (it == EnterExitState.PreEnter) rise else 0f
-                }
-                val alpha = remember(progress) { { progress.value.coerceIn(0f, 1f) } }
-                val offset = remember(drift) { { drift.value } }
+                val offset = remember(shift) { { shift.value } }
                 // Keeps each tab's scroll position, open subjects and selected day while it is away.
                 tabStates.SaveableStateProvider(shown.name) {
-                    CompositionLocalProvider(LocalTabAlpha provides alpha, LocalTabRise provides offset) {
+                    CompositionLocalProvider(LocalTabShift provides offset, LocalFreshRound provides freshRound, LocalPane provides pane) {
                         Box(Modifier.fillMaxSize().graphicsLayer {
-                            this.alpha = alpha()
-                            translationY = offset()
+                            // Along the tab bar: sideways over the pill, up and down beside the rail.
+                            if (wide) translationY = offset() * size.height else translationX = offset() * size.width
                         }) {
                         when (shown) {
                             HomeTab.Today -> TodayScreen(
@@ -320,16 +427,15 @@ fun HomeShell(
 }
 
 @Composable
-private fun HomeTab.navItem(state: HomeUiState) = NavPillItem(icon, selectedIcon, stringResource(title), hasUnread(state))
+private fun HomeTab.navItem(updates: DiaryUpdates) = NavPillItem(icon, selectedIcon, stringResource(title), unread(updates))
 
-private fun HomeTab.hasUnread(state: HomeUiState) = when (this) {
-    HomeTab.Today -> state.today.newGrades.isNotEmpty() || state.today.attendance.isNotEmpty() ||
-        state.today.tests.any { it.reviewKey() in state.updates.tests } ||
-        state.today.changes.any { it.reviewKey() in state.updates.timetable }
-    HomeTab.Grades -> state.updates.grades.isNotEmpty() || state.updates.behaviour.isNotEmpty()
-    HomeTab.Attendance -> state.updates.attendance.isNotEmpty()
-    HomeTab.Timetable -> state.updates.timetable.isNotEmpty()
-    HomeTab.Tests -> state.updates.tests.isNotEmpty()
+/** Each new thing is counted once, on the page it belongs to. Today only repeats them, so it has no badge of its own. */
+private fun HomeTab.unread(updates: DiaryUpdates): Int = when (this) {
+    HomeTab.Today -> 0
+    HomeTab.Grades -> updates.grades.size + updates.behaviour.size
+    HomeTab.Attendance -> updates.attendance.size
+    HomeTab.Timetable -> updates.timetable.size
+    HomeTab.Tests -> updates.tests.size
 }
 
 @Composable
@@ -353,20 +459,7 @@ private fun HomeTopBar(
         modifier = modifier.statusBarsPadding().padding(horizontal = ScreenMargin, vertical = 8.dp).fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            var avatarBounds by remember { mutableStateOf(Rect.Zero) }
-            val active = shell.accounts.firstOrNull { it.id == shell.activeAccountId }
-            AvatarButton(
-                initials = shell.initials,
-                picturePath = active?.picturePath,
-                contentDescription = stringResource(R.string.action_open_account),
-                onClick = onOpenAccount,
-                onLongClick = { accountDrag.start(); onOpenSwitcher(avatarBounds) },
-                longClickLabel = stringResource(R.string.action_switch_account),
-                modifier = Modifier.testTag("avatar_button")
-                    .menuTrigger(accountDrag)
-                    .swipeStep(Orientation.Vertical, enabled = shell.accounts.size > 1 && !accountDrag.holding, onStep = onSwipeAccount)
-                    .onGloballyPositioned { avatarBounds = it.boundsInRoot() },
-            )
+            HomeAvatar(shell, accountDrag, onOpenAccount, onSwipeAccount, onOpenSwitcher)
             Box(
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp).heightIn(min = 48.dp),
                 contentAlignment = Alignment.Center,
@@ -408,18 +501,46 @@ private fun HomeTopBar(
                 hazeState = hazeState,
             )
         }
-        banner?.let {
-            GlassSurface(hazeState, CircleShape) {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
-        }
+        banner?.let { Banner(it, hazeState) }
     }
+}
+
+@Composable
+private fun Banner(text: String, hazeState: HazeState) {
+    GlassSurface(hazeState, CircleShape) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/** A tap opens the account, holding it opens the switcher, and a swipe steps through the accounts. */
+@Composable
+private fun HomeAvatar(
+    shell: ShellUiState,
+    drag: MenuDrag,
+    onOpenAccount: () -> Unit,
+    onSwipeAccount: (Int) -> Unit,
+    onOpenSwitcher: (Rect) -> Unit,
+) {
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val active = shell.accounts.firstOrNull { it.id == shell.activeAccountId }
+    AvatarButton(
+        initials = shell.initials,
+        picturePath = active?.picturePath,
+        contentDescription = stringResource(R.string.action_open_account),
+        onClick = onOpenAccount,
+        onLongClick = { drag.start(); onOpenSwitcher(bounds) },
+        longClickLabel = stringResource(R.string.action_switch_account),
+        modifier = Modifier.testTag("avatar_button")
+            .menuTrigger(drag)
+            .swipeStep(Orientation.Vertical, enabled = shell.accounts.size > 1 && !drag.holding, onStep = onSwipeAccount)
+            .onGloballyPositioned { bounds = it.boundsInRoot() },
+    )
 }
 
 /** The accounts and quick links. Sample data can't add an account. */
@@ -457,4 +578,4 @@ private fun switcherItems(
 /** An icon in the 28dp leading box the avatars use, so every switcher row's text starts on one line. */
 @Composable
 private fun SwitcherIcon(@DrawableRes icon: Int) =
-    Icon(painterResource(icon), null, Modifier.size(24.dp), MaterialTheme.colorScheme.primary)
+    Icon(painterResource(icon), null, Modifier.size(24.dp))

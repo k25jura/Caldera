@@ -1,15 +1,15 @@
 package io.github.expressivevulcan.ui.journal
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.ui.platform.testTag
-import io.github.expressivevulcan.ui.components.pageHeaderFade
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -17,18 +17,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.JournalEntry
 import io.github.expressivevulcan.data.db.Shelf
 import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalPageOverlay
+import io.github.expressivevulcan.ui.components.Prompt
+import io.github.expressivevulcan.ui.components.pageHeaderFade
+import io.github.expressivevulcan.ui.theme.AppSpring
+
+private val ActionsOrigin = TransformOrigin(1f, .5f)
 
 @Composable
 internal fun MailAction(icon: Int, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
@@ -55,14 +61,16 @@ internal fun SelectionBar(
     val motion = MaterialTheme.motionScheme
     val selecting = selected.isNotEmpty()
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        AnimatedVisibility(!selecting, enter = fadeIn(motion.defaultEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
+        AnimatedVisibility(!selecting,
+            enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(AppSpring.pop(), .8f),
+            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(AppSpring.popAway(), .8f)) {
             Text(stringResource(R.string.journal_mail), Modifier.pageHeaderFade().testTag("page_title"),
                 style = MaterialTheme.typography.titleLarge)
         }
         GlassSurface(haze, CircleShape, Modifier.align(Alignment.CenterStart)) {
-            Row(Modifier.animateContentSize(motion.defaultSpatialSpec(), Alignment.CenterStart),
+            Row(Modifier.animateContentSize(AppSpring.pop(), Alignment.CenterStart),
                 verticalAlignment = Alignment.CenterVertically) {
-                val turn by animateFloatAsState(if (selecting) 1f else 0f, motion.defaultSpatialSpec())
+                val turn by animateFloatAsState(if (selecting) 1f else 0f, AppSpring.pop())
                 IconButton(onClick = onCancel) {
                     AnimatedContent(selecting,
                         transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()) },
@@ -81,8 +89,9 @@ internal fun SelectionBar(
             AnimatedContent(
                 selected, contentKey = { it.isNotEmpty() }, contentAlignment = Alignment.CenterEnd,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()))
-                        .using(SizeTransform { _, _ -> motion.defaultSpatialSpec() })
+                    ((fadeIn(motion.defaultEffectsSpec()) + scaleIn(AppSpring.pop(), .6f, ActionsOrigin))
+                        togetherWith (fadeOut(motion.fastEffectsSpec()) + scaleOut(AppSpring.popAway(), .6f, ActionsOrigin)))
+                        .using(SizeTransform { _, _ -> AppSpring.pop() })
                 },
             ) { messages ->
                 if (messages.isEmpty()) {
@@ -119,16 +128,15 @@ internal fun SelectionBar(
 @Composable
 internal fun RemoveDialog(messages: List<JournalEntry>, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val drafts = messages.first().shelf == Shelf.Drafts
-    JournalPrompt(
-        icon = R.drawable.ic_delete,
-        title = stringResource(if (drafts) R.string.journal_discard_selected else R.string.journal_trash_confirm),
-        action = if (drafts) R.string.journal_discard_many else R.string.journal_move_trash,
+    Prompt(
+        title = stringResource(when {
+            !drafts -> R.string.journal_trash_confirm
+            messages.size == 1 -> R.string.journal_discard_confirm
+            else -> R.string.journal_discard_selected
+        }),
+        action = stringResource(if (drafts) R.string.journal_discard_many else R.string.journal_delete),
         destructive = true,
         onCancel = onCancel,
         onConfirm = onConfirm,
-    ) {
-        Text(stringResource(R.string.journal_selected, messages.size), style = MaterialTheme.typography.labelLarge)
-        messages.take(5).forEach { Text(it.subject(), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        if (messages.size > 5) Text("…")
-    }
+    )
 }

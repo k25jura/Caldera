@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -113,12 +114,22 @@ class AppNavigationTest {
     }
 
     @Test
-    fun swipingTabBarMovesToTheAdjacentTab() {
-        compose.onNodeWithTag("tab_bar").performTouchInput { swipeLeft() }
-        assertTitle(R.string.tab_grades)
-        compose.onNodeWithTag("tab_bar").performTouchInput { swipeLeft() }
-        assertTitle(R.string.tab_timetable)
+    fun theOpenTabIsDraggedToAnotherAndOpensItOnRelease() {
+        val bar = compose.onNodeWithTag("tab_bar")
+        bar.performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width * .2f, centerY))
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width * .055f, 0f), delayMillis = 16) }
+        }
+        // Still where it was: the page only changes once the finger lifts.
+        assertTitleIsNot(R.string.tab_attendance)
+        bar.performTouchInput { up() }
+        assertTitle(R.string.tab_attendance)
+        bar.performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * .75f, centerY), androidx.compose.ui.geometry.Offset(1f, centerY), 200) }
+        compose.onNodeWithTag("next_lesson").assertExists()
     }
+
+    private fun assertTitleIsNot(title: Int) =
+        compose.onNode(androidx.compose.ui.test.hasTestTag("page_title") and androidx.compose.ui.test.hasText(text(title))).assertDoesNotExist()
 
     @Test
     fun swipesChangeGradesAndAttendanceViews() {
@@ -238,20 +249,14 @@ class AppNavigationTest {
     fun choosingALanguageKeepsTheSettingsPage() {
         openSettings()
         compose.onNodeWithText(text(R.string.settings_language)).performClick()
-        assertTitle(R.string.settings_language)
-        // The page title shares the row's name and is drawn after the content, so the row is found by excluding the title.
-        // The home row can still be in the tree while the page slides in, so wait until only the page's row is left.
-        val row = hasText(text(R.string.settings_language)) and !hasTestTag("page_title")
-        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(row).fetchSemanticsNodes().size == 1 }
-        compose.onNode(row).performClick()
 
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodesWithText(text(R.string.language_pl)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(text(R.string.language_pl)).performClick()
 
-        assertTitle(R.string.settings_language)
         compose.waitUntil(WAIT_MILLIS) {
-            compose.onAllNodesWithText("Język").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("page_title") and hasText("Ustawienia")).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Język").assertExists()
     }
 
     @Test
@@ -479,7 +484,7 @@ class AppNavigationTest {
         compose.onNodeWithText(text(R.string.journal_trash_confirm)).assertExists()
         compose.onNodeWithText(text(R.string.action_cancel)).performClick()
         compose.onNodeWithContentDescription(text(R.string.journal_move_trash)).performClick()
-        compose.onNodeWithText(text(R.string.journal_move_trash)).performClick()
+        compose.onNodeWithTag("prompt_confirm").performClick()
         waitForText(text(R.string.journal_empty_starred))
         compose.onNodeWithTag("mail_folders").performClick()
         compose.onNodeWithTag("folder_Trash").performClick()
@@ -553,7 +558,7 @@ class AppNavigationTest {
         compose.onNodeWithTag("add_recipients").assertIsEnabled().performClick()
         assertTitle(R.string.journal_mail_new)
         compose.onNodeWithText(text(R.string.journal_send)).assertIsEnabled().performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.journal_send_confirm, "Anna Nowak, Maria Lis")).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.journal_send_confirm, "Anna Nowak +1")).assertExists()
         compose.onNodeWithText(text(R.string.action_cancel)).performClick()
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
         assertTitle(R.string.journal_mail)
@@ -569,7 +574,7 @@ class AppNavigationTest {
         assertEquals("<div><b>Friday</b></div>", saved.body)
         assertEquals(2, saved.people.size)
         compose.onNodeWithContentDescription(text(R.string.journal_discard)).performClick()
-        compose.onNodeWithText(text(R.string.journal_discard)).performClick()
+        compose.onNodeWithTag("prompt_confirm").performClick()
         waitForText(text(R.string.journal_empty_drafts))
     }
 

@@ -17,6 +17,18 @@ data class DiaryUpdates(
     val grades: Set<Int> = emptySet(),
 ) {
     val keys get() = tests + timetable + attendance + behaviour + schoolInfo
+    val any get() = grades.isNotEmpty() || keys.isNotEmpty()
+
+    operator fun plus(other: DiaryUpdates) = DiaryUpdates(
+        tests + other.tests, timetable + other.timetable, attendance + other.attendance,
+        behaviour + other.behaviour, schoolInfo + other.schoolInfo, grades + other.grades,
+    )
+
+    /** Without everything in [seen], whichever of its sets a key is in: each key names its own kind. */
+    operator fun minus(seen: DiaryUpdates): DiaryUpdates {
+        val gone = seen.keys
+        return DiaryUpdates(tests - gone, timetable - gone, attendance - gone, behaviour - gone, schoolInfo - gone, grades - seen.grades)
+    }
 }
 
 internal fun AttendanceEntity.reviewKey() = "attendance:$id:$date:${toString().hashCode()}"

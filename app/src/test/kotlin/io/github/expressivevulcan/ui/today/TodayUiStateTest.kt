@@ -2,7 +2,6 @@ package io.github.expressivevulcan.ui.today
 
 import io.github.expressivevulcan.data.db.AttendanceEntity
 import io.github.expressivevulcan.data.db.AttendanceStatus
-import io.github.expressivevulcan.ui.home.reviewKey
 import io.github.expressivevulcan.data.db.DayOffEntity
 import io.github.expressivevulcan.data.db.ExamEntity
 import io.github.expressivevulcan.data.db.GradeEntity
@@ -12,14 +11,15 @@ import io.github.expressivevulcan.ui.TODAY
 import io.github.expressivevulcan.ui.grade
 import io.github.expressivevulcan.ui.lesson
 import io.github.expressivevulcan.ui.presence
+import io.github.expressivevulcan.ui.timetable.isCurrent
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 class TodayUiStateTest {
 
@@ -245,16 +245,34 @@ class TodayUiStateTest {
     }
 
     @Test
-    fun `attendance shows new corrections and drops reviewed or stale entries`() {
-        val reviewed = presence(1, AttendanceStatus.Absent)
+    fun `attendance shows new corrections and drops stale entries`() {
         val stale = presence(2, AttendanceStatus.Late, TODAY.minusDays(1))
         val corrected = presence(3, AttendanceStatus.Absent, TODAY.minusDays(3)).copy(observedChangeOn = TODAY)
         val today = presence(4, AttendanceStatus.Late)
         val state = todayUiState(
-            emptyList(), emptyList(), emptyList(), listOf(stale, corrected, today, reviewed),
-            emptyList(), null, TODAY.atTime(12, 0), emptySet(), reviewedUpdates = setOf(reviewed.reviewKey()),
+            emptyList(), emptyList(), emptyList(), listOf(stale, corrected, today),
+            emptyList(), null, TODAY.atTime(12, 0), emptySet(),
         )
         assertEquals(listOf(4, 3), state.attendanceDays.flatMap { it.items }.map { it.id })
+    }
+
+    @Test
+    fun `a lesson is current from its start until its end and only if it takes place`() {
+        val maths = lesson(1, TODAY).copy(startTime = java.time.LocalTime.of(8, 0), endTime = java.time.LocalTime.of(8, 40))
+        fun LessonEntity.at(hour: Int, minute: Int) = isCurrent(TODAY.atTime(hour, minute))
+
+        assertEquals(listOf(false, true, true, false), listOf(maths.at(7, 59), maths.at(8, 0), maths.at(8, 39), maths.at(8, 40)))
+        assertEquals(false, maths.copy(status = LessonStatus.Cancelled).at(8, 20))
+        assertEquals(false, maths.isCurrent(TODAY.plusDays(1).atTime(8, 20)))
+    }
+
+    @Test
+    fun `a lesson's progress needs both its times`() {
+        val maths = lesson(1, TODAY).copy(startTime = java.time.LocalTime.of(8, 0), endTime = java.time.LocalTime.of(8, 40))
+
+        assertEquals(0.5f, lessonProgress(maths, TODAY.atTime(8, 20))!!, 1e-6f)
+        assertEquals(1f, lessonProgress(maths, TODAY.atTime(9, 0))!!, 0f)
+        assertEquals(null, lessonProgress(maths.copy(endTime = null), TODAY.atTime(8, 20)))
     }
 
     @Test

@@ -1,14 +1,24 @@
 package io.github.expressivevulcan.ui.teachers
 
+import io.github.expressivevulcan.data.MailRole
 import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.data.db.LessonStatus
 import io.github.expressivevulcan.data.db.TeacherEntity
+import io.github.expressivevulcan.data.properName
 import java.text.Normalizer
 import java.util.Locale
 
 /** One teacher as the page shows them. [role] is VULCAN's description, null for a name only lessons give. */
-data class TeacherRow(val name: String, val subjects: List<String>, val role: String?, val addressKey: String? = null)
+data class TeacherRow(
+    val name: String,
+    val subjects: List<String>,
+    val role: String?,
+    val addressKey: String? = null,
+    /** Set in the address book for someone who is not a teacher. */
+    val mailRole: MailRole? = null,
+    val pupil: String? = null,
+)
 
 /** [yours] teach this pupil, [others] are the rest of the school's staff. */
 data class TeacherLists(val yours: List<TeacherRow>, val others: List<TeacherRow>)
@@ -84,7 +94,7 @@ fun nameKey(name: String): String =
 
 /** A teacher before it becomes a row. [subjects] maps the plain form of each subject to its spelling. */
 private data class Listed(val name: String, val role: String?, val surname: String?, val subjects: Map<String, String>) {
-    fun row() = TeacherRow(name, subjects.toSortedMap().values.toList(), role)
+    fun row() = TeacherRow(properName(name), subjects.toSortedMap().values.toList(), role)
 }
 
 private val MARKS = Regex("\\p{Mn}+")

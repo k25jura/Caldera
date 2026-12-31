@@ -11,6 +11,9 @@
     <string name="journal_unstar">Прибрати зірочку</string>
     <string name="journal_starred">Із зірочкою</string>
     <string name="journal_reply">Відповісти</string>
+    <string name="journal_role_pupil">Учень</string>
+    <string name="journal_role_parent">Батьки</string>
+    <string name="journal_role_parent_of">Батьки: %1$s</string>
     <string name="journal_forward">Переслати</string>
     <string name="journal_withdrawn">Повідомлення відкликано</string>
     <string name="journal_recipient">Знайти одержувача</string>
@@ -78,9 +81,10 @@
     <string name="journal_selected">Вибрано %1$d</string>
     <string name="journal_mark_read">Позначити як прочитане</string>
     <string name="journal_move_trash">Перемістити в кошик</string>
-    <string name="journal_trash_confirm">Перемістити вибрані повідомлення в кошик?</string>
-    <string name="journal_discard_selected">Видалити вибрані чернетки?</string>
+    <string name="journal_trash_confirm">Перемістити до кошика?</string>
+    <string name="journal_discard_selected">Видалити ці чернетки?</string>
     <string name="journal_discard_many">Видалити</string>
+    <string name="journal_delete">Видалити</string>
     <string name="journal_trash_error">Не всі повідомлення вдалося перемістити. Оновіть, щоб перевірити їхній стан.</string>
     <string name="journal_action_error">Не вдалося зберегти зміни.</string>
     <string name="journal_unavailable">Це повідомлення вже недоступне</string>

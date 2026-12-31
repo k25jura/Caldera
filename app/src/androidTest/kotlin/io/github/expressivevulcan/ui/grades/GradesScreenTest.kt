@@ -1,5 +1,6 @@
 package io.github.expressivevulcan.ui.grades
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
@@ -8,49 +9,51 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
-import io.github.expressivevulcan.data.db.BehaviourGradeEntity
-import java.time.LocalDate
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.expressivevulcan.data.ThemeMode
-import io.github.expressivevulcan.data.db.GradeEntity
-import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.text.TextLayoutResult
-import java.util.Locale
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.chrisbanes.haze.rememberHazeState
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ThemeMode
+import io.github.expressivevulcan.data.db.BehaviourGradeEntity
+import io.github.expressivevulcan.data.db.GradeEntity
 import io.github.expressivevulcan.data.db.PeriodEntity
 import io.github.expressivevulcan.data.db.TermSummaryEntity
 import io.github.expressivevulcan.ui.components.PageScaffold
 import io.github.expressivevulcan.ui.home.HomeEvent
+import io.github.expressivevulcan.ui.theme.ExpressiveVulcanTheme
+import java.time.LocalDate
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -198,7 +201,7 @@ class GradesScreenTest {
     }
 
     @Test
-    fun expandingMarksItsGradesReadAndClearsDotsWhileOpen() {
+    fun expandingMarksItsGradesReadButKeepsTheirMarksForTheVisit() {
         allGrades = listOf(dated(1, "Fizyka"), dated(2, "Fizyka"))
         show(withRead(emptySet()))
         val dots = compose.onAllNodesWithTag(UNREAD_GRADE_TAG, useUnmergedTree = true)
@@ -209,14 +212,12 @@ class GradesScreenTest {
         val marked = events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() }
         assertEquals(listOf(setOf(1, 2)), marked)
         assertEquals(emptySet<Int>(), current.subjects.single().unread)
-        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
-
-        compose.onNodeWithText("Fizyka").performClick()
-        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
+        // Read, so no badge, but still showing which ones were new until the page is left.
+        assertTrue(dots.fetchSemanticsNodes().size >= 2)
     }
 
     @Test
-    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndClearTheirDots() {
+    fun gradesArrivingWhileASubjectStaysOpenAreMarkedReadAndShownAsNew() {
         allGrades = listOf(dated(1, "Fizyka"))
         show(withRead(emptySet()), open = "Fizyka")
         compose.waitForIdle()
@@ -230,7 +231,7 @@ class GradesScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf(setOf(1), setOf(3, 4)), events.filterIsInstance<HomeEvent.MarkGradesRead>().map { it.ids.toSet() })
-        compose.waitUntil(WAIT_MILLIS) { dots.fetchSemanticsNodes().isEmpty() }
+        assertTrue(dots.fetchSemanticsNodes().size >= 2)
     }
 
     @Test
@@ -321,8 +322,7 @@ class GradesScreenTest {
     }
 
     /**
-     * Bounds in root are cut to the clip of every scrolling container above them, so a row half under the
-     * list's top edge reports that edge as its top. Checked at rest and after a scroll that puts a row
+     * Checked at rest and after a scroll that puts a row
      * part-way under it, because the scroll is when rows used to run right up to the switch.
      */
     @Test
@@ -349,8 +349,15 @@ class GradesScreenTest {
         val offset = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         assertTrue("The list did not scroll", offset > 0f)
 
-        val scrolled = gapUnderSwitch()
-        assertTrue("Scrolled, the first row is $scrolled dp under the switch", scrolled >= TITLE_GAP.value - ROUNDING)
+        // Rows stay laid out under the folded header and are only drawn from its edge down, so look at the pixels.
+        val switch = compose.onNodeWithTag("view_switch").getBoundsInRoot()
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        with(compose.density) {
+            val x = image.width / 2
+            val strip = (switch.bottom.roundToPx() + 2 until (switch.bottom + TITLE_GAP).roundToPx() - 2).map { image[x, it] }
+            assertEquals("Something is drawn right under the switch", 1, strip.toSet().size)
+            assertEquals("The gap is not the page's own colour", image[2, switch.bottom.roundToPx() + 4], strip.first())
+        }
     }
 
     @Test

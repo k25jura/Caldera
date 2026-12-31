@@ -44,6 +44,7 @@
     <string name="tab_tests">Tests</string>
     <string name="tab_teachers">Teachers</string>
     <string name="action_more_pages">More pages</string>
+    <string name="nav_more">More</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
@@ -55,6 +56,7 @@
     <string name="calendar_day_off_range">%1$s, %2$s – %3$s</string>
     <string name="calendar_change">Timetable change</string>
     <string name="calendar_test">Test</string>
+    <string name="calendar_new">New</string>
 
     <string name="action_back">Back</string>
     <string name="action_open_account">Account</string>
@@ -62,6 +64,7 @@
     <string name="action_account_page">Account page</string>
     <string name="action_switch_account">Switch account</string>
     <string name="account_role_pupil">Pupil</string>
+    <string name="account_role_parent">Parent</string>
     <string name="account_role_parent_of">Parent of %1$s</string>
     <string name="action_refresh">Refresh</string>
     <string name="action_sign_out">Sign out</string>
@@ -69,14 +72,14 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
 
-    <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_body">Account: %1$s. This deletes the data saved for this account on this phone. If no other account here uses the same login, this device\'s key goes too and you\'ll need a new token to connect again.</string>
+    <string name="sign_out_title">Sign out and delete this account’s data?</string>
 
     <string name="sample_banner">Sample data</string>
     <string name="last_synced">Updated %1$s</string>
     <string name="never_synced">Not updated yet</string>
 
     <string name="failure_network">Offline. Showing saved data.</string>
+    <string name="failure_server_down">School server isn\'t answering. Showing saved data.</string>
     <string name="failure_server_busy">VULCAN is busy. Showing saved data.</string>
     <string name="failure_bad_response">VULCAN sent something unexpected: %1$s</string>
     <string name="failure_not_paired">Device disconnected. Sign out to reconnect.</string>
@@ -113,10 +116,10 @@
     <string name="crop_photo_description">Photo under the crop circle</string>
 
     <string name="settings_title">Settings</string>
+    <string name="pane_pick_message">Choose a message</string>
+    <string name="pane_pick_section">Choose a section</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme, accent, glass</string>
-    <string name="settings_sync_data">Sync and data</string>
-    <string name="settings_sync_summary">Sync on open</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="theme_system">System</string>
@@ -163,6 +166,14 @@
     <string name="notify_behaviour">New behaviour entries</string>
     <string name="notify_lucky_number">Lucky number</string>
     <string name="notify_school_info">New school information</string>
+    <string name="notify_mail">New mail</string>
+    <string name="notify_homework">New homework</string>
+    <string name="notify_meetings">Parent meetings</string>
+    <string name="notify_announcements">New announcements</string>
+    <string name="notify_group_learning">Grades and work</string>
+    <string name="notify_group_day">School day</string>
+    <string name="notify_group_school">Mail and school news</string>
+    <string name="notify_group_count">%1$d of %2$d on</string>
     <string name="notify_grade_edited">Grade updated: %1$s</string>
     <string name="notify_grade_changes">Grade changes</string>
     <string name="notify_timetable_withdrawn">Timetable change withdrawn</string>
@@ -268,7 +279,7 @@
     <string name="grades_percent">(%1$s)</string>
     <string name="grades_proposed">Proposed</string>
     <string name="grades_final">Final</string>
-    <string name="today_current">%1$s, current lesson:</string>
+    <string name="today_now">Now</string>
     <string name="today_next_class">Next class, %1$s</string>
     <string name="today_mark_all_read">Mark all read</string>
     <string name="today_header_today">Today, %1$s</string>
@@ -277,6 +288,9 @@
     <string name="today_no_lessons">%1$s, no lessons</string>
     <string name="today_lucky_number">Lucky number</string>
     <string name="today_lucky_yours">You\'re lucky!</string>
+    <string name="widget_description">Your next lesson, its room and the lucky number</string>
+    <string name="widget_no_account">Open the app to add an account</string>
+    <string name="widget_sample_subject">Mathematics</string>
     <string name="today_chip">%1$s %2$d</string>
     <string name="today_chip_lessons">Lessons</string>
     <string name="today_chip_tests">Tests</string>

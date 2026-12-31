@@ -69,13 +69,24 @@ class MailTest {
 
     @Test
     fun ambiguousTeacherNamesStaySeparateAndCannotBeAutoAddressed() {
-        val directory = listOf(MailAddress("1", "Jan Łukasz", "A"), MailAddress("2", "Jan Łukasz", "B"))
+        val directory = listOf(MailAddress("1", "ŁUKASZ JAN [JŁ] - P - (ZSŁ)", "P"), MailAddress("2", "ŁUKASZ JAN [ŁJ] - P - (ZSŁ)", "P"))
         assertNull(directory.teacher("Lukasz Jan"))
         assertEquals("1", directory.take(1).teacher("Lukasz Jan")?.key)
         val teachers = TeacherLists(listOf(TeacherRow("Łukasz Jan", listOf("IT"), null)), emptyList())
         val picker = recipientLists(teachers, directory)
         assertEquals(listOf("1", "2"), picker.yours.map { it.addressKey })
-        assertEquals(listOf("IT", "B"), picker.yours.last().subjects)
+        assertEquals(listOf("IT", "ŁJ"), picker.yours.last().subjects)
+        assertEquals(listOf("Jan Łukasz", "Jan Łukasz"), picker.yours.map { it.name })
+    }
+
+    @Test
+    fun pupilsAndParentsAreFoundByNameAndKeepTheirRegisterLabel() {
+        val pupil = MailAddress("3", "Nowak Ewa - U - (ZSŁ)", "U")
+        assertEquals(pupil, listOf(pupil).teacher("Ewa Nowak"))
+        val row = recipientLists(null, listOf(pupil)).others.single()
+        assertEquals("Ewa Nowak", row.name)
+        assertTrue(row.subjects.isEmpty())
+        assertEquals("Ewa Nowak", JournalEntry(Shelf.Inbox, "abc", "Hi", people = listOf(pupil)).names())
     }
 
     @Test

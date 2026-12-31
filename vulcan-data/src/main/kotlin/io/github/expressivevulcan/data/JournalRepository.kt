@@ -45,6 +45,8 @@ class JournalRepository internal constructor(
             }
         }
         dao.replace(shelf, rows)
+        val loaded = loadedFlag(shelf)
+        if (!dao.flagged(loaded)) dao.set(JournalFlag(loaded))
     }
 
     suspend fun flag(name: String, enabled: Boolean) = local.withLock {
@@ -150,10 +152,13 @@ class JournalRepository internal constructor(
     }
 }
 
+/** Set by a shelf's first good answer, which is what tells an empty shelf from one that was never fetched. */
+internal fun loadedFlag(shelf: Shelf) = "loaded:${shelf.name}"
+
 internal fun MailAddress.entry() = JournalEntry(Shelf.Contacts, key, name, detail = group.orEmpty(), people = listOf(this))
 
 internal fun RemoteMail.entry(shelf: Shelf) = JournalEntry(
-    shelf, key, subject, if (withdrawn) "" else content, sent?.toLocalDate(), sent?.toLocalTime()?.toString().orEmpty(),
+    shelf, key, subject.trim(), if (withdrawn) "" else content, sent?.toLocalDate(), sent?.toLocalTime()?.toString().orEmpty(),
     people = if (shelf == Shelf.Sent) receivers else listOf(sender),
     thread = thread, attachments = if (withdrawn) emptyList() else attachments,
     unread = shelf == Shelf.Inbox && read.isNullOrBlank() && !withdrawn, withdrawn = withdrawn,

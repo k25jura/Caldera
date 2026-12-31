@@ -12,15 +12,20 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,15 +92,16 @@ internal fun GlassSearchField(
 ) {
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
     GlassSurface(LocalPageOverlay.current.hazeState, CircleShape, modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val closeVisible = maxWidth >= 148.dp && (onClose != null || value.isNotEmpty())
+            val closeVisible = maxWidth >= 148.dp && (onClose != null || focused || value.isNotEmpty())
             val iconOnly = maxWidth < 116.dp && value.isEmpty()
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
-                modifier = fieldModifier.fillMaxWidth().heightIn(min = 56.dp)
+                modifier = fieldModifier.onFocusChanged { focused = it.hasFocus }.fillMaxWidth().heightIn(min = 56.dp)
                     .semantics { if (iconOnly) contentDescription = hint },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.primary),
@@ -119,7 +125,12 @@ internal fun GlassSearchField(
                             input()
                         }
                         if (closeVisible) {
-                            IconButton({ if (onClose != null) onClose() else onChange("") }) {
+                            IconButton({
+                                if (onClose != null) onClose() else {
+                                    if (value.isNotEmpty()) onChange("")
+                                    focus.clearFocus()
+                                }
+                            }) {
                                 Icon(painterResource(R.drawable.ic_close),
                                     stringResource(if (onClose != null) R.string.journal_close_search else R.string.journal_clear_search))
                             }

@@ -20,22 +20,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
-import io.github.expressivevulcan.ui.components.ReviewWhenVisible
-import io.github.expressivevulcan.ui.home.reviewKey
-import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.data.db.LessonEntity
 import io.github.expressivevulcan.ui.calendar.CalendarPage
 import io.github.expressivevulcan.ui.calendar.CalendarPaging
 import io.github.expressivevulcan.ui.calendar.PageMessage
 import io.github.expressivevulcan.ui.calendar.rememberCalendarState
+import io.github.expressivevulcan.ui.components.Arrival
 import io.github.expressivevulcan.ui.components.FloatingViewSwitch
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
 import io.github.expressivevulcan.ui.components.RowGroup
 import io.github.expressivevulcan.ui.components.ViewSwitch
 import io.github.expressivevulcan.ui.components.ViewSwitchContent
+import io.github.expressivevulcan.ui.components.firstPaneWidth
+import io.github.expressivevulcan.ui.components.rememberFresh
 import io.github.expressivevulcan.ui.details.LessonSheet
 import io.github.expressivevulcan.ui.details.OpenLesson
 import io.github.expressivevulcan.ui.details.lessonDetails
+import io.github.expressivevulcan.ui.home.reviewKey
 import java.time.YearMonth
 
 @Composable
@@ -50,6 +53,7 @@ fun TimetableScreen(
     autoReviewDay: Boolean = false,
     onReviewDay: (Set<String>) -> Unit = {},
 ) {
+    val fresh = rememberFresh(unread)
     var view by rememberSaveable { mutableIntStateOf(0) }
     var open by remember { mutableStateOf<OpenLesson?>(null) }
     val direction = LocalLayoutDirection.current
@@ -63,7 +67,7 @@ fun TimetableScreen(
                 options = listOf(stringResource(R.string.timetable_view_lessons), stringResource(R.string.timetable_view_changes)),
                 selected = view,
                 onSelect = { view = it },
-                modifier = Modifier.padding(start = start, end = end, top = top),
+                modifier = Modifier.padding(start = start + (firstPaneWidth() ?: 0.dp), end = end, top = top),
             )
         },
         modifier = modifier.fillMaxSize(),
@@ -82,6 +86,7 @@ fun TimetableScreen(
                 bottom = contentPadding.calculateBottomPadding(),
             ),
             onMonthShown = onMonthShown,
+            monthTop = top,
             visibleDay = { date ->
                 val page = if (view == 0) state.pageFor(date) else state.changesFor(date)
                 val keys = (page as? TimetablePage.Lessons)?.lessons.orEmpty().flatMap { lesson ->
@@ -96,7 +101,7 @@ fun TimetableScreen(
                     state = state,
                     content = if (shown == 0) state.pageFor(date) else state.changesFor(date),
                     padding = pagePadding,
-                    unread = unread,
+                    unread = fresh,
                     onOpen = { lesson, anchor ->
                         val attendance = state.attendanceFor(lesson)
                         open = OpenLesson(lessonDetails(lesson, attendance), anchor)
@@ -134,6 +139,7 @@ private fun DayPage(
                                 onOpen = { anchor -> onOpen(lesson, anchor) },
                                 showCheck = lesson.isComplete(attendance),
                                 unread = lesson.reviewKey() in unread,
+                                isCurrent = lesson.isCurrent(state.now),
                             )
                         }
                     }

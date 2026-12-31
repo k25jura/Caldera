@@ -169,7 +169,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 val yearTermIds = yearTerms.map { it.id }.toSet()
                 val today = todayUiState(
                     rows.lessons, rows.grades, rows.exams, rows.attendance, rows.daysOff,
-                    rows.lucky, now, read, account.pupilNumber, reviewed,
+                    rows.lucky, now, read, account.pupilNumber,
                 )
                 val recent = date.minusDays(6)..date
                 val newTests = rows.exams.filter {
@@ -182,10 +182,11 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                     val changed = it.modifiedAt?.let { time -> time.atZone(container.clock.zone).toLocalDate() } ?: it.date
                     changed?.let { it in recent } == true && it.reviewKey() !in reviewed
                 }
+                val newAttendance = today.attendance.filter { it.reviewKey() !in reviewed }
                 val updates = DiaryUpdates(
                     tests = newTests.map { it.reviewKey() }.toSet(),
                     timetable = newLessons.map { it.reviewKey() }.toSet(),
-                    attendance = today.attendance.map { it.reviewKey() }.toSet(),
+                    attendance = newAttendance.map { it.reviewKey() }.toSet(),
                     behaviour = newBehaviour.map { it.reviewKey() }.toSet(),
                     schoolInfo = newSchoolInfo.map { it.reviewKey() }.toSet(),
                     grades = rows.allGrades.filter { it.periodId in yearTermIds && it.isUnread(read, date) }.map { it.id }.toSet(),
@@ -194,7 +195,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 HomeUiState(
                     shell = shellUiState(account, rows.statuses, isSyncing, hasSchoolInfo = rows.schoolInfo.isNotEmpty()),
                     term = rows.term,
-                    today = today.copy(unreadTests = updates.tests, unreadChanges = updates.timetable),
+                    today = today.copy(unreadTests = updates.tests, unreadChanges = updates.timetable, unreadAttendance = updates.attendance),
                     grades = gradesUiState(
                         grades = term.grades,
                         terms = yearTerms,
@@ -223,7 +224,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                             range = timetable.range,
                             loaded = loads.loaded,
                         ),
-                    ).let { it.copy(marks = it.marks.withUnread(today.attendance.map { row -> row.date }.toSet())) },
+                    ).let { it.copy(marks = it.marks.withUnread(newAttendance.map { row -> row.date }.toSet())) },
                     tests = testsUiState(rows.exams, timetable.marks.withUnread(testDates), timetable.range, date),
                     schoolInfo = rows.schoolInfo,
                     updates = updates,
@@ -233,8 +234,8 @@ class HomeViewModel(private val container: AppContainer, private val repository:
 
     /**
      * Every lesson and grade the account holds, not just this year's, so a teacher from last term still
-     * shows. Read only while the Teachers page is open, so Home never waits on it. Null until Room has
-     * answered, and again once another account is active.
+     * shows. Home never waits on it: it is read once the first screen is up, and kept, so the Teachers page
+     * opens with its list. Null until Room has answered, and again once another account is active.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val teachers: StateFlow<TeacherLists?> = isCurrent
@@ -250,7 +251,7 @@ class HomeViewModel(private val container: AppContainer, private val repository:
                 flowOf(null)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     // Built off the main thread: every month that loads rebuilds all five tabs, and on the main thread that
     // landed in the middle of the calendar's slide as a frozen frame.
@@ -269,6 +270,10 @@ class HomeViewModel(private val container: AppContainer, private val repository:
     init {
         // A month load holds the sync lock, and signing out of the account left behind would wait for it.
         viewModelScope.launch { isCurrent.collect { current -> if (!current) months.cancel() } }
+        viewModelScope.launch {
+            state.first { it != null }
+            teachers.first { it != null }
+        }
     }
 
     /** Runs every time the app comes to the front, not just when this ViewModel is created. */

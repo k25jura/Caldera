@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,13 +32,11 @@ private const val OPAQUE_EDGE = 0.2f
 val ScreenMargin = 14.dp
 private val ClearOfTopControls = 64.dp
 private val ClearOfBottomControls = 92.dp
-private val EdgeFadeBeyondSystemBar = 80.dp
+internal val ControlsFade = 80.dp
 
 /** Keeps a page's first and last rows clear of the floating controls. */
 @Composable
-fun pageContentPadding(extraTop: Dp = 0.dp) = PaddingValues(
-    start = ScreenMargin,
-    end = ScreenMargin,
+fun pageContentPadding(extraTop: Dp = 0.dp) = pageSides(
     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + ClearOfTopControls + extraTop,
     bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ClearOfBottomControls,
 )
@@ -54,6 +51,8 @@ fun PageScaffold(
     modifier: Modifier = Modifier,
     chrome: @Composable BoxScope.() -> Unit = {},
     bottomFade: Boolean = true,
+    /** How far the fades reach past the system bars, which is what the controls floating there need. */
+    fade: Dp = ControlsFade,
     content: @Composable () -> Unit,
 ) {
     val page = LocalAppTokens.current.pageBackground
@@ -73,13 +72,13 @@ fun PageScaffold(
             EdgeFade(
                 page = page,
                 fadesOutDownwards = true,
-                height = top + EdgeFadeBeyondSystemBar,
+                height = top + fade,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (bottomFade) EdgeFade(
                 page = page,
                 fadesOutDownwards = false,
-                height = bottom + EdgeFadeBeyondSystemBar,
+                height = bottom + fade,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             chrome()

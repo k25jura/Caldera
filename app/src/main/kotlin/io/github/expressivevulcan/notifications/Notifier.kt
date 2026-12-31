@@ -32,14 +32,23 @@ data class OpenRequest(
     val tab: HomeTab?,
     val subject: String? = null,
     val schoolInfo: Boolean = false,
+    /** Mail or a school page, which open over the tabs. */
+    val page: ChangeKind? = null,
 )
 
 private const val SCHOOL_INFO_DESTINATION = "school-info"
+private const val PAGE_PREFIX = "page:"
+private val PAGE_KINDS = setOf(ChangeKind.Mail, ChangeKind.Homework, ChangeKind.Meetings, ChangeKind.Announcements)
+
+/** What the tap intent carries for [openRequest] to read back. */
+internal fun ChangeKind.destination(): String =
+    homeTab()?.name ?: if (this in PAGE_KINDS) PAGE_PREFIX + name else SCHOOL_INFO_DESTINATION
 
 fun openRequest(accountId: String?, tab: String?, subject: String? = null): OpenRequest? =
     accountId?.let { id ->
         val home = HomeTab.entries.firstOrNull { it.name == tab }
-        OpenRequest(id, home, subject?.takeIf { home == HomeTab.Grades && it.isNotBlank() }, tab == SCHOOL_INFO_DESTINATION)
+        OpenRequest(id, home, subject?.takeIf { home == HomeTab.Grades && it.isNotBlank() }, tab == SCHOOL_INFO_DESTINATION,
+            PAGE_KINDS.firstOrNull { it.name == tab?.removePrefix(PAGE_PREFIX) && tab.startsWith(PAGE_PREFIX) })
     }
 
 internal fun ChangeKind.homeTab(): HomeTab? = when (this) {
@@ -48,7 +57,7 @@ internal fun ChangeKind.homeTab(): HomeTab? = when (this) {
     ChangeKind.Absences -> HomeTab.Attendance
     ChangeKind.Timetable -> HomeTab.Timetable
     ChangeKind.LuckyNumber -> HomeTab.Today
-    ChangeKind.SchoolInfo -> null
+    ChangeKind.SchoolInfo, ChangeKind.Mail, ChangeKind.Homework, ChangeKind.Meetings, ChangeKind.Announcements -> null
 }
 
 /** Titles are per row, so a moved lesson repeats one, and a row with no subject has none. Null when nothing is left. */
@@ -78,7 +87,12 @@ internal fun Context.changeLine(kind: ChangeKind, item: ChangeItem): String? {
             val line = item.note?.let { "$mark ($it)" } ?: mark
             if (item.revision == ChangeRevision.Edited) getString(R.string.notify_grade_edited, line) else line
         }
-        ChangeKind.Tests, ChangeKind.Behaviour, ChangeKind.SchoolInfo ->
+        // Who wrote, then about what.
+        ChangeKind.Mail -> {
+            val about = item.detail?.notificationExcerpt()
+            if (subject != null && about != null) getString(R.string.notify_line_part, subject, about) else subject ?: about
+        }
+        ChangeKind.Tests, ChangeKind.Behaviour, ChangeKind.SchoolInfo, ChangeKind.Homework, ChangeKind.Meetings, ChangeKind.Announcements ->
             listOfNotNull(subject, item.detail?.notificationExcerpt(), item.note?.notificationExcerpt()).joinToString(", ").ifBlank { null }
                 ?.let { what -> day?.let { getString(R.string.notify_line_part, it, what) } ?: what }
         ChangeKind.LuckyNumber -> item.detail?.let { getString(R.string.notify_lucky_number_line, it) }
@@ -213,7 +227,7 @@ class Notifier(
         Intent(context, MainActivity::class.java)
             .setAction("$ACTION_OPEN.$accountId.${kind.name}")
             .putExtra(EXTRA_ACCOUNT_ID, accountId)
-            .putExtra(EXTRA_TAB, kind.homeTab()?.name ?: SCHOOL_INFO_DESTINATION)
+            .putExtra(EXTRA_TAB, kind.destination())
             .putExtra(EXTRA_SUBJECT, subject),
     )
 
@@ -242,6 +256,10 @@ class Notifier(
             ChangeKind.Behaviour -> R.string.notify_behaviour
             ChangeKind.LuckyNumber -> R.string.notify_lucky_number
             ChangeKind.SchoolInfo -> R.string.notify_school_info
+            ChangeKind.Mail -> R.string.notify_mail
+            ChangeKind.Homework -> R.string.notify_homework
+            ChangeKind.Meetings -> R.string.notify_meetings
+            ChangeKind.Announcements -> R.string.notify_announcements
         }
 
     companion object {

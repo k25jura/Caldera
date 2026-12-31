@@ -11,6 +11,9 @@
     <string name="journal_unstar">Usuń gwiazdkę</string>
     <string name="journal_starred">Z gwiazdką</string>
     <string name="journal_reply">Odpowiedz</string>
+    <string name="journal_role_pupil">Uczeń</string>
+    <string name="journal_role_parent">Rodzic</string>
+    <string name="journal_role_parent_of">Rodzic: %1$s</string>
     <string name="journal_forward">Przekaż</string>
     <string name="journal_withdrawn">Wiadomość wycofana</string>
     <string name="journal_recipient">Znajdź odbiorcę</string>
@@ -78,9 +81,10 @@
     <string name="journal_selected">Zaznaczono: %1$d</string>
     <string name="journal_mark_read">Oznacz jako przeczytane</string>
     <string name="journal_move_trash">Przenieś do kosza</string>
-    <string name="journal_trash_confirm">Przenieść zaznaczone wiadomości do kosza?</string>
-    <string name="journal_discard_selected">Usunąć zaznaczone wersje robocze?</string>
+    <string name="journal_trash_confirm">Przenieść do kosza?</string>
+    <string name="journal_discard_selected">Usunąć te wersje robocze?</string>
     <string name="journal_discard_many">Usuń</string>
+    <string name="journal_delete">Usuń</string>
     <string name="journal_trash_error">Nie udało się przenieść wszystkich wiadomości. Odśwież, aby sprawdzić ich stan.</string>
     <string name="journal_action_error">Nie udało się zapisać zmian.</string>
     <string name="journal_unavailable">Ta wiadomość nie jest już dostępna</string>

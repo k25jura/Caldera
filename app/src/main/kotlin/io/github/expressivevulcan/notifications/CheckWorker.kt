@@ -35,6 +35,10 @@ internal fun NotificationSettings.enabledKinds(): Set<ChangeKind> = buildSet {
     if (behaviour) add(ChangeKind.Behaviour)
     if (luckyNumber) add(ChangeKind.LuckyNumber)
     if (schoolInfo) add(ChangeKind.SchoolInfo)
+    if (mail) add(ChangeKind.Mail)
+    if (homework) add(ChangeKind.Homework)
+    if (meetings) add(ChangeKind.Meetings)
+    if (announcements) add(ChangeKind.Announcements)
 }
 
 /**

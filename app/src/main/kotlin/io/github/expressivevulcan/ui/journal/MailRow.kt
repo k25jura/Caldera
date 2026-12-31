@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.JournalEntry
 import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.person
 import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.components.*
 import io.github.expressivevulcan.ui.format.shortDate
@@ -50,6 +51,7 @@ internal fun MailRow(
     picked: Boolean,
     selecting: Boolean,
     modifier: Modifier = Modifier,
+    open: Boolean = false,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     onStar: (Boolean) -> Unit,
@@ -62,11 +64,16 @@ internal fun MailRow(
     val fill by animateColorAsState(
         when {
             picked -> colors.primaryContainer
+            open -> colors.secondaryContainer
             unread -> lerp(colors.surfaceContainerHigh, colors.primary, .105f)
             else -> colors.surfaceContainerHigh
         }, motion.fastEffectsSpec(),
     )
-    val ink = if (picked) colors.onPrimaryContainer else colors.onSurface
+    val ink = when {
+        picked -> colors.onPrimaryContainer
+        open -> colors.onSecondaryContainer
+        else -> colors.onSurface
+    }
     val quiet = if (picked) colors.onPrimaryContainer else colors.onSurfaceVariant
     val today = LocalDate.now()
     val stamp = when (val date = row.date) {
@@ -92,7 +99,7 @@ internal fun MailRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SelectionAvatar(row.people.firstOrNull()?.name.orEmpty(), picked, select, onToggle)
+        SelectionAvatar(row.people.firstOrNull()?.person()?.name.orEmpty(), picked, select, onToggle)
         Column(Modifier.weight(1f)) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink,
                 style = MaterialTheme.typography.titleMedium,

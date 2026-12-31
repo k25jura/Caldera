@@ -69,4 +69,14 @@ class NotifierTextTest {
     @Test
     fun `only the Grades tab opens a subject`() =
         assertEquals(OpenRequest("a", HomeTab.Tests), openRequest("a", "Tests", "Matematyka"))
+
+    @Test
+    fun `every kind's tap comes back as somewhere to go`() {
+        ChangeKind.entries.forEach { kind ->
+            val request = checkNotNull(openRequest("a", kind.destination()))
+            assertEquals(kind.homeTab(), request.tab)
+            assertEquals(kind == ChangeKind.SchoolInfo, request.schoolInfo)
+            assertEquals(kind.takeIf { it.homeTab() == null && it != ChangeKind.SchoolInfo }, request.page)
+        }
+    }
 }

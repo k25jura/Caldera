@@ -26,4 +26,12 @@ class NavPillTest {
     fun `a tab eases open rather than falling in a straight line`() {
         assertTrue(tabCloseness(2.25f, 2) > 0.75f)
     }
+
+    @Test
+    fun `a finger on the middle of the open tab is on that tab`() {
+        // Four tabs, the open one 2.6 wide: 5.6 units across.
+        assertEquals(0f, pillPosition(130f, 560f, 4), 1e-3f)
+        assertEquals(3f, pillPosition(430f, 560f, 4), 1e-3f)
+        assertEquals(1.5f, pillPosition(280f, 560f, 4), 1e-3f)
+    }
 }

@@ -3,14 +3,15 @@ package io.github.expressivevulcan.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,6 +51,20 @@ class SettingsRepositoryTest {
         assertTrue(settings.notificationsFor("second").enabled)
         assertFalse(settings.notificationsFor("second").grades)
         assertEquals(15, settings.notificationsFor("first").intervalMinutes)
+    }
+
+    @Test
+    fun `flags saved before mail alerts existed leave them on, and turning one off sticks`() = runBlocking {
+        dataStore.edit { it[stringSetPreferencesKey("notify_account_first")] = setOf("enabled", "grades") }
+        val old = repository.settings.first().notificationsFor("first")
+        assertTrue(old.mail && old.homework && old.meetings && old.announcements)
+        assertFalse(old.tests)
+
+        repository.updateAccountNotifications("first") { it.copy(mail = false) }
+
+        val changed = repository.settings.first().notificationsFor("first")
+        assertFalse(changed.mail)
+        assertTrue(changed.homework)
     }
 
     @Test

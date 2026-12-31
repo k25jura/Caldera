@@ -3,11 +3,8 @@ package io.github.expressivevulcan.ui.calendar
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.Stable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,18 +19,28 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,6 +57,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -62,6 +71,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -78,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
@@ -85,8 +96,7 @@ import io.github.expressivevulcan.R
 import io.github.expressivevulcan.ui.components.GlassSurface
 import io.github.expressivevulcan.ui.components.LocalPageOffset
 import io.github.expressivevulcan.ui.components.LocalPageOverlay
-import io.github.expressivevulcan.ui.components.LocalTabAlpha
-import io.github.expressivevulcan.ui.components.LocalTabRise
+import io.github.expressivevulcan.ui.components.LocalTabShift
 import io.github.expressivevulcan.ui.components.PageOverlaySlot
 import io.github.expressivevulcan.ui.components.ScreenMargin
 import io.github.expressivevulcan.ui.format.attendanceLabel
@@ -95,7 +105,9 @@ import io.github.expressivevulcan.ui.format.monthTitle
 import io.github.expressivevulcan.ui.format.rememberLocale
 import io.github.expressivevulcan.ui.format.shortDayMonth
 import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.LocalAppTokens
 import io.github.expressivevulcan.ui.theme.attendanceStyle
+import io.github.expressivevulcan.ui.theme.fine
 import io.github.expressivevulcan.ui.theme.onAttendanceFill
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -113,12 +125,16 @@ private val HeaderHeight = 40.dp
 private val WeekdaysHeight = 20.dp
 private val RowHeight = 48.dp
 private val HandleHeight = 20.dp
+/** A month that stands open takes the height it has, between these. */
+private val ShortestRow = 40.dp
+private val TallestRow = 64.dp
+private val PinnedNotesRoom = 30.dp
 private val DaySize = 38.dp
 private val RunHeight = 34.dp
 private val RunInset = 3.dp
 private val SheetCorner = 30.dp
 private val SheetEdge = 8.dp
-private val HolidaysRoom = 120.dp
+private val HolidaysRoom = 146.dp
 /** How far below the handle a pull on the folded line can bring it before letting go decides. */
 private val PullStop = 56.dp
 /** The most the opening sheet may bounce past its height, so it stays clear of the nav bar. */
@@ -129,6 +145,17 @@ internal const val FLING_VELOCITY = 1_000f
 private const val OPEN_POINT = 0.5f
 private const val OUTSIDE_MONTH_ALPHA = 0.38f
 private const val CIRCLE_START_SCALE = 0.6f
+private val MarkSize = 10.dp
+private const val MARK_ALPHA = 0.62f
+private val DotRadius = 2.dp
+private val DotStep = 6.5.dp
+/** How far below the middle the dots sit, inside the circle, and how far the number moves up for them. */
+private val DotDrop = 11.5.dp
+private val DotShift = 3.dp
+private val MarkShift = 6.dp
+private val CHANGE_ICON = R.drawable.ic_sync_fill
+private val TEST_ICON = R.drawable.ic_assignment_fill
+private val DAY_OFF_ICON = R.drawable.ic_day_off
 private val NoMarks = DayMarks()
 private const val MAX_ROWS = 6
 private const val MAX_SLIDE = 2f
@@ -146,7 +173,8 @@ val CalendarClosedHeight: Dp = HeaderHeight + WeekdaysHeight + RowHeight + Handl
  * Sideways motion is an offset in panels, positive towards the next one. [weekOffset] is the page
  * under a closed calendar, so the two move as one. [weekCarried] says whether it can show the
  * current week change; when not, the calendar slides by itself. With [pageDrag], dragging the closed
- * calendar moves that page and the week follows it.
+ * calendar moves that page and the week follows it. [dayPosition] is the epoch day a page of days is at, which
+ * the selection's circle follows, or null while there is none.
  */
 @Composable
 fun MorphingCalendar(
@@ -160,27 +188,28 @@ fun MorphingCalendar(
     weekOffset: (() -> Float)? = null,
     weekCarried: () -> Boolean = { true },
     pageDrag: PageDrag? = null,
+    dayPosition: () -> Double? = { null },
 ) {
     val scope = rememberCoroutineScope()
-    val openSpec = AppSpring.sheetOpen<Float>()
-    val closeSpec = AppSpring.sheetClose<Float>()
-    val slideSpec = AppSpring.page<Float>()
+    val openSpec = AppSpring.sheetOpen<Float>().fine()
+    val closeSpec = AppSpring.sheetClose<Float>().fine()
+    val slideSpec = AppSpring.page<Float>().fine()
     val density = LocalDensity.current
     val hazeState = LocalPageOverlay.current.hazeState
-    val tabAlpha = LocalTabAlpha.current
-    val tabRise = LocalTabRise.current
+    val tabShift = LocalTabShift.current
     val pageOffset = LocalPageOffset.current
     val slide = remember { Animatable(0f) }
     val weeks = monthGrid(state.shownMonth)
     val selectedRow = weeks.indexOfFirst { state.selected in it }.coerceAtLeast(0)
     val travel = with(density) { (RowHeight * (weeks.size - 1).coerceAtLeast(1)).toPx() }
-    val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
+    val lifted by remember { derivedStateOf { state.morph > 0f } }
     // Kept apart from slide, whose own value lags while a running slide lets go of it.
     var sideways by remember { mutableFloatStateOf(0f) }
     var swipeStart by remember { mutableFloatStateOf(0f) }
     var pageHeld by remember { mutableStateOf(false) }
     var gridWidth by remember { mutableFloatStateOf(1f) }
     var shownWeek by remember { mutableStateOf(weekOf(state.selected).first()) }
+    var shownMonth by remember { mutableStateOf(state.shownMonth) }
     // The finger's own pull, which the sheet follows through handleResponse rather than one to one.
     var pull by remember { mutableFloatStateOf(0f) }
     // A pull that began on the folded line, in pixels, which the sheet follows with resistance up to PullStop.
@@ -195,10 +224,10 @@ fun MorphingCalendar(
     }
 
     // Closed, panels run the page's full width, so a week arrives from the screen's edge like a page does.
-    val bleed = { lerp(ScreenMargin, 0.dp, state.expansion.value.coerceIn(0f, 1f)) }
+    val bleed = { lerp(ScreenMargin, 0.dp, state.morph.coerceIn(0f, 1f)) }
 
     fun canMove(direction: Int): Boolean =
-        if (state.isOpen) {
+        if (state.showsMonth) {
             monthTarget(state.shownMonth, direction, range) != null
         } else {
             weekTarget(state.selected, direction, today, range) != null
@@ -217,9 +246,12 @@ fun MorphingCalendar(
     // The neighbour is already on screen, so stepping onto it and back by one panel changes nothing.
     fun move(direction: Int, velocity: Float = 0f) {
         scope.launch {
-            val moved = if (state.isOpen) {
+            val moved = if (state.showsMonth) {
                 // Applied first, because the next tap's slide cancels this one.
-                monthTarget(state.shownMonth, direction, range)?.also(state::showMonth)
+                monthTarget(state.shownMonth, direction, range)?.also {
+                    shownMonth = it
+                    state.showMonth(it)
+                }
             } else {
                 weekTarget(state.selected, direction, today, range)?.also {
                     shownWeek = weekOf(it).first()
@@ -245,6 +277,20 @@ fun MorphingCalendar(
         }
     }
 
+    // Beside the days the month stays in sight, so it slides over when the days reach the next one.
+    LaunchedEffect(state, state.pinned) {
+        shownMonth = state.shownMonth
+        if (!state.pinned) return@LaunchedEffect
+        snapshotFlow { state.shownMonth }.collectLatest { month ->
+            val direction = month.compareTo(shownMonth).coerceIn(-1, 1)
+            shownMonth = month
+            if (direction != 0) {
+                slide.snapTo((slide.value - direction).coerceIn(-MAX_SLIDE, MAX_SLIDE))
+                slide.animateTo(0f, slideSpec)
+            }
+        }
+    }
+
     // Added together, so a release carries on while the page takes over the step. The page's offset is read as
     // each frame draws, against the selection as it is now, while the rows are the week composed last, which can
     // be a week behind for a frame; the weeks between keep the two lined up meanwhile.
@@ -256,6 +302,114 @@ fun MorphingCalendar(
         }
     }
 
+    val body: @Composable (place: Modifier, rowHeight: Dp) -> Unit = { place, rowHeight ->
+        Column(
+            place
+                .testTag("calendar")
+                .fillMaxWidth()
+                .onSizeChanged { gridWidth = it.width.toFloat() }
+                .then(if (state.pinned) Modifier else Modifier.draggable(
+                    state = rememberDraggableState { delta ->
+                        val expansion = if (foldedPull) {
+                            dragged += delta
+                            resisted(dragged, stop) / travel
+                        } else {
+                            pull = (pull + delta / travel).coerceIn(0f, 1f)
+                            handleResponse(pull)
+                        }
+                        // Undispatched, or a move queued behind a lift would cancel the settle.
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { state.drag(expansion) }
+                    },
+                    orientation = Orientation.Vertical,
+                    onDragStarted = {
+                        foldedPull = !lifted
+                        dragged = 0f
+                        pull = handlePull(state.morph)
+                    },
+                    onDragStopped = { velocity ->
+                        if (foldedPull) {
+                            // Past the stop, or flung down, it springs open; anything less springs back shut.
+                            val open = velocity > FLING_VELOCITY || releaseOpens(resisted(dragged, stop), stop)
+                            state.settle(open, if (open) openSpec else closeSpec, if (open) velocity.coerceAtLeast(0f) / travel else 0f)
+                        } else {
+                            val open = velocity > FLING_VELOCITY ||
+                                velocity > -FLING_VELOCITY && state.morph > OPEN_POINT
+                            state.settle(open, if (open) openSpec else closeSpec, velocity / travel * handleSlope(pull))
+                        }
+                    },
+                ))
+                .draggable(
+                    state = rememberDraggableState { delta ->
+                        if (pageHeld) {
+                            pageDrag?.move(delta)
+                        } else {
+                            sideways = (sideways - delta / panelWidth()).coerceIn(reach(-1), reach(1))
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.snapTo(sideways) }
+                        }
+                    },
+                    orientation = Orientation.Horizontal,
+                    onDragStarted = {
+                        pageHeld = pageDrag != null && !lifted
+                        if (pageHeld) pageDrag?.start?.invoke()
+                        sideways = slide.value
+                        swipeStart = slide.value
+                    },
+                    onDragStopped = onDragStopped@{ velocity ->
+                        if (pageHeld) {
+                            pageDrag?.stop(velocity)
+                            return@onDragStopped
+                        }
+                        val travel = (sideways - swipeStart) * panelWidth()
+                        val speed = -velocity / panelWidth()
+                        if (abs(travel) > with(density) { SwipeThreshold.toPx() } || abs(velocity) > FLING_VELOCITY) {
+                            move(if (travel > 0) 1 else -1, speed)
+                        } else {
+                            scope.launch { slide.animateTo(0f, slideSpec, speed) }
+                        }
+                    },
+                ),
+        ) {
+            Header(state, range, today, pickDays, onMove = ::move)
+            Weekdays()
+            Grid(
+                state = state,
+                weeks = weeks,
+                selectedRow = selectedRow,
+                marks = marks,
+                range = range,
+                today = today,
+                pickDays = pickDays,
+                offset = offset,
+                bleed = bleed,
+                dayPosition = dayPosition,
+                rowHeight = rowHeight,
+                onPick = { date ->
+                    state.select(date)
+                    if (state.isOpen) close()
+                },
+            )
+            if (lifted) Holidays(state, marks)
+            if (!state.pinned) Handle(
+                open = state.showsMonth,
+                onClick = { scope.launch { state.settle(!state.showsMonth, if (state.showsMonth) closeSpec else openSpec) } },
+            )
+        }
+    }
+
+    if (state.pinned) {
+        BoxWithConstraints(modifier.fillMaxSize()) {
+            // Read here, not passed in: a parameter that isn't constant left the closed week line, which draws in
+            // the overlay, showing the wrong week after a swipe.
+            val bottomRoom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ScreenMargin
+            // Six weeks and the first line under them fit the height where they can. More than that scrolls.
+            val room = maxHeight - HeaderHeight - WeekdaysHeight - PinnedNotesRoom - bottomRoom
+            Column(Modifier.testTag("calendar_scroll").verticalScroll(rememberScrollState())) {
+                body(Modifier, (room / MAX_ROWS).coerceIn(ShortestRow, TallestRow))
+                Spacer(Modifier.height(bottomRoom))
+            }
+        }
+        return
+    }
     PageOverlaySlot {
         if (state.isOpen) BackHandler(onBack = ::close)
         if (lifted) {
@@ -265,13 +419,11 @@ fun MorphingCalendar(
             modifier = modifier
                 .align(Alignment.TopCenter)
                 .graphicsLayer {
-                    alpha = tabAlpha()
-                    translationX = pageOffset() * size.width
-                    translationY = tabRise()
+                    translationX = (pageOffset() + tabShift()) * size.width
                 }
                 .layout { measurable, constraints ->
                     // The sheet leans out past the page margins as it lifts.
-                    val edge = lerp(ScreenMargin, SheetEdge, state.expansion.value.coerceIn(0f, 1f)).roundToPx()
+                    val edge = lerp(ScreenMargin, SheetEdge, state.morph.coerceIn(0f, 1f)).roundToPx()
                     val inner = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth - edge * 2))
                     layout(constraints.maxWidth, inner.height) { inner.place(edge, 0) }
                 },
@@ -281,7 +433,7 @@ fun MorphingCalendar(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .graphicsLayer { alpha = state.expansion.value.coerceIn(0f, 1f) }
+                        .graphicsLayer { alpha = state.morph.coerceIn(0f, 1f) }
                         .clip(RoundedCornerShape(SheetCorner)),
                 ) {
                     GlassSurface(
@@ -294,95 +446,7 @@ fun MorphingCalendar(
                     ) {}
                 }
             }
-            Column(
-                Modifier
-                    .testTag("calendar")
-                    .fillMaxWidth()
-                    .onSizeChanged { gridWidth = it.width.toFloat() }
-                    .draggable(
-                        state = rememberDraggableState { delta ->
-                            val expansion = if (foldedPull) {
-                                dragged += delta
-                                resisted(dragged, stop) / travel
-                            } else {
-                                pull = (pull + delta / travel).coerceIn(0f, 1f)
-                                handleResponse(pull)
-                            }
-                            // Undispatched, or a move queued behind a lift would cancel the settle.
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) { state.drag(expansion) }
-                        },
-                        orientation = Orientation.Vertical,
-                        onDragStarted = {
-                            foldedPull = !lifted
-                            dragged = 0f
-                            pull = handlePull(state.expansion.value)
-                        },
-                        onDragStopped = { velocity ->
-                            if (foldedPull) {
-                                // Past the stop, or flung down, it springs open; anything less springs back shut.
-                                val open = velocity > FLING_VELOCITY || releaseOpens(resisted(dragged, stop), stop)
-                                state.settle(open, if (open) openSpec else closeSpec, if (open) velocity.coerceAtLeast(0f) / travel else 0f)
-                            } else {
-                                val open = velocity > FLING_VELOCITY ||
-                                    velocity > -FLING_VELOCITY && state.expansion.value > OPEN_POINT
-                                state.settle(open, if (open) openSpec else closeSpec, velocity / travel * handleSlope(pull))
-                            }
-                        },
-                    )
-                    .draggable(
-                        state = rememberDraggableState { delta ->
-                            if (pageHeld) {
-                                pageDrag?.move(delta)
-                            } else {
-                                sideways = (sideways - delta / panelWidth()).coerceIn(reach(-1), reach(1))
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) { slide.snapTo(sideways) }
-                            }
-                        },
-                        orientation = Orientation.Horizontal,
-                        onDragStarted = {
-                            pageHeld = pageDrag != null && !lifted
-                            if (pageHeld) pageDrag?.start?.invoke()
-                            sideways = slide.value
-                            swipeStart = slide.value
-                        },
-                        onDragStopped = onDragStopped@{ velocity ->
-                            if (pageHeld) {
-                                pageDrag?.stop(velocity)
-                                return@onDragStopped
-                            }
-                            val travel = (sideways - swipeStart) * panelWidth()
-                            val speed = -velocity / panelWidth()
-                            if (abs(travel) > with(density) { SwipeThreshold.toPx() } || abs(velocity) > FLING_VELOCITY) {
-                                move(if (travel > 0) 1 else -1, speed)
-                            } else {
-                                scope.launch { slide.animateTo(0f, slideSpec, speed) }
-                            }
-                        },
-                    ),
-            ) {
-                Header(state, range, today, pickDays, onMove = ::move)
-                Weekdays()
-                Grid(
-                    state = state,
-                    weeks = weeks,
-                    selectedRow = selectedRow,
-                    marks = marks,
-                    range = range,
-                    today = today,
-                    pickDays = pickDays,
-                    offset = offset,
-                    bleed = bleed,
-                    onPick = { date ->
-                        state.select(date)
-                        if (state.isOpen) close()
-                    },
-                )
-                if (lifted) Holidays(state, marks)
-                Handle(
-                    open = state.isOpen,
-                    onClick = { scope.launch { state.settle(!state.isOpen, if (state.isOpen) closeSpec else openSpec) } },
-                )
-            }
+            body(Modifier, RowHeight)
         }
     }
 }
@@ -414,21 +478,21 @@ private fun Header(
             targetState = state.shownMonth,
             transitionSpec = {
                 val down = if (targetState > initialState) 1 else -1
-                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(AppSpring.view()) { it / MONTH_SLIDE * down })
-                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + slideOutVertically(AppSpring.view()) { -it / MONTH_SLIDE * down })
+                (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(AppSpring.still()) { it / MONTH_SLIDE * down })
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()) + slideOutVertically(AppSpring.still()) { -it / MONTH_SLIDE * down })
                     .using(null)
             },
             contentAlignment = Alignment.CenterStart,
             label = "month",
             // Clears the sheet's rounded corner as it opens.
-            modifier = Modifier.weight(1f).graphicsLayer { translationX = state.expansion.value.coerceIn(0f, 1f) * inset },
+            modifier = Modifier.weight(1f).graphicsLayer { translationX = if (state.pinned) 0f else state.morph.coerceIn(0f, 1f) * inset },
         ) { month ->
             Text(text = monthTitle(month, locale), style = MaterialTheme.typography.titleMedium, maxLines = 1)
         }
         HeaderControl(visible = if (pickDays) state.selected != today else today !in weekOf(state.selected)) {
             TextButton(onClick = { state.select(today) }) { Text(stringResource(R.string.calendar_today)) }
         }
-        HeaderControl(visible = state.isOpen) {
+        HeaderControl(visible = state.showsMonth) {
             Row {
                 IconButton(
                     onClick = { onMove(-1) },
@@ -512,7 +576,7 @@ private fun gridRows(
             add(line(0, state.shownMonth, row, selectedRow, weeks[row]))
         }
         sides.forEach { side ->
-            if (state.isOpen) {
+            if (state.showsMonth) {
                 monthTarget(state.shownMonth, side, range)?.let { month ->
                     monthGrid(month).take(limit(side, month)).forEachIndexed { row, days -> add(line(side, month, row, 0, days)) }
                 }
@@ -542,16 +606,18 @@ private fun Grid(
     pickDays: Boolean,
     offset: () -> Float,
     bleed: () -> Dp,
+    dayPosition: () -> Double?,
+    rowHeight: Dp,
     onPick: (LocalDate) -> Unit,
 ) {
-    val fraction = { state.expansion.value.coerceIn(0f, 1f) }
+    val fraction = { state.morph.coerceIn(0f, 1f) }
     // Not held at 1, so the month stretches past its height as the sheet overshoots.
-    val stretch = { state.expansion.value.coerceAtLeast(0f) }
-    val lifted by remember { derivedStateOf { state.expansion.value > 0f } }
+    val stretch = { state.morph.coerceAtLeast(0f) }
+    val lifted by remember { derivedStateOf { state.morph > 0f } }
     val sliding by remember(offset) { derivedStateOf { offset() != 0f } }
     val stacked by remember(offset) { derivedStateOf { abs(offset()) > 1f } }
     // Only once the opening has settled, so the opening spring doesn't build them on one of its frames.
-    val restingOpen by remember { derivedStateOf { state.isOpen && state.expansion.value >= 1f && !state.expansion.isRunning } }
+    val restingOpen by remember { derivedStateOf { state.showsMonth && state.morph >= 1f && (state.pinned || !state.expansion.isRunning) } }
     val direction by remember(offset) { derivedStateOf { offset().sign.toInt() } }
     fun onScreen(side: Int) = side.sign == direction && (abs(side) == 1 || stacked)
     // How many rows of each month off screen are built. An open month at rest builds its neighbours a row
@@ -577,14 +643,16 @@ private fun Grid(
         }
     }
     val sides = listOf(-2, -1, 1, 2).filter { side -> onScreen(side) || abs(side) == 1 && restingOpen }
-    val limit = { side: Int, month: YearMonth -> if (onScreen(side) || !state.isOpen) MAX_ROWS else built[month] ?: 0 }
+    val limit = { side: Int, month: YearMonth -> if (onScreen(side) || !state.showsMonth) MAX_ROWS else built[month] ?: 0 }
     val rows = gridRows(state, weeks, selectedRow, allRows = lifted, sides, today, range, limit)
     val locale = rememberLocale()
     val change = stringResource(R.string.calendar_change)
     val test = stringResource(R.string.calendar_test)
     val words = remember(locale, change, test) { DayWords(locale, change, test) }
-    val selection = remember { DaySelection(state.selected.takeIf { pickDays }) }
-    val selectionSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val position by rememberUpdatedState(dayPosition)
+    val selection = remember { DaySelection(state.selected.takeIf { pickDays }) { position() } }
+    // The page's own spring, so a tapped day's circle arrives together with its lessons.
+    val selectionSpec = AppSpring.page<Float>().fine()
     LaunchedEffect(state.selected, pickDays) { selection.moveTo(state.selected.takeIf { pickDays }, selectionSpec) }
     Layout(
         content = {
@@ -599,7 +667,7 @@ private fun Grid(
                     today = today,
                     pickDays = pickDays,
                     // Without picking, the open month is still how to jump to a week.
-                    tappable = pickDays || state.isOpen,
+                    tappable = pickDays || state.showsMonth,
                     words = words,
                     selection = selection,
                     fraction = fraction,
@@ -624,10 +692,10 @@ private fun Grid(
             }
             .clipToBounds(),
     ) { measurables, constraints ->
-        val rowHeight = RowHeight.roundToPx()
+        val row = rowHeight.roundToPx()
         // A month of another length grows into place as it slides in.
         var rowCount = weeks.size.toFloat()
-        if (sliding && state.isOpen) {
+        if (sliding && state.showsMonth) {
             val shift = offset()
             val direction = if (shift > 0) 1 else -1
             val beside = rows.count { it.side == direction }.takeIf { it > 0 } ?: weeks.size
@@ -638,16 +706,16 @@ private fun Grid(
                 lerp(rowCount, beside.toFloat(), abs(shift))
             }
         }
-        val full = rowHeight * rowCount
-        val stretched = lerp(rowHeight.toFloat(), full, stretch())
+        val full = row * rowCount
+        val stretched = lerp(row.toFloat(), full, stretch())
         // The bounce past the open height eases off before OvershootCap, however hard the sheet was flung.
         val height = (if (stretched > full) full + cappedOvershoot(stretched - full, OvershootCap.toPx()) else stretched).roundToInt()
         val margin = bleed().roundToPx()
-        val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth - margin * 2, rowHeight)) }
+        val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth - margin * 2, row)) }
         layout(constraints.maxWidth, height) {
             placeables.forEachIndexed { index, placeable ->
                 val line = rows[index]
-                placeable.place(margin, morphRowY(line.row, line.anchor, rowHeight.toFloat(), stretch()).roundToInt())
+                placeable.place(margin, morphRowY(line.row, line.anchor, row.toFloat(), stretch()).roundToInt())
             }
         }
     }
@@ -671,6 +739,7 @@ private fun WeekRow(
 ) {
     val runs = attendanceRuns(days, marks)
     val fills = runs.map { attendanceStyle(it.status).color }
+    val circle = MaterialTheme.colorScheme.primary
     Row(
         modifier.fillMaxWidth().drawBehind {
             val cell = size.width / days.size
@@ -682,6 +751,16 @@ private fun WeekRow(
                     topLeft = Offset(run.first * cell + inset, (size.height - height) / 2),
                     size = Size((run.last - run.first + 1) * cell - inset * 2, height),
                     cornerRadius = CornerRadius(height / 2),
+                )
+            }
+            selection.placeIn(days)?.let { at ->
+                val strength = selection.strengthIn(days)
+                val outside = YearMonth.from(days[at.roundToInt().coerceIn(days.indices)]) != month
+                drawCircle(
+                    color = circle,
+                    radius = DaySize.toPx() / 2 * lerp(CIRCLE_START_SCALE, 1f, strength),
+                    center = Offset((at + 0.5f) * cell, size.height / 2),
+                    alpha = strength.coerceIn(0f, 1f) * if (outside) lerp(1f, OUTSIDE_MONTH_ALPHA, fraction()) else 1f,
                 )
             }
         },
@@ -697,7 +776,7 @@ private fun WeekRow(
                 isInRange = date in range,
                 marks = marks[date] ?: NoMarks,
                 words = words,
-                selection = selection,
+                cover = { selection.cover(date, days) },
                 fraction = fraction,
                 onClick = { onPick(date) },
                 modifier = Modifier.weight(1f),
@@ -711,31 +790,66 @@ private fun WeekRow(
 private class DayWords(val locale: java.util.Locale, val change: String, val test: String)
 
 /**
- * The selection's one animation, shared by every day: the new day's circle grows in as the old one's
- * shrinks away. Days read it as they draw, so a month of them carries no animations of its own, and
- * building one stays cheap.
+ * The selection's one circle, shared by every day, which each week draws where [placeIn] says. While a page of
+ * days moves, [follow] says where it is and the circle stays with it. After a tap it glides along its week, and
+ * between two weeks it grows in on one as it shrinks away on the other. It is only read while drawing, so a month
+ * of days carries no animations of its own, and building one stays cheap.
  */
 @Stable
-private class DaySelection(initial: LocalDate?) {
-    var current by mutableStateOf(initial)
-        private set
+private class DaySelection(initial: LocalDate?, private val follow: () -> Double?) {
+    private var current by mutableStateOf(initial)
     private var previous by mutableStateOf<LocalDate?>(null)
     private val progress = Animatable(1f)
 
-    fun of(date: LocalDate): Float = when (date) {
-        current -> progress.value
-        previous -> 1f - progress.value
-        else -> 0f
+    private fun followed(): Double? = if (current == null) null else follow()
+
+    private fun List<LocalDate>.place(date: LocalDate?): Int = if (date == null) -1 else indexOf(date)
+
+    /** Where the circle is among [days], counted in days, or null while it is not on them. */
+    fun placeIn(days: List<LocalDate>): Float? {
+        followed()?.let { position ->
+            val at = (position - days.first().toEpochDay()).toFloat()
+            // Between two weeks it waits at the edge of both, which slide past as one.
+            return at.takeIf { it > -1f && it < days.size }?.coerceIn(0f, days.lastIndex.toFloat())
+        }
+        val now = days.place(current)
+        val was = days.place(previous)
+        return when {
+            now >= 0 && was >= 0 -> lerp(was.toFloat(), now.toFloat(), progress.value)
+            now >= 0 -> now.toFloat()
+            was >= 0 && progress.value < 1f -> was.toFloat()
+            else -> null
+        }
+    }
+
+    fun strengthIn(days: List<LocalDate>): Float {
+        if (followed() != null) return 1f
+        val now = days.place(current)
+        return when {
+            now >= 0 && days.place(previous) >= 0 -> 1f
+            now >= 0 -> progress.value
+            else -> 1f - progress.value
+        }
+    }
+
+    /** How much of [date], one of [days], the circle covers. */
+    fun cover(date: LocalDate, days: List<LocalDate>): Float {
+        val at = placeIn(days) ?: return 0f
+        return (1f - abs(at - days.indexOf(date))).coerceIn(0f, 1f) * strengthIn(days).coerceIn(0f, 1f)
     }
 
     suspend fun moveTo(date: LocalDate?, spec: AnimationSpec<Float>) {
         if (date == current) return
-        previous = current
+        // Brought here by the page, the circle has already arrived.
+        val arrived = date != null && followed()?.let { abs(it - date.toEpochDay()) < ARRIVED } == true
+        previous = current.takeUnless { arrived }
         current = date
-        progress.snapTo(0f)
+        progress.snapTo(if (arrived) 1f else 0f)
         progress.animateTo(1f, spec)
     }
 }
+
+private const val ARRIVED = 0.6
 
 @Composable
 private fun Day(
@@ -747,7 +861,8 @@ private fun Day(
     pickable: Boolean,
     marks: DayMarks,
     words: DayWords,
-    selection: DaySelection,
+    /** How much of the selection's circle is on this day. */
+    cover: () -> Float,
     fraction: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -764,8 +879,10 @@ private fun Day(
         weekend -> scheme.onSurfaceVariant
         else -> scheme.onSurface
     }
-    val primary = scheme.primary
     val onPrimary = scheme.onPrimary
+    // The colour a changed lesson has in the list, unless the day is filled and only its own ink reads on it.
+    val changeInk = if (fill == null) LocalAppTokens.current.onChangeContainer else base
+    val hasIcons = marks.hasChange || marks.hasTest || marks.holiday != null
     val style = MaterialTheme.typography.bodyMedium.let { if (isSelected || isToday) it.copy(fontWeight = FontWeight.Bold) else it }
     Box(
         contentAlignment = Alignment.Center,
@@ -774,10 +891,18 @@ private fun Day(
             .fillMaxSize()
             .graphicsLayer { if (isOutside) alpha = lerp(1f, OUTSIDE_MONTH_ALPHA, fraction()) }
             .drawBehind {
-                val shown = selection.of(date)
-                if (shown > 0f) {
-                    drawCircle(primary, radius = DaySize.toPx() / 2 * lerp(CIRCLE_START_SCALE, 1f, shown), alpha = shown.coerceIn(0f, 1f))
+                // Folded into a week, or under the circle, the marks are dots; the open month has room for icons.
+                val dots = 1f - fraction() * (1f - cover())
+                val count = (if (marks.hasChange) 1 else 0) + if (marks.hasTest) 1 else 0
+                if (count == 0 || dots <= 0f) return@drawBehind
+                val step = DotStep.toPx()
+                var x = size.width / 2 - step * (count - 1) / 2
+                fun dot(color: Color) {
+                    drawCircle(lerpColor(color, onPrimary, cover()), DotRadius.toPx(), Offset(x, size.height / 2 + DotDrop.toPx()), alpha = dots)
+                    x += step
                 }
+                if (marks.hasChange) dot(changeInk)
+                if (marks.hasTest) dot(base)
             }
             .then(if (pickable) Modifier.clickable(enabled = isInRange, role = Role.Button, onClick = onClick) else Modifier)
             // Built only when something reads the tree, since the full date is slow to format.
@@ -797,20 +922,30 @@ private fun Day(
             text = date.dayOfMonth.toString(),
             style = style,
             maxLines = 1,
-            color = { androidx.compose.ui.graphics.lerp(base, onPrimary, selection.of(date).coerceIn(0f, 1f)) },
+            color = { lerpColor(base, onPrimary, cover()) },
+            // Moves up for what is under it, further for icons than for dots.
+            modifier = Modifier.offset {
+                val icons = fraction() * (1f - cover())
+                val dots = if (marks.hasChange || marks.hasTest) DotShift.toPx() else 0f
+                val shift = if (hasIcons) lerp(dots, MarkShift.toPx(), icons) else 0f
+                IntOffset(0, -shift.roundToInt())
+            },
         )
-        if (!isSelected && (marks.hasChange || marks.hasTest)) {
+        if (hasIcons) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier
+                    .offset(y = MarkShift + 4.dp)
+                    .graphicsLayer { alpha = MARK_ALPHA * fraction().coerceIn(0f, 1f) * (1f - cover()) },
             ) {
-                if (marks.hasChange) Dot(scheme.primary)
-                if (marks.hasTest) Dot(scheme.tertiary)
+                if (marks.hasChange) Icon(painterResource(CHANGE_ICON), null, Modifier.size(MarkSize), base)
+                if (marks.hasTest) Icon(painterResource(TEST_ICON), null, Modifier.size(MarkSize), base)
+                if (marks.holiday != null) Icon(painterResource(DAY_OFF_ICON), null, Modifier.size(MarkSize), base)
             }
         }
         if (marks.hasUnread) {
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 5.dp)) {
-                Dot(if (isSelected) scheme.onPrimary else scheme.error)
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 7.dp)) {
+                Dot(scheme.error)
             }
         }
     }
@@ -818,7 +953,36 @@ private fun Day(
 
 @Composable
 private fun Dot(color: Color) {
-    Box(Modifier.size(4.dp).clip(CircleShape).background(color))
+    Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+}
+
+/** Says what the marks in [month] mean, and only those that are in it. */
+@Composable
+private fun Legend(month: YearMonth, marks: Map<LocalDate, DayMarks>) {
+    val shown = remember(month, marks) { marks.filterKeys { YearMonth.from(it) == month }.values }
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(top = 4.dp).testTag("calendar_legend"),
+    ) {
+        if (shown.any { it.hasChange }) LegendItem(stringResource(R.string.calendar_change)) {
+            Icon(painterResource(CHANGE_ICON), null, Modifier.size(14.dp), ink)
+        }
+        if (shown.any { it.hasTest }) LegendItem(stringResource(R.string.calendar_test)) {
+            Icon(painterResource(TEST_ICON), null, Modifier.size(14.dp), ink)
+        }
+        if (shown.any { it.hasUnread }) LegendItem(stringResource(R.string.calendar_new)) { Dot(MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun LegendItem(text: String, mark: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        mark()
+        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** The month's days off, a break as one line with its first and last day, which grow in with the sheet. */
@@ -828,25 +992,32 @@ private fun Holidays(state: CalendarState, marks: Map<LocalDate, DayMarks>) {
     Column(
         modifier = Modifier
             .clipToBounds()
-            .graphicsLayer { alpha = state.expansion.value.coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = state.morph.coerceIn(0f, 1f) }
             .layout { measurable, constraints ->
                 val content = measurable.measure(constraints)
-                val height = (content.height * state.expansion.value.coerceIn(0f, 1f)).roundToInt()
+                val height = (content.height * state.morph.coerceIn(0f, 1f)).roundToInt()
                 layout(content.width, height) { content.place(0, 0) }
             }
             .padding(horizontal = 12.dp),
     ) {
+        Legend(state.shownMonth, marks)
         holidays.forEach { range ->
-            Text(
-                text = if (range.start == range.end) {
-                    stringResource(R.string.calendar_day_off_single, range.name, shortDayMonth(range.start))
-                } else {
-                    stringResource(R.string.calendar_day_off_range, range.name, shortDayMonth(range.start), shortDayMonth(range.end))
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 6.dp),
-            )
+            ) {
+                Icon(painterResource(DAY_OFF_ICON), null, Modifier.size(14.dp), MaterialTheme.colorScheme.error)
+                Text(
+                    text = if (range.start == range.end) {
+                        stringResource(R.string.calendar_day_off_single, range.name, shortDayMonth(range.start))
+                    } else {
+                        stringResource(R.string.calendar_day_off_range, range.name, shortDayMonth(range.start), shortDayMonth(range.end))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

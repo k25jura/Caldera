@@ -258,3 +258,11 @@ data class SyncStatusEntity(
     val failure: SyncFailure?,
     val failureDetail: String?,
 )
+
+/** An assembly or a school event is marked as a lesson with no subject, and the register calls it by its topic. */
+val AttendanceEntity.title: String?
+    get() = subjectName?.takeIf { it.isNotBlank() } ?: topic?.trim()?.removeSuffix(".")?.takeIf { it.isNotBlank() }
+
+/** The topic, unless [title] already says it. */
+val AttendanceEntity.lessonTopic: String?
+    get() = topic?.takeUnless { subjectName.isNullOrBlank() }

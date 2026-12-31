@@ -6,8 +6,8 @@
     <string name="update_version_label">Caldera %1$s is available</string>
     <string name="update_view">View update</string>
     <string name="update_later">Later</string>
-    <string name="update_installed">Installed version %1$s</string>
-    <string name="update_last_checked">Last checked %1$s</string>
+    <string name="update_installed">Installed version</string>
+    <string name="update_last_checked">Last checked</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_percent">Downloading · %1$d%%</string>
     <string name="update_downloading">Downloading…</string>

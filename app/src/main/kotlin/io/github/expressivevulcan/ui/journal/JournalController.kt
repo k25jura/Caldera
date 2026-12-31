@@ -4,11 +4,12 @@ import androidx.compose.runtime.*
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.JournalRepository
 import io.github.expressivevulcan.data.db.*
+import io.github.expressivevulcan.data.person
 import io.github.expressivevulcan.hebe.MailAddress
 import io.github.expressivevulcan.ui.teachers.nameKey
+import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import java.util.UUID
 
 internal enum class SchoolPage(val title: Int, val icon: Int, val shelf: Shelf? = null) {
     Meetings(R.string.journal_meetings, R.drawable.ic_groups, Shelf.Meetings),
@@ -22,10 +23,10 @@ internal enum class SchoolPage(val title: Int, val icon: Int, val shelf: Shelf? 
 
 internal fun JournalEntry.isUnread(flags: Set<String>) = shelf == Shelf.Inbox && !withdrawn &&
     ("unread:$id" in flags || (unread && "read:$id" !in flags))
-internal fun JournalEntry.names() = people.joinToString { it.name }
+internal fun JournalEntry.names() = people.joinToString { it.person().name }
 
 internal fun List<MailAddress>.teacher(name: String): MailAddress? =
-    filter { nameKey(it.name.substringBefore(" (").substringBefore(" [")) == nameKey(name) }
+    filter { nameKey(it.person().name) == nameKey(name) }
         .distinctBy { it.key }.singleOrNull()
 
 /** Owned by the account's HomeViewModel so a navigation animation cannot cancel an accepted send. */

@@ -2,22 +2,20 @@ package io.github.expressivevulcan.ui.navigation
 
 import android.os.Build
 import android.widget.Toast
-import io.github.expressivevulcan.ui.journal.*
-import io.github.expressivevulcan.data.db.Shelf
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -55,40 +53,44 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import io.github.expressivevulcan.AppContainer
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.ChangeKind
+import io.github.expressivevulcan.data.CropFrame
+import io.github.expressivevulcan.data.db.Shelf
 import io.github.expressivevulcan.notifications.OpenRequest
 import io.github.expressivevulcan.ui.AppDestination
 import io.github.expressivevulcan.ui.AppViewModel
 import io.github.expressivevulcan.ui.account.AccountScreen
 import io.github.expressivevulcan.ui.account.CROP_PREVIEW_SIDE
-import io.github.expressivevulcan.data.CropFrame
 import io.github.expressivevulcan.ui.account.CropImage
 import io.github.expressivevulcan.ui.account.CropScreen
 import io.github.expressivevulcan.ui.account.SchoolInfoScreen
+import io.github.expressivevulcan.ui.components.isWide
 import io.github.expressivevulcan.ui.home.HomeEvent
 import io.github.expressivevulcan.ui.home.HomeShell
 import io.github.expressivevulcan.ui.home.HomeUiState
 import io.github.expressivevulcan.ui.home.HomeViewModel
-import io.github.expressivevulcan.ui.teachers.TeachersScreen
+import io.github.expressivevulcan.ui.journal.*
+import io.github.expressivevulcan.ui.journal.SchoolPage
 import io.github.expressivevulcan.ui.pairing.PairingEvent
 import io.github.expressivevulcan.ui.pairing.PairingScreen
 import io.github.expressivevulcan.ui.pairing.PairingViewModel
 import io.github.expressivevulcan.ui.settings.AboutScreen
 import io.github.expressivevulcan.ui.settings.AppearanceSettings
-import io.github.expressivevulcan.ui.settings.LanguageSettings
 import io.github.expressivevulcan.ui.settings.NotificationsSettings
 import io.github.expressivevulcan.ui.settings.SettingsEvent
 import io.github.expressivevulcan.ui.settings.SettingsHome
 import io.github.expressivevulcan.ui.settings.SettingsUiState
 import io.github.expressivevulcan.ui.settings.SettingsViewModel
-import io.github.expressivevulcan.ui.settings.SyncSettings
+import io.github.expressivevulcan.ui.teachers.TeachersScreen
 import io.github.expressivevulcan.ui.theme.AppSpring
 import io.github.expressivevulcan.ui.theme.GestureTimeline
 import io.github.expressivevulcan.ui.theme.LocalAppTokens
@@ -102,7 +104,7 @@ import kotlinx.serialization.Serializable
 
 /** How far the page underneath drifts, as a fraction of the width, and how small a swiped page gets. */
 private const val UNDER_SHIFT = 0.25f
-private const val GESTURE_SCALE = 0.965f
+private const val GESTURE_SCALE = 0.93f
 private const val GESTURE_UNDER_SHIFT = 0.35f
 
 @Serializable
@@ -127,12 +129,6 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object SettingsNotifications : Route
-
-    @Serializable
-    data object SettingsSync : Route
-
-    @Serializable
-    data object SettingsLanguage : Route
 
     @Serializable
     data object About : Route
@@ -297,6 +293,9 @@ private fun SignedInStack(
         }
     }
     val backStack = rememberNavBackStack(Route.Home)
+    val wide = isWide()
+    // What is open beside a list, for the list to mark.
+    val beside = backStack.lastOrNull().takeIf { wide }
     if (state?.shell?.isParent == true) JustifyDialog(journal)
     UpdateRoute(container, backStack, openUpdates, onUpdatesOpened)
     var lastState by remember { mutableStateOf<HomeUiState?>(null) }
@@ -336,12 +335,20 @@ private fun SignedInStack(
     // Held back until its account is showing, or the page about to go would use it up.
     val openTab = openRequest?.takeIf { it.accountId == activeId }?.tab
     val openSubject = openRequest?.takeIf { it.accountId == activeId }?.subject
-    val openSchoolInfo = openRequest?.let { it.accountId == activeId && it.schoolInfo } == true
-    LaunchedEffect(openTab, openSchoolInfo) {
-        if (openSchoolInfo) {
-            if (backStack.lastOrNull() != Route.SchoolInfo) {
+    val openPage = openRequest?.takeIf { it.accountId == activeId }?.let { request ->
+        when (request.page) {
+            ChangeKind.Mail -> Route.Mail
+            ChangeKind.Homework -> Route.Bulletin(SchoolPage.Homework.name)
+            ChangeKind.Meetings -> Route.Bulletin(SchoolPage.Meetings.name)
+            ChangeKind.Announcements -> Route.Bulletin(SchoolPage.Announcements.name)
+            else -> Route.SchoolInfo.takeIf { request.schoolInfo }
+        }
+    }
+    LaunchedEffect(openTab, openPage) {
+        if (openPage != null) {
+            if (backStack.lastOrNull() != openPage) {
                 while (backStack.size > 1) backStack.popIfNotRoot()
-                backStack.pushIfNew(Route.SchoolInfo)
+                backStack.pushIfNew(openPage)
             }
             onOpened()
         } else if (openTab != null) {
@@ -403,15 +410,16 @@ private fun SignedInStack(
                     )
                 }
             }
-            entry<Route.Settings> {
-                val (settingsState, _) = settingsViewModel(container)
-                SettingsHome(settingsState, onOpen = { backStack.pushIfNew(it) }, onBack = { backStack.popIfNotRoot() })
+            entry<Route.Settings>(metadata = listPane(PaneHint(R.string.pane_pick_section, R.drawable.ic_tune))) {
+                val (settingsState, onSettingsEvent) = settingsViewModel(container)
+                SettingsHome(settingsState, onSettingsEvent, onOpen = { backStack.openBeside(Route.Settings, it, wide) },
+                    onBack = { backStack.closeList(Route.Settings) }, open = beside as? Route)
             }
-            entry<Route.SettingsAppearance> {
+            entry<Route.SettingsAppearance>(metadata = detailPane()) {
                 val (settingsState, onSettingsEvent) = settingsViewModel(container)
                 AppearanceSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
             }
-            entry<Route.SettingsNotifications> {
+            entry<Route.SettingsNotifications>(metadata = detailPane()) {
                 val (settingsState, onSettingsEvent) = settingsViewModel(container)
                 NotificationsSettings(
                     settingsState,
@@ -420,14 +428,6 @@ private fun SignedInStack(
                     accounts = container.accounts.accounts.collectAsStateWithLifecycle(emptyList()).value,
                     activeAccountId = activeId,
                 )
-            }
-            entry<Route.SettingsSync> {
-                val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                SyncSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
-            }
-            entry<Route.SettingsLanguage> {
-                val (settingsState, onSettingsEvent) = settingsViewModel(container)
-                LanguageSettings(settingsState, onSettingsEvent, onBack = { backStack.popIfNotRoot() })
             }
             entry<Route.About> {
                 AboutScreen(onBack = { backStack.popIfNotRoot() })
@@ -447,21 +447,23 @@ private fun SignedInStack(
                         if (backStack.lastOrNull() == Route.Teachers) backStack.pushIfNew(Route.Write(journal.begin(), teacher))
                     })
             }
-            entry<Route.School> {
-                SchoolScreen({ backStack.pushIfNew(Route.Bulletin(it.name)) }, { backStack.popIfNotRoot() })
+            entry<Route.School>(metadata = listPane(PaneHint(R.string.pane_pick_section, R.drawable.ic_school))) {
+                SchoolScreen({ backStack.openBeside(Route.School, Route.Bulletin(it.name), wide) }, { backStack.closeList(Route.School) },
+                    open = (beside as? Route.Bulletin)?.page)
             }
-            entry<Route.Bulletin> { route ->
+            entry<Route.Bulletin>(metadata = detailPane()) { route ->
                 BulletinScreen(SchoolPage.valueOf(route.page), journal, state?.grades?.behaviour?.rows.orEmpty(),
                     state?.updates?.behaviour.orEmpty(), { home.onEvent(HomeEvent.MarkUpdatesRead(listOf(it))) },
                     { backStack.popIfNotRoot() })
             }
-            entry<Route.Mail> {
+            entry<Route.Mail>(metadata = listPane(PaneHint(R.string.pane_pick_message, R.drawable.ic_mail))) {
                 MailScreen(journal,
-                    onCompose = { if (backStack.lastOrNull() == Route.Mail) backStack.pushIfNew(Route.Write(journal.begin(it))) },
-                    onRead = { if (backStack.lastOrNull() == Route.Mail) backStack.pushIfNew(Route.Letter(it.shelf.name, it.id)) },
-                    onBack = { if (backStack.lastOrNull() == Route.Mail) backStack.popIfNotRoot() })
+                    onCompose = { if (backStack.lastOrNull() == Route.Mail || beside is Route.Letter) backStack.pushIfNew(Route.Write(journal.begin(it))) },
+                    onRead = { backStack.openBeside(Route.Mail, Route.Letter(it.shelf.name, it.id), wide) },
+                    onBack = { backStack.closeList(Route.Mail) },
+                    open = (beside as? Route.Letter)?.id)
             }
-            entry<Route.Letter> { route ->
+            entry<Route.Letter>(metadata = detailPane()) { route ->
                 ReadMail(journal, Shelf.valueOf(route.shelf), route.id, onCompose = { message, forward ->
                     if (backStack.lastOrNull() == route) backStack.pushIfNew(Route.Write(journal.begin(message, forward)))
                 }) {
@@ -501,11 +503,14 @@ private fun SignedInStack(
 @Composable
 private fun PageStack(backStack: MutableList<NavKey>, modifier: Modifier, entries: (NavKey) -> NavEntry<NavKey>) {
     val stackMotion = remember { StackMotion() }
+    val wide = isWide()
+    val sideBySide = remember(wide, stackMotion) { listOf(ListDetailStrategy<NavKey>(wide, stackMotion), SinglePaneSceneStrategy()) }
     BackGate {
         NavDisplay(
             backStack = backStack,
             modifier = modifier.fillMaxSize().clipToBounds().background(LocalAppTokens.current.pageBackground),
             onBack = { backStack.popIfNotRoot() },
+            sceneStrategies = sideBySide,
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberLeavingPageDecorator(stackMotion)),
             // Pages are opaque and never fade while they move, so the one on top always covers the one
             // below. A new page slides over the whole width; the old one drifts back and dims beneath it.
@@ -525,8 +530,7 @@ private fun PageStack(backStack: MutableList<NavKey>, modifier: Modifier, entrie
                 slideInHorizontally(GestureTimeline.comeIn()) { -(it * GESTURE_UNDER_SHIFT).toInt() }
                     .togetherWith(
                         slideOutHorizontally(GestureTimeline.follow()) { it } +
-                            scaleOut(GestureTimeline.head(GESTURE_SHRINK_PART), targetScale = GESTURE_SCALE) +
-                            fadeOut(GestureTimeline.fadeAway()),
+                            scaleOut(GestureTimeline.head(GESTURE_SHRINK_PART), targetScale = GESTURE_SCALE),
                     )
             },
             entryProvider = entries,

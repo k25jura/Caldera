@@ -8,36 +8,61 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.MailRole
 import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.person
 import io.github.expressivevulcan.hebe.MailAddress
 import io.github.expressivevulcan.ui.account.AccountAvatar
 import io.github.expressivevulcan.ui.shell.initialsOf
 import io.github.expressivevulcan.ui.teachers.*
+import io.github.expressivevulcan.ui.teachers.searchText
 
 @Composable
 internal fun JournalController.directory(): List<MailAddress> {
     val entries by remember(store) { store.entries(Shelf.Contacts) }.collectAsStateWithLifecycle(emptyList())
     return remember(entries) { entries.flatMap { it.people }.filter { it.key.isNotBlank() }.distinctBy { it.key } }
+}
+
+/** A one-letter group only repeats the role inside the name, so it says nothing by itself. */
+internal fun MailAddress.groupName(): String? = group?.trim()?.takeIf { it.length > 1 }
+
+/** Names more than one address has. Only these need the school's short code to tell them apart. */
+internal fun namesakes(directory: List<MailAddress>): Set<String> =
+    directory.groupingBy { nameKey(it.person().name) }.eachCount().filterValues { it > 1 }.keys
+
+/** Teachers are who mail is for, so only the others are labelled. */
+@Composable
+internal fun MailAddress.roleLabel(): String? {
+    val who = person()
+    return roleText(who.role, who.pupil) ?: groupName()
+}
+
+@Composable
+internal fun roleText(role: MailRole?, pupil: String?): String? = when (role) {
+    MailRole.Pupil -> stringResource(R.string.journal_role_pupil)
+    MailRole.Parent -> if (pupil == null) stringResource(R.string.journal_role_parent)
+        else stringResource(R.string.journal_role_parent_of, pupil)
+    else -> null
 }
 
 /** Keep the register's own-teachers grouping, but select real address book keys even for namesakes. */
@@ -46,11 +71,13 @@ internal fun recipientLists(teachers: TeacherLists?, contacts: List<MailAddress>
     val others = teachers?.others.orEmpty().associateBy { nameKey(it.name) }
     val own = mutableListOf<TeacherRow>()
     val school = mutableListOf<TeacherRow>()
+    val shared = namesakes(contacts)
     for (address in contacts) {
-        val key = nameKey(address.name.substringBefore(" (").substringBefore(" ["))
+        val who = address.person()
+        val key = nameKey(who.name)
         val person = yours[key] ?: others[key]
-        val detail = (person?.subjects.orEmpty() + listOfNotNull(address.group, person?.role)).distinct()
-        val row = TeacherRow(address.name, detail, null, address.key)
+        val detail = (person?.subjects.orEmpty() + listOfNotNull(address.groupName(), who.code.takeIf { key in shared }, person?.role)).distinct()
+        val row = TeacherRow(who.name, detail, null, address.key, who.role.takeIf { it != MailRole.Staff }, who.pupil)
         if (key in yours) own += row else school += row
     }
     return TeacherLists(own, school)
@@ -99,10 +126,14 @@ internal fun RecipientField(
             val words = nameKey(query).split(' ')
             val selected = chosen.mapTo(mutableSetOf()) { it.key }
             directory.filter { address ->
-                val label = nameKey(address.name + " " + address.group.orEmpty())
+                val label = searchText(address.person().name + " " + address.name + " " + address.group.orEmpty())
                 address.key !in selected && words.all { it in label }
             }
         }
+    }
+    val shared = remember(directory) { namesakes(directory) }
+    fun MailAddress.shown(): String = person().let { who ->
+        if (who.code != null && nameKey(who.name) in shared) "${who.name} (${who.code})" else who.name
     }
     val selectedList = rememberLazyListState()
     LaunchedEffect(chosen.size) {
@@ -116,12 +147,12 @@ internal fun RecipientField(
                 InputChip(
                     selected = true,
                     onClick = { onChange(chosen - address) },
-                    label = { Text(address.name) },
+                    label = { Text(address.shown()) },
                     enabled = enabled,
                     modifier = Modifier.animateItem(),
                     shape = CircleShape,
                     trailingIcon = {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.journal_remove_recipient, address.name),
+                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.journal_remove_recipient, address.person().name),
                             Modifier.size(18.dp))
                     },
                 )
@@ -163,7 +194,7 @@ internal fun RecipientField(
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 190.dp)
                 .nestedScroll(containScroll).testTag("recipient_suggestions")) {
                 items(options, key = { it.key }) { address ->
-                    val add = stringResource(R.string.journal_add_recipient, address.name)
+                    val add = stringResource(R.string.journal_add_recipient, address.person().name)
                     Row(
                         Modifier.animateItem().fillMaxWidth().clickable(enabled, onClickLabel = add) {
                             onChange(chosen + address)
@@ -171,11 +202,11 @@ internal fun RecipientField(
                         }.padding(horizontal = 14.dp, vertical = 10.dp).heightIn(min = 40.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        AccountAvatar(initialsOf(address.name), null, 36.dp, Modifier.clearAndSetSemantics {})
+                        AccountAvatar(initialsOf(address.person().name), null, 36.dp, Modifier.clearAndSetSemantics {})
                         Column(Modifier.weight(1f)) {
-                            Text(address.name, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                            Text(address.shown(), style = MaterialTheme.typography.titleSmall, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis)
-                            address.group?.takeIf { it.isNotBlank() }?.let {
+                            address.roleLabel()?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }

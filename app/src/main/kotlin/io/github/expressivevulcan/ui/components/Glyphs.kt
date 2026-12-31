@@ -39,8 +39,8 @@ internal const val ROW_NUMBER_TAG = "row_number"
 internal val GlyphColorKey = SemanticsPropertyKey<Color>("GlyphColor")
 private var SemanticsPropertyReceiver.glyphColor by GlyphColorKey
 
-/** [Change] is the colour of a lesson that changed, as its row's title has. */
-enum class GlyphTone { Primary, Error, Change }
+/** [Change] is the colour of a lesson that changed, as its row's title has, and [OnAccent] is for a row filled with the accent. */
+enum class GlyphTone { Primary, Error, Change, OnAccent }
 
 private val GlyphWidth = 30.dp
 private val MaxGradeWidth = 64.dp
@@ -51,6 +51,7 @@ private fun GlyphTone.color(): Color = when (this) {
     GlyphTone.Primary -> MaterialTheme.colorScheme.primary
     GlyphTone.Error -> MaterialTheme.colorScheme.error
     GlyphTone.Change -> LocalAppTokens.current.onChangeContainer
+    GlyphTone.OnAccent -> MaterialTheme.colorScheme.onPrimary
 }
 
 /** The leading part of a row: no shape behind it, so the glyph itself is the decoration. */

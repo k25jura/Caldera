@@ -77,6 +77,7 @@ class CheckRunTest {
         val onlyTimetable = NotificationSettings(
             enabled = true, grades = false, tests = false, absences = false,
             behaviour = false, luckyNumber = false, schoolInfo = false,
+            mail = false, homework = false, meetings = false, announcements = false,
         )
         run(target("a"), target("b", changes = listOf(timetable)), accountSettings = { id ->
             if (id == "a") on else onlyTimetable
@@ -229,7 +230,8 @@ class CheckRunTest {
 
     @Test
     fun `a category that is off is left out of the enabled set`() = runTest {
-        run(target("a"), settings = { on.copy(tests = false, behaviour = false, luckyNumber = false, schoolInfo = false) }).run()
+        run(target("a"), settings = { on.copy(tests = false, behaviour = false, luckyNumber = false, schoolInfo = false,
+            mail = false, homework = false, meetings = false, announcements = false) }).run()
 
         assertEquals(listOf(setOf(ChangeKind.Grades, ChangeKind.Absences, ChangeKind.Timetable)), collected)
     }

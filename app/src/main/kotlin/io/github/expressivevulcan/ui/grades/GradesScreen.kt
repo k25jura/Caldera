@@ -1,15 +1,23 @@
 package io.github.expressivevulcan.ui.grades
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -19,53 +27,61 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.Orientation
-import io.github.expressivevulcan.ui.components.swipeStep
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.runtime.snapshotFlow
+import io.github.expressivevulcan.R
+import io.github.expressivevulcan.data.db.GradeEntity
+import io.github.expressivevulcan.ui.calendar.PageMessage
+import io.github.expressivevulcan.ui.components.Arrival
+import io.github.expressivevulcan.ui.components.CardDivider
+import io.github.expressivevulcan.ui.components.DropdownOption
+import io.github.expressivevulcan.ui.components.ExpandingCard
+import io.github.expressivevulcan.ui.components.GradeText
+import io.github.expressivevulcan.ui.components.GroupRow
+import io.github.expressivevulcan.ui.components.PillDropdown
+import io.github.expressivevulcan.ui.components.ReviewWhenVisible
+import io.github.expressivevulcan.ui.components.RowIndicator
+import io.github.expressivevulcan.ui.components.RowPosition
+import io.github.expressivevulcan.ui.components.ViewSwitch
+import io.github.expressivevulcan.ui.components.ViewSwitchContent
+import io.github.expressivevulcan.ui.components.firstPaneWidth
+import io.github.expressivevulcan.ui.components.isWide
+import io.github.expressivevulcan.ui.components.paneSwap
+import io.github.expressivevulcan.ui.components.pickedInk
+import io.github.expressivevulcan.ui.components.rememberFresh
+import io.github.expressivevulcan.ui.components.rowShape
+import io.github.expressivevulcan.ui.components.swipeStep
+import io.github.expressivevulcan.ui.format.decimal
+import io.github.expressivevulcan.ui.format.rememberLocale
+import io.github.expressivevulcan.ui.home.HomeEvent
+import io.github.expressivevulcan.ui.theme.AppSpring
+import io.github.expressivevulcan.ui.theme.fine
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import io.github.expressivevulcan.R
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
-import io.github.expressivevulcan.ui.components.ReviewWhenVisible
-import io.github.expressivevulcan.ui.components.Arrival
-import io.github.expressivevulcan.data.db.GradeEntity
-import io.github.expressivevulcan.ui.calendar.PageMessage
-import io.github.expressivevulcan.ui.components.DropdownOption
-import io.github.expressivevulcan.ui.components.GradeText
-import io.github.expressivevulcan.ui.components.GroupRow
-import io.github.expressivevulcan.ui.components.PageHeading
-import io.github.expressivevulcan.ui.components.PillDropdown
-import io.github.expressivevulcan.ui.components.RowIndicator
-import io.github.expressivevulcan.ui.components.ExpandingCard
-import io.github.expressivevulcan.ui.components.CardDivider
-import io.github.expressivevulcan.ui.components.RowPosition
-import io.github.expressivevulcan.ui.components.ViewSwitch
-import io.github.expressivevulcan.ui.components.ViewSwitchContent
-import io.github.expressivevulcan.ui.components.ViewSwitchGap
-import io.github.expressivevulcan.ui.format.decimal
-import io.github.expressivevulcan.ui.format.rememberLocale
-import io.github.expressivevulcan.ui.home.HomeEvent
 
 private val ChipGap = 10.dp
 private const val CHIP_WIDTH_SHARE = 0.42f
@@ -102,40 +118,115 @@ fun GradesScreen(
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction)
     val end = contentPadding.calculateEndPadding(direction)
-    val listPadding = PaddingValues(start = start, end = end, bottom = contentPadding.calculateBottomPadding())
-
-    Column(modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())
-        .swipeStep(Orientation.Horizontal) { view = (view + it).coerceIn(0, 1) }) {
-        Column(Modifier.padding(start = start, end = end)) {
-            // Stays when a term has no grades, so the pupil can always switch back.
-            AverageHeading(state, onSelectTerm = { onEvent(HomeEvent.SelectTerm(it)) })
-            ViewSwitch(
-                options = listOf(stringResource(R.string.grades_view_grades), stringResource(R.string.grades_view_results)),
-                selected = view,
-                onSelect = { view = it },
-            )
+    val bottom = contentPadding.calculateBottomPadding()
+    // The second pane has a margin of its own.
+    val listEnd = if (isWide()) 0.dp else end
+    val locale = rememberLocale()
+    val subjects = rememberLazyListState()
+    val results = rememberLazyListState()
+    // Rows are keyed by subject, so without this a new term opens on whichever subject was at the top of the old one.
+    var shownTerm by rememberSaveable { mutableStateOf(state.selectedTermId) }
+    LaunchedEffect(state.selectedTermId) {
+        if (shownTerm != null && shownTerm != state.selectedTermId) {
+            subjects.requestScrollToItem(0)
+            results.requestScrollToItem(0)
         }
-        // The gap goes above the views' clip, not into the lists, or a scrolled list would touch the switch.
-        ViewSwitchContent(view, Modifier.fillMaxWidth().weight(1f).padding(top = ViewSwitchGap)) { shown ->
-            if (shown == 0) {
-                SubjectList(state, openSubject, onOpenSubject, listPadding, onEvent, revealRequest, autoReviewPreviews = autoReviewPreviews && shown == view)
-            } else {
-                TermResults(state.results, listPadding)
+        shownTerm = state.selectedTermId
+    }
+    val position by animateFloatAsState(view.toFloat(), AppSpring.view<Float>().fine())
+
+    val split = firstPaneWidth()
+    // Beside the list something is always open, the first subject until one is picked.
+    val shownBeside = if (split == null) null else openSubject?.takeIf { key ->
+        if (key == BEHAVIOUR_KEY) state.behaviour != null else state.subjects.any { it.name == key }
+    } ?: state.subjects.firstOrNull()?.name ?: BEHAVIOUR_KEY.takeIf { state.behaviour != null }
+
+    val list: @Composable (Modifier) -> Unit = { place ->
+        // The switch and the term stay when a term has no grades, so the pupil can always switch back.
+        StickyAverage(
+            title = stringResource(R.string.grades_calculated),
+            value = state.average?.let { decimal(it, locale, digits = 2) },
+            note = stringResource(R.string.grades_may_differ),
+            lists = listOf(subjects, results),
+            view = { position },
+            scrollable = if (view == 0) subjects else results,
+            trailing = { TermPicker(state, onSelectTerm = { onEvent(HomeEvent.SelectTerm(it)) }) },
+            switch = {
+                ViewSwitch(
+                    options = listOf(stringResource(R.string.grades_view_grades), stringResource(R.string.grades_view_results)),
+                    selected = view,
+                    onSelect = { view = it },
+                )
+            },
+            modifier = place.fillMaxSize().padding(top = contentPadding.calculateTopPadding())
+                .swipeStep(Orientation.Horizontal) { view = (view + it).coerceIn(0, 1) },
+            headerModifier = Modifier.padding(start = start, end = listEnd),
+        ) { top, covered ->
+            val padding = PaddingValues(start = start, end = listEnd, top = top, bottom = bottom)
+            ViewSwitchContent(view, Modifier.fillMaxSize()) { shown ->
+                if (shown == 0) {
+                    SubjectList(state, openSubject, onOpenSubject, padding, covered, subjects, onEvent, revealRequest,
+                        autoReviewPreviews = autoReviewPreviews && shown == view, shownBeside = shownBeside)
+                } else {
+                    TermResults(state.results, padding, state = results)
+                }
             }
+        }
+    }
+    if (split == null) {
+        list(modifier)
+        return
+    }
+    Row(modifier.fillMaxSize()) {
+        list(Modifier.width(split))
+        AnimatedContent(
+            shownBeside,
+            Modifier.weight(1f).fillMaxHeight(),
+            transitionSpec = { paneSwap() },
+            label = "subject",
+        ) { key ->
+            SubjectPane(state, key, PaddingValues(start = start, end = end, top = contentPadding.calculateTopPadding(), bottom = bottom),
+                review = autoReviewPreviews, onEvent)
         }
     }
 }
 
+/** The grades of the subject picked in the list beside, or the behaviour points. */
 @Composable
-private fun AverageHeading(state: GradesUiState, onSelectTerm: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val locale = rememberLocale()
-    PageHeading(
-        title = stringResource(R.string.grades_calculated),
-        value = state.average?.let { decimal(it, locale, digits = 2) },
-        note = stringResource(R.string.grades_may_differ),
-        trailing = { TermPicker(state, onSelectTerm) },
-        modifier = modifier.padding(start = 6.dp, top = 4.dp, bottom = 10.dp),
-    )
+private fun SubjectPane(state: GradesUiState, key: String?, padding: PaddingValues, review: Boolean, onEvent: (HomeEvent) -> Unit) {
+    val subject = state.subjects.firstOrNull { it.name == key }
+    val behaviour = state.behaviour.takeIf { key == BEHAVIOUR_KEY }
+    val unread = subject?.unread.orEmpty()
+    val unreadBehaviour = if (behaviour != null) state.unreadBehaviour else emptySet()
+    // Held from when it opened, so the dots stay while the grades are being looked at.
+    val fresh = rememberFresh(unread)
+    LaunchedEffect(review, unread, unreadBehaviour) {
+        if (review && unread.isNotEmpty()) onEvent(HomeEvent.MarkGradesRead(unread))
+        if (review && unreadBehaviour.isNotEmpty()) onEvent(HomeEvent.MarkUpdatesRead(unreadBehaviour))
+    }
+    val rows = subject?.grades?.size ?: behaviour?.rows?.size ?: return
+    LazyColumn(Modifier.fillMaxSize().testTag("subject_pane"), contentPadding = padding) {
+        item(key = "title") {
+            Text(
+                subject?.name ?: stringResource(R.string.grades_behaviour_total, behaviour?.total ?: 0),
+                Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 10.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        if (subject != null && (subject.average != null || subject.yearAverage != null)) {
+            item(key = "average") { AveragesLine(subject.average, subject.yearAverage) }
+        }
+        item(key = "rows") {
+            Column(Modifier.clip(rowShape(RowPosition.Only)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                repeat(rows) { index ->
+                    if (index > 0) CardDivider()
+                    if (subject != null) GradeRow(subject.grades[index], unread = subject.grades[index].id in fresh)
+                    else BehaviourRow(behaviour!!.rows[index])
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -164,21 +255,28 @@ private fun SubjectList(
     openSubject: String?,
     onOpenSubject: (String?) -> Unit,
     padding: PaddingValues,
+    /** How much of the top the folded header still covers. */
+    covered: Dp,
+    listState: LazyListState,
     onEvent: (HomeEvent) -> Unit,
     revealRequest: Int,
     autoReviewPreviews: Boolean,
+    /** What the pane beside the list shows, or null without one, where a subject opens in its own row. */
+    shownBeside: String?,
 ) {
+    val fresh = rememberFresh(remember(state.subjects) { state.subjects.flatMapTo(mutableSetOf()) { it.unread } })
+    val freshBehaviour = rememberFresh(state.unreadBehaviour)
     Arrival(state.subjects.isEmpty() && state.behaviour == null, kind = { it }) { empty ->
         if (empty) {
             PageMessage(stringResource(R.string.grades_empty), padding, icon = R.drawable.ic_star)
             return@Arrival
         }
-        val listState = rememberLazyListState()
-        val visibleSubjects by remember(listState) {
+        val hidden = with(LocalDensity.current) { covered.roundToPx() }
+        val visibleSubjects by remember(listState, hidden) {
             derivedStateOf {
                 if (listState.isScrollInProgress) emptySet()
                 else listState.layoutInfo.run {
-                    visibleItemsInfo.filter { it.offset >= viewportStartOffset && it.offset + it.size <= viewportEndOffset }
+                    visibleItemsInfo.filter { it.offset >= viewportStartOffset + hidden && it.offset + it.size <= viewportEndOffset }
                         .map { it.key }.toSet()
                 }
             }
@@ -198,11 +296,12 @@ private fun SubjectList(
             revealSeen = revealRequest
             if (openIndex >= 0 && scrolledTo != openSubject) {
                 scrolledTo = openSubject
-                if (!listState.isFullyVisible(openIndex)) listState.animateScrollToItem(openIndex)
-                listState.followExpansion(openIndex)
+                if (!listState.isFullyVisible(openIndex, hidden)) listState.animateScrollToItem(openIndex)
+                listState.followExpansion(openIndex, hidden)
             }
         }
-        fun toggle(key: String) = onOpenSubject(if (openSubject == key) null else key)
+        val beside = shownBeside != null
+        fun toggle(key: String) = onOpenSubject(if (openSubject == key && !beside) null else key)
 
         LazyColumn(
             state = listState,
@@ -213,8 +312,10 @@ private fun SubjectList(
             itemsIndexed(state.subjects, key = { _, subject -> subject.name }) { index, subject ->
                 SubjectItem(
                     subject = subject,
-                    position = subjectPosition(index, state.subjects.size, openIndex),
-                    open = openSubject == subject.name,
+                    fresh = fresh,
+                    position = subjectPosition(index, state.subjects.size, if (beside) -1 else openIndex),
+                    open = !beside && openSubject == subject.name,
+                    picked = if (beside) shownBeside == subject.name else null,
                     onToggle = { toggle(subject.name) },
                     onEvent = onEvent,
                     reviewPreview = autoReviewPreviews && subject.name in visibleSubjects,
@@ -222,11 +323,12 @@ private fun SubjectList(
             }
             state.behaviour?.let { behaviour ->
                 item(key = BEHAVIOUR_KEY) {
-                    val open = openSubject == BEHAVIOUR_KEY
+                    val open = !beside && openSubject == BEHAVIOUR_KEY
                     LaunchedEffect(open, state.unreadBehaviour) {
                         if (open && state.unreadBehaviour.isNotEmpty()) onEvent(HomeEvent.MarkUpdatesRead(state.unreadBehaviour))
                     }
-                    BehaviourItem(behaviour, open, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp), unread = state.unreadBehaviour.isNotEmpty())
+                    BehaviourItem(behaviour, open, onToggle = { toggle(BEHAVIOUR_KEY) }, Modifier.padding(top = 10.dp), unread = freshBehaviour.isNotEmpty(),
+                        picked = if (beside) shownBeside == BEHAVIOUR_KEY else null)
                 }
             }
         }
@@ -237,7 +339,7 @@ private fun SubjectList(
  * While the item at [index] grows open, scrolls the least that keeps its end in view, or its header at
  * the top when it is taller than the list. Stops once the expansion has had time to settle, or on a drag.
  */
-private suspend fun LazyListState.followExpansion(index: Int) = coroutineScope {
+private suspend fun LazyListState.followExpansion(index: Int, hidden: Int) = coroutineScope {
     val follow = launch {
         withTimeoutOrNull(FOLLOW_MILLIS) {
             snapshotFlow { layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } }
@@ -246,7 +348,7 @@ private suspend fun LazyListState.followExpansion(index: Int) = coroutineScope {
                     val info = layoutInfo
                     val overflow = item.offset + item.size - info.viewportEndOffset
                     if (overflow <= 0) return@collect
-                    val toHeader = item.offset - info.viewportStartOffset
+                    val toHeader = item.offset - info.viewportStartOffset - hidden
                     scrollBy(minOf(overflow, toHeader).toFloat())
                 }
         }
@@ -259,21 +361,23 @@ private suspend fun LazyListState.followExpansion(index: Int) = coroutineScope {
     drag.cancel()
 }
 
-private fun LazyListState.isFullyVisible(index: Int): Boolean {
+private fun LazyListState.isFullyVisible(index: Int, hidden: Int): Boolean {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
-    return item.offset >= layoutInfo.viewportStartOffset && item.offset + item.size <= layoutInfo.viewportEndOffset
+    return item.offset >= layoutInfo.viewportStartOffset + hidden && item.offset + item.size <= layoutInfo.viewportEndOffset
 }
 
 @Composable
 private fun SubjectItem(
     subject: SubjectGrades,
+    fresh: Set<Int>,
     position: RowPosition,
     open: Boolean,
     onToggle: () -> Unit,
     onEvent: (HomeEvent) -> Unit,
     reviewPreview: Boolean,
+    /** Whether the pane beside shows it, or null without one. */
+    picked: Boolean?,
 ) {
-    val unread = subject.unread
     LaunchedEffect(open, subject.name, subject.unread) {
         if (open && subject.unread.isNotEmpty()) {
             onEvent(HomeEvent.MarkGradesRead(subject.unread))
@@ -282,8 +386,9 @@ private fun SubjectItem(
     ExpandingCard(
         position = position,
         open = open,
+        picked = picked == true,
         header = {
-            SubjectRow(subject, open, unread, onToggle, onPreviewRead = if (reviewPreview && !open) {
+            SubjectRow(subject, open, picked, fresh, onToggle, onPreviewRead = if (reviewPreview && !open) {
                 { ids -> onEvent(HomeEvent.MarkGradesRead(ids)) }
             } else null)
         },
@@ -293,16 +398,18 @@ private fun SubjectItem(
         }
         subject.grades.forEach { grade ->
             CardDivider()
-            GradeRow(grade, unread = grade.id in unread)
+            GradeRow(grade, unread = grade.id in fresh)
         }
     }
 }
 
 @Composable
-private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, unread: Boolean = false) {
+private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier,
+    unread: Boolean = false, picked: Boolean? = null) {
     ExpandingCard(
         position = RowPosition.Only,
         open = open,
+        picked = picked == true,
         modifier = modifier,
         header = {
             GroupRow(
@@ -310,8 +417,9 @@ private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: 
                 onClick = onToggle,
                 title = stringResource(R.string.grades_behaviour_total, behaviour.total),
                 unread = unread,
-                indicator = RowIndicator.Expand(open),
+                indicator = if (picked == null) RowIndicator.Expand(open) else RowIndicator.Auto,
                 containerColor = Color.Transparent,
+                titleColor = pickedInk(picked == true),
             )
         },
     ) {
@@ -326,12 +434,13 @@ private fun BehaviourItem(behaviour: BehaviourSummary, open: Boolean, onToggle: 
 private fun SubjectRow(
     subject: SubjectGrades,
     open: Boolean,
-    unread: Set<Int>,
+    picked: Boolean?,
+    fresh: Set<Int>,
     onClick: () -> Unit,
     onPreviewRead: ((Set<Int>) -> Unit)?,
 ) {
     // The preview repeats what the open list shows, so it steps aside.
-    val preview by animateFloatAsState(if (open) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
+    val preview by animateFloatAsState(if (open || picked == true) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Chips get a fixed share, so the name keeps its room however many or however wide they are.
         val chipBudget = maxWidth * CHIP_WIDTH_SHARE
@@ -340,24 +449,25 @@ private fun SubjectRow(
             onClick = onClick,
             title = subject.name,
             trailing = {
-                ChipRow(subject.grades, unread, Modifier.widthIn(max = chipBudget).graphicsLayer { alpha = preview }, onPreviewRead)
+                ChipRow(subject.grades, fresh, subject.unread, Modifier.widthIn(max = chipBudget).graphicsLayer { alpha = preview }, onPreviewRead)
             },
-            indicator = RowIndicator.Expand(open),
+            indicator = if (picked == null) RowIndicator.Expand(open) else RowIndicator.Auto,
             containerColor = Color.Transparent,
+            titleColor = pickedInk(picked == true),
         )
     }
 }
 
 /** Shows as many chips as fit its width and counts the rest, in a count that can no longer be squeezed out. */
 @Composable
-private fun ChipRow(grades: List<GradeEntity>, unread: Set<Int>, modifier: Modifier = Modifier, onPreviewRead: ((Set<Int>) -> Unit)?) {
+private fun ChipRow(grades: List<GradeEntity>, fresh: Set<Int>, unread: Set<Int>, modifier: Modifier = Modifier, onPreviewRead: ((Set<Int>) -> Unit)?) {
     val preview = chipPreview(grades)
     SubcomposeLayout(modifier) { constraints ->
         val gap = ChipGap.roundToPx()
         val free = Constraints()
         val chips = subcompose("chips") {
             preview.shown.forEach {
-                val dot = it.id in unread
+                val dot = it.id in fresh
                 GradeText(
                     it.content,
                     it.color,

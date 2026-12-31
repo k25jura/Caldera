@@ -1,40 +1,54 @@
 package io.github.expressivevulcan.ui.journal
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.*
 import io.github.expressivevulcan.ui.components.*
+import io.github.expressivevulcan.ui.components.Prompt
+import io.github.expressivevulcan.ui.components.pageSides
+import io.github.expressivevulcan.ui.components.pickedInk
+import io.github.expressivevulcan.ui.components.rowFill
+import io.github.expressivevulcan.ui.components.windowSize
 import io.github.expressivevulcan.ui.format.shortDate
 import io.github.expressivevulcan.ui.home.reviewKey
+import io.github.expressivevulcan.ui.theme.AppSpring
 import java.net.URI
 import java.time.LocalDate
 
 @Composable
-internal fun SchoolScreen(onOpen: (SchoolPage) -> Unit, onBack: () -> Unit) {
+internal fun SchoolScreen(onOpen: (SchoolPage) -> Unit, onBack: () -> Unit, open: String? = null) {
     SubPageScaffold(stringResource(R.string.journal_school), onBack) {
         LazyColumn(contentPadding = pageContentPadding(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             val pages = SchoolPage.entries.filter { it != SchoolPage.Homework }
             itemsIndexed(pages) { index, page ->
                 GroupRow(rowPosition(index, pages.size), { onOpen(page) }, stringResource(page.title),
-                    leading = { RowIcon(page.icon) })
+                    leading = { RowIcon(page.icon) },
+                    containerColor = rowFill(page.name == open), titleColor = pickedInk(page.name == open))
             }
         }
     }
@@ -108,7 +122,7 @@ internal fun BulletinScreen(
                     query = it
                     list.requestScrollToItem(0)
                 }, stringResource(R.string.journal_search),
-                Modifier.padding(start = ScreenMargin, end = ScreenMargin, bottom = 12.dp),
+                Modifier.padding(pageSides(bottom = 12.dp)),
                 fieldModifier = Modifier.testTag("journal_search"),
             )
         }),
@@ -129,7 +143,10 @@ internal fun BulletinScreen(
                         if (link == null) {
                             EmptyState(stringResource(R.string.journal_no_survey), page.icon, Modifier.fillParentMaxHeight())
                         } else {
-                            Column(Modifier.fillParentMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                            // At least the page's height, to sit in its middle, and more on a short one, where it scrolls.
+                            val padding = pageContentPadding()
+                            val room = windowSize().height - padding.calculateTopPadding() - padding.calculateBottomPadding()
+                            Column(Modifier.fillMaxWidth().heightIn(min = room), horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center) {
                                 EmptyState(stringResource(R.string.journal_survey_hint), page.icon)
                                 WebLink(URI(link).host, link)
@@ -224,7 +241,7 @@ private fun BulletinFilters(homework: Boolean, filter: Int, choose: (Int) -> Uni
 }
 
 @Composable
-private fun BulletinCard(
+internal fun BulletinCard(
     row: JournalEntry,
     page: SchoolPage,
     position: RowPosition,
@@ -259,7 +276,11 @@ private fun BulletinCard(
                 } else RowIcon(page.icon)
             },
         )
-        androidx.compose.animation.AnimatedVisibility(!expanded && preview.isNotEmpty() && !done) {
+        AnimatedVisibility(
+            visible = !expanded && preview.isNotEmpty() && !done,
+            enter = expandVertically(AppSpring.view(), expandFrom = Alignment.Top) + fadeIn(AppSpring.stackFade()),
+            exit = shrinkVertically(AppSpring.popAway(), shrinkTowards = Alignment.Top) + fadeOut(AppSpring.stackFade()),
+        ) {
             Text(preview, Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
                 .clickable { expanded = true }, style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -304,16 +325,14 @@ internal fun JustifyDialog(controller: JournalController) {
     val row = controller.request ?: return
     var reason by remember(row) { mutableStateOf("") }
     val busy = controller.submitting
-    JournalPrompt(
-        icon = R.drawable.ic_event_note,
+    Prompt(
         title = stringResource(R.string.journal_justify),
-        action = R.string.journal_send,
+        action = stringResource(R.string.journal_send),
         onCancel = { controller.request = null },
         onConfirm = { controller.justify(reason) },
         enabled = reason.isNotBlank(),
         busy = busy,
     ) {
-        Text(listOfNotNull(row.subjectName, shortDate(row.date), row.startTime?.toString()).joinToString(" · "))
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.journal_reason)) }, minLines = 3, maxLines = 6, enabled = !busy)
         if (controller.requestFailed) Hint(stringResource(R.string.journal_justify_error), true)

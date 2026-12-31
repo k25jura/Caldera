@@ -2,11 +2,15 @@ package io.github.expressivevulcan.ui.journal
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,13 +25,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.expressivevulcan.R
 import io.github.expressivevulcan.data.db.JournalEntry
 import io.github.expressivevulcan.data.db.Shelf
+import io.github.expressivevulcan.data.person
 import io.github.expressivevulcan.ui.components.*
+import io.github.expressivevulcan.ui.components.Prompt
+import io.github.expressivevulcan.ui.components.pageSides
 
 @Composable
 internal fun ComposeMail(
@@ -88,7 +96,7 @@ internal fun ComposeMail(
             val changeBody: (String) -> Unit = { body -> controller.update(id) { it.copy(body = body) } }
             // The body occupies the remaining viewport. On short screens the form itself can
             // scroll too, so both a long recipient list and the keyboard leave editable space.
-            BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = ScreenMargin)) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)).padding(pageSides())) {
                 val top = padding.calculateTopPadding()
                 val height = maxHeight - top - with(density) { headerHeight.toDp() } - 16.dp
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = top, bottom = 16.dp)) {
@@ -192,16 +200,15 @@ internal fun JournalInfo(label: Int) {
 
 @Composable
 private fun SendDialog(draft: JournalEntry, discard: Boolean, dismiss: () -> Unit, enabled: Boolean, confirm: () -> Unit) {
-    JournalPrompt(
-        icon = if (discard) R.drawable.ic_delete else R.drawable.ic_send,
+    val first = draft.people.firstOrNull()?.person()?.name.orEmpty()
+    val others = draft.people.size - 1
+    Prompt(
         title = if (discard) stringResource(R.string.journal_discard_confirm)
-            else stringResource(R.string.journal_send_confirm, draft.names()),
-        action = if (discard) R.string.journal_discard else R.string.journal_send,
+            else stringResource(R.string.journal_send_confirm, if (others > 0) "$first +$others" else first),
+        action = stringResource(if (discard) R.string.journal_discard_many else R.string.journal_send),
         enabled = enabled,
         destructive = discard,
         onCancel = dismiss,
         onConfirm = confirm,
-    ) {
-        Text(draft.subject(), maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
+    )
 }

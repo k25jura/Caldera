@@ -27,10 +27,10 @@ half4 main(float2 p) {
     float edge = radius - length(outside) - min(max(corner.x, corner.y), 0.0);
     float k = 1.0 - smoothstep(0.0, band, edge);
     float2 normal = sign(v) * outside / max(length(outside), 0.001);
-    float2 samplePoint = p - normal * (band * 0.48 * k * k);
+    float2 samplePoint = p - normal * (band * 0.38 * k * k);
     half4 c = backdrop.eval(samplePoint);
     float shine = max(0.0, dot(normal, float2(-0.49, -0.87)));
-    float light = k * (0.025 + 0.13 * shine * shine);
+    float light = k * k * (0.012 + 0.055 * shine * shine);
     return half4(mix(c.rgb, half3(c.a), half(light)), c.a);
 }
 """

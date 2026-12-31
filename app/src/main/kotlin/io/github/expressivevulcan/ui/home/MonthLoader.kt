@@ -39,11 +39,20 @@ class MonthLoader(
         year = months
         if (runningYear?.isActive == true) return
         runningYear = scope.launch(dispatcher) {
-            months.filterNot { it in state.value.loaded }.forEach { fetch(it) }
+            val missing = months.filterNot { it in state.value.loaded }
+            var failures = 0
+            missing.forEachIndexed { index, month ->
+                failures = if (fetch(month)) 0 else failures + 1
+                // One month can be refused alone. Two in a row is a server that is down, and each further try holds up the syncs.
+                if (failures == GIVE_UP_AFTER) {
+                    state.update { it.copy(failed = it.failed + missing.drop(index + 1)) }
+                    return@launch
+                }
+            }
         }
     }
 
-    private suspend fun fetch(month: YearMonth) {
+    private suspend fun fetch(month: YearMonth): Boolean {
         val loaded = load(month)
         state.update { months ->
             if (loaded) {
@@ -52,6 +61,7 @@ class MonthLoader(
                 months.copy(failed = months.failed + month)
             }
         }
+        return loaded
     }
 
     fun cancel() {
@@ -64,5 +74,9 @@ class MonthLoader(
         state.value = MonthLoads()
         shown?.let(::show)
         if (year.isNotEmpty()) showAll(year)
+    }
+
+    private companion object {
+        const val GIVE_UP_AFTER = 2
     }
 }

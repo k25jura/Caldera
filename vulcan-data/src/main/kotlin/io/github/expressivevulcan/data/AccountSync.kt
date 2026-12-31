@@ -61,11 +61,16 @@ internal class AccountSync(
     private val schoolInfoDao = database.schoolInfoDao()
     private val teacherDao = database.teacherDao()
 
-    /** Set once a run has exhausted its retries on the network, so the rest fail fast. */
-    private var networkDown = false
+    /**
+     * Calls in a row that never reached the server. After the first, which had every retry, the next gets a
+     * single try. After [GIVE_UP_AFTER] the rest of the run fails without calling: a server that is down
+     * takes each call to its timeout, which kept a refresh going for minutes.
+     */
+    private var unreachable = 0
+    private val networkDown get() = unreachable > 0
 
     suspend fun run(cached: AccountEntity) {
-        networkDown = false
+        unreachable = 0
         val account = refreshedAccount(cached) ?: return
         val today = LocalDate.now(clock)
         val periods = accountDao.periods()
@@ -152,7 +157,7 @@ internal class AccountSync(
      * answer is whether the lessons loaded, because that is what tells an empty month from an unknown one.
      */
     suspend fun loadMonth(cached: AccountEntity, month: YearMonth): Boolean {
-        networkDown = false
+        unreachable = 0
         val account = cached.toRemote(accountDao.periods())
         val first = month.atDay(1)
         val last = month.atEndOfMonth()
@@ -234,6 +239,7 @@ internal class AccountSync(
     }
 
     private suspend fun <T> retrying(block: suspend () -> T): T {
+        if (unreachable >= GIVE_UP_AFTER) throw IOException("The server could not be reached")
         if (!networkDown) {
             backoff.forEach { delayMillis ->
                 try {
@@ -247,9 +253,9 @@ internal class AccountSync(
             }
         }
         return try {
-            block()
+            block().also { unreachable = 0 }
         } catch (e: IOException) {
-            networkDown = true
+            unreachable++
             throw e
         }
     }
@@ -280,6 +286,8 @@ internal class AccountSync(
     }
 
     private companion object {
+        const val GIVE_UP_AFTER = 2
+
         // Four weeks, so Today can still find the next lesson from inside a two-week break.
         const val YEAR_FALLBACK_MONTHS = 6L
         const val HTTP_SERVER_ERROR = 500

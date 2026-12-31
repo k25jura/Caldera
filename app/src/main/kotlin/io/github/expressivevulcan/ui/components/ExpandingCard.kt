@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import io.github.expressivevulcan.ui.theme.AppSpring
 
 private const val HALF_LUMINANCE = 0.5f
 private val OpenGap = 9.dp
@@ -38,15 +41,17 @@ internal fun ExpandingCard(
     position: RowPosition,
     open: Boolean,
     modifier: Modifier = Modifier,
+    /** Shown in the pane beside the list. */
+    picked: Boolean = false,
     header: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
     val shown = if (open) RowPosition.Only else position
-    val top by animateDpAsState(topCorner(shown), motion.fastSpatialSpec())
-    val bottom by animateDpAsState(bottomCorner(shown), motion.fastSpatialSpec())
-    val gap by animateDpAsState(if (open) OpenGap else 0.dp, motion.defaultSpatialSpec())
-    val rest = MaterialTheme.colorScheme.surfaceContainerHigh
+    val top by animateDpAsState(topCorner(shown), AppSpring.pop())
+    val bottom by animateDpAsState(bottomCorner(shown), AppSpring.pop())
+    val gap by animateDpAsState(if (open) OpenGap else 0.dp, AppSpring.pop())
+    val rest = rowFill(picked)
     val color by animateColorAsState(if (open) openCardColor() else rest, motion.defaultEffectsSpec())
     Column(
         modifier
@@ -57,8 +62,8 @@ internal fun ExpandingCard(
         header()
         AnimatedVisibility(
             visible = open,
-            enter = expandVertically(motion.defaultSpatialSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec()),
+            enter = expandVertically(AppSpring.view()) + fadeIn(motion.defaultEffectsSpec()),
+            exit = shrinkVertically(AppSpring.popAway()) + fadeOut(motion.fastEffectsSpec()),
         ) {
             Column { content() }
         }

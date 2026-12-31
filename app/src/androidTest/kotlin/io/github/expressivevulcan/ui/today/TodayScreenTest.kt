@@ -1,13 +1,12 @@
 package io.github.expressivevulcan.ui.today
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -17,9 +16,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
@@ -102,12 +103,12 @@ class TodayScreenTest {
         show(state())
 
         // Once in the hero and once in the list below it.
-        compose.onAllNodesWithText("Matematyka").assertCountEquals(2)
+        compose.onAllNodesWithText("Matematyka", useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithText("Anna Nowak", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun aLongSubjectLeavesRoomForTheNumberAtLargeTextOnANarrowScreen() {
+    fun aLongSubjectIsNeverCutAtLargeTextOnANarrowScreen() {
         val long = lesson(1, "Edukacja dla bezpieczeństwa i wychowanie do życia w rodzinie", 10)
         val state = todayUiState(listOf(long), emptyList(), emptyList(), emptyList(), emptyList(), 12, now, emptySet())
         compose.setContent {
@@ -122,16 +123,19 @@ class TodayScreenTest {
         }
 
         val page = compose.onNodeWithTag("page").getBoundsInRoot()
-        val lucky = compose.onNodeWithTag("lucky_number").assertIsDisplayed().getBoundsInRoot()
+        val lucky = compose.onNodeWithTag("lucky_number", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         assertTrue(lucky.right <= page.right)
-        assertTrue(lucky.left > page.left + 180.dp)
+        val title = compose.onAllNodesWithText("Edukacja dla", substring = true, useUnmergedTree = true)[0]
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        title.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(!layouts.single().hasVisualOverflow)
     }
 
     @Test
     fun theLuckyNumberShowsOnlyWhenKnown() {
         show(state(lucky = 12))
 
-        compose.onNodeWithTag("lucky_number").assertIsDisplayed()
+        compose.onNodeWithTag("lucky_number", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("12").assertIsDisplayed()
     }
 
@@ -148,7 +152,7 @@ class TodayScreenTest {
     fun noLuckyNumberLeavesNoGap() {
         show(state())
 
-        compose.onNodeWithTag("lucky_number").assertDoesNotExist()
+        compose.onNodeWithTag("lucky_number", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -321,7 +325,7 @@ class TodayScreenTest {
 
         val weekday = monday.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
         compose.onNodeWithText(context.getString(R.string.today_next_class, weekday)).assertIsDisplayed()
-        compose.onAllNodesWithText("Matematyka").assertCountEquals(2)
+        compose.onAllNodesWithText("Matematyka", useUnmergedTree = true).assertCountEquals(2)
         compose.onNodeWithTag("today_chip_Lessons").assertIsSelected()
         compose.onNodeWithText("Wszystkich Świętych").assertDoesNotExist()
     }

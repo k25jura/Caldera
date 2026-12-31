@@ -178,7 +178,7 @@ class AccountScreenTest {
 
         compose.onNodeWithText(context.getString(R.string.action_sign_out_account)).performClick()
 
-        compose.onNodeWithText(context.getString(R.string.sign_out_body, "Jan Kowalski")).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.sign_out_title)).assertIsDisplayed()
         assertTrue(events.isEmpty())
     }
 }
